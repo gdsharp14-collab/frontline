@@ -125,6 +125,8 @@ polygon.mtn{fill:#0b0b0b;stroke:#000;stroke-width:.35}
 .tok.ghost{opacity:.6}.tok.ghost rect{stroke-dasharray:1.2 .8}
 .tok.seen{opacity:.5}.tok.seen rect{stroke-dasharray:1 .9;stroke:#ddd}
 .fog{fill:rgba(3,7,13,.5);pointer-events:none}
+.sup{font-size:3.6px;font-weight:800;text-anchor:middle;fill:#ffb03a;paint-order:stroke;stroke:#000;stroke-width:.7px}
+.brow .warn{color:#ffb3a6}
 .arrow{fill:none;stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .loss{font-size:4.2px;font-weight:800;text-anchor:middle;fill:#ff8a73;paint-order:stroke;stroke:#000;stroke-width:.8px}
 .capv{font-size:3.1px;font-weight:700;text-anchor:middle;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:.6px;pointer-events:none}
@@ -208,7 +210,8 @@ const ARMY_COST=10;      // $ per new army
 const MOVE=3;            // hexes an army can move through its own land per turn
 const ROUNDS=3;          // dice rounds per battle per turn
 const INCOME={hex:1,cap:2,fcap:5};
-const SIGHT=2;          // fog of war: armies see this many hexes around them // $ per turn: plain hex, country capital, own faction capital
+const SIGHT=2;
+const ATTRITION=[0,1,2]; // armies lost per turn: in supply / cut off from the ★ capital only / cut off from every capital          // fog of war: armies see this many hexes around them // $ per turn: plain hex, country capital, own faction capital
 const PCOL=[{name:'Red',h:4},{name:'Blue',h:214},{name:'Green',h:140}];
 const SYL=['ka','ro','vel','dun','mar','sil','tor','bra','en','ost','gal','ny','hal','ver','ash','kel','mor','ith','lan','zar','fen','dor','sha','bel','tir','ul','gor','ri','cas','vor','pol','stav','kur','lein','mir','tal'];
 const CEND=['ia','os','ar','and','ica','ea','heim','avia','istan','onia','mark','land'];
@@ -650,7 +653,7 @@ function newGame(map,opts){
     turn:0,maxTurns:MAX_TURNS,phase:'place',
     place:players.map(()=>[]),orders:players.map(()=>[]),recruits:players.map(()=>[]),submitted:players.map(()=>false),
     replay:null,log:[{t:0,f:-1,m:'The war begins. Each nation places its '+START_ARMIES+' armies.'}],winners:null,cpu,
-    fog:true,seen:players.map(()=>[])};
+    fog:true,seen:players.map(()=>[]),supply:true};
 }
 const landCount=(g,f)=>g.owner.reduce((s,o,i)=>s+(o===f&&g.map.cells[i].l?1:0),0);
 const armyCount=(g,f)=>g.st.reduce((s,a)=>s+(a.f===f?a.n:0),0);
@@ -712,6 +715,22 @@ function fogView(g,f,marks){
   if(marks)for(const [h,mf,n] of (g.seen&&g.seen[f])||[])if(!v[h]&&g.players[mf]&&g.players[mf].alive)st.push({f:mf,c:h,n});
   const links=(g.links||[]).filter(l=>(l[1]===f||l[3]===f)||(v[l[0]]&&v[l[2]]));
   return Object.assign({},g,{st:normalize(st),links,vis:v});
+}
+// ================= supply =================
+// An army is in supply if it can trace a path through its own territory (its own land, or sea lanes, with no
+// enemy armies on them) to a capital it holds. The army's own hex doesn't need to be its own.
+// Returns h => 0 (reaches the ★ capital), 1 (reaches only country capitals cut off from the ★ capital), 2 (no capital).
+function supplyOf(g,f){
+  const M=g.map,N=M.cells.length,enemy=new Uint8Array(N);
+  for(const a of g.st)if(a.f!==f&&a.n>0)enemy[a.c]=1;
+  const ok=h=>!enemy[h]&&((isLand(M,h)&&g.owner[h]===f)||isLane(M,h));
+  const spread=starts=>{const r=new Uint8Array(N),q=[];for(const s of starts)if(!r[s]){r[s]=1;q.push(s)}
+    while(q.length){const x=q.pop();for(const y of nbs(M,x))if(!r[y]&&ok(y)){r[y]=1;q.push(y)}}return r};
+  const fcap=M.factions[f].cap;
+  const r0=spread(g.owner[fcap]===f?[fcap]:[]);
+  const r1=spread(M.countries.map(k=>k.cap).filter(c=>g.owner[c]===f));
+  const reaches=(r,h)=>r[h]||nbs(M,h).some(y=>r[y]&&!enemy[y]);
+  return h=>reaches(r0,h)?0:reaches(r1,h)?1:2;
 }
 // After a turn: what each faction could see in each replay frame, its last-seen markers, and who saw each battle.
 function fogAfterTurn(g,so,frames){
@@ -868,20 +887,34 @@ function resolveTurn(g){
   const enc=encircleOwners(M,g.owner,new Set(g.st.map(a=>a.c)),sides);
   const gained={};enc.forEach(([h,by,was])=>{const k=by+'>'+was;gained[k]=(gained[k]||0)+1});
   Object.entries(gained).forEach(([k,n])=>{const [by,was]=k.split('>').map(Number);const m=`${g.players[by].name} encircled ${n} hex${n>1?'es':''} of ${was>=0?g.players[was].name+"'s land":'neutral land'}`;glog(g,by,m);tx.push(m)});
-  const built=[];
+  // attrition: armies cut off from supply lose 1 or 2 (worked out for everyone first, then applied)
+  const att=[],afl=[];
+  if(g.supply){const tiers=g.players.map((p,f)=>alive(f)?supplyOf(g,f):null);
+   for(const a of g.st){const t=tiers[a.f];if(!t)continue;const l=Math.min(a.n,ATTRITION[t(a.c)]);if(l>0){a.n-=l;att.push([a.c,a.f,l])}}
+   if(att.length){g.st=g.st.filter(a=>a.n>0);
+     // a hex left with only one faction's armies becomes theirs
+     for(const [h] of att){if(!M.cells[h].l)continue;const fs=factionsAt(g,h);if(fs.size===1){const o=[...fs][0];if(g.owner[h]!==o){afl.push([h,o]);g.owner[h]=o}}}
+     const fr={fl:afl};for(let f=0;f<NF;f++)if(alive(f)&&g.owner[M.factions[f].cap]!==f)eliminate(g,f,fr,null,tx)}}
+  // new armies: not at a capital that was in battle at the start of the turn, or is in battle now
+  const built=[],noRec=[],bNow=battleSet(g);
   g.players.forEach((p,f)=>{
     if(!alive(f))return;
     for(const b of g.recruits[f]||[]){
       if(!b)continue;const c=+b.c;if(!M.cells[c]||M.cells[c].cap<0||g.owner[c]!==f)continue;
       const n=Math.min(Math.floor(b.n)||0,Math.floor(g.money[f]/ARMY_COST));if(n<=0)continue;
+      if(inBattle.has(f+':'+c)||bNow.has(f+':'+c)){noRec.push([f,c,n]);continue}
       g.money[f]-=n*ARMY_COST;g.st.push({f,c,n});built.push([f,c,n]);
     }
   });
   g.st=normalize(g.st);
   const bt={};built.forEach(([f,c,n])=>{bt[f]=(bt[f]||0)+n});
   Object.entries(bt).forEach(([f,n])=>{glog(g,+f,`🏭 ${g.players[f].name} recruited ${n} arm${n>1?'ies':'y'}`);if(g.fog)g.log[g.log.length-1].w=[+f];tx.push(`🏭 ${g.players[f].name} recruited ${n}`)});
+  noRec.forEach(([f,c,n])=>{glog(g,f,`🏭 ${g.players[f].name}: ${n} arm${n>1?'ies':'y'} not recruited at ${cname(g,c)} — there's a battle there (money kept)`);g.log[g.log.length-1].w=[f]});
   g.players.forEach((p,f)=>{if(!p.alive){g.money[f]=0;g.inc[f]=null;return}const inc=incomeOf(g,f);g.money[f]+=inc.total;g.inc[f]=inc});
-  snap('end',{fl:enc.map(([h,by])=>[h,by]),built});
+  snap('end',{fl:enc.map(([h,by])=>[h,by]).concat(afl),built,att});
+  {const by={};att.forEach(([h,f,n])=>{(by[f]=by[f]||{n:0,hx:[]}).n+=n;by[f].hx.push(h)});
+   Object.entries(by).forEach(([f,v])=>{const m=`🍂 ${g.players[f].name} lost ${v.n} arm${v.n>1?'ies':'y'} to attrition (cut off from supply)`;glog(g,+f,m);tx.push(m);
+     if(g.fog){const e=g.log[g.log.length-1];e.hx=v.hx;e.fk=frames.length-1}})}
   for(let f=0;f<NF;f++){
     let gain=0,lost=0;g.owner.forEach((o,i)=>{if(!M.cells[i].l)return;if(o===f&&so[i]!==f)gain++;if(so[i]===f&&o!==f)lost++});
     if(gain||lost)glog(g,f,`${g.players[f].name}: +${gain} / −${lost} hexes this turn (now ${landCount(g,f)})`);
@@ -953,7 +986,7 @@ function aiRecruits(g,f){
   const threat=enemyArmies.filter(a=>hexDist(M,a.c,cap)<=4).reduce((s,a)=>s+a.n,0),guard=armiesAt(g,cap,f);
   if(threat>guard)addTo(cap,Math.min(k,threat-guard+2));
   const efront=distFrom(g,g.st.filter(a=>a.f!==f).map(a=>a.c).concat(M.cells.map((c,i)=>i).filter(i=>M.cells[i].l&&g.owner[i]>=0&&g.owner[i]!==f)));
-  const caps=M.countries.map(c=>c.cap).filter(c=>g.owner[c]===f).sort((a,b)=>(efront.get(a)||99)-(efront.get(b)||99));
+  const bs=battleSet(g),caps=M.countries.map(c=>c.cap).filter(c=>g.owner[c]===f&&!bs.has(f+':'+c)).sort((a,b)=>(efront.get(a)||99)-(efront.get(b)||99));
   if(!caps.length)return out;
   const spots=caps.slice(0,2);let i=0;while(k>0){addTo(spots[i%spots.length],1);i++}
   return out;
@@ -1033,7 +1066,7 @@ function aiPlace2(g,f){
 function aiRecruits2(g,f){
   const M=g.map;let k=Math.floor(g.money[f]/ARMY_COST);if(k<=0)return[];
   const th=aiThreat(g,f),out=[],add=(c,n)=>{n=Math.min(n,k);if(n<=0)return;const e=out.find(x=>x.c===c);if(e)e.n+=n;else out.push({c,n});k-=n};
-  const caps=M.countries.map(c=>c.cap).filter(c=>g.owner[c]===f);if(!caps.length)return[];
+  const bs=battleSet(g),caps=M.countries.map(c=>c.cap).filter(c=>g.owner[c]===f&&!bs.has(f+':'+c));if(!caps.length)return[];
   const fcap=M.factions[f].cap;
   // first make every capital safe, the faction capital most of all
   caps.sort((a,b)=>(b===fcap)-(a===fcap)||th[b]-th[a]);
@@ -1130,7 +1163,7 @@ function advance(g){
     if(g.players.some(p=>p.alive&&!p.ai))return;
   }
 }
-if(typeof module!=='undefined')module.exports={visionOf,fogView,fogAfterTurn,SIGHT,NAMED_MAPS,namedMap,randomMap,genStyled,SYMSTYLES,aiOrders2,aiRecruits2,aiPlace2,isLane,passable,STYLES,genWorld,genWorldAny,newGame,startPlay,resolveTurn,advance,aiOrders,aiPlace,aiRecruits,reachFor,pathTo,battleSet,incomeOf,landCount,armyCount,armiesAt,normalize,encircleOwners,cleanPlace,homeHexes,setRoll,hexDist,START_ARMIES,ARMY_COST,MOVE,ROUNDS,INCOME,NF};
+if(typeof module!=='undefined')module.exports={supplyOf,ATTRITION,visionOf,fogView,fogAfterTurn,SIGHT,NAMED_MAPS,namedMap,randomMap,genStyled,SYMSTYLES,aiOrders2,aiRecruits2,aiPlace2,isLane,passable,STYLES,genWorld,genWorldAny,newGame,startPlay,resolveTurn,advance,aiOrders,aiPlace,aiRecruits,reachFor,pathTo,battleSet,incomeOf,landCount,armyCount,armiesAt,normalize,encircleOwners,cleanPlace,homeHexes,setRoll,hexDist,START_ARMIES,ARMY_COST,MOVE,ROUNDS,INCOME,NF};
 
 
 // ================= drawing =================
@@ -1290,6 +1323,8 @@ function viewer(){
 function visNow(){const vf=viewer();if(vf==null)return null;return vf<0?new Uint8Array(G.map.cells.length):visionOf(G.map,G.owner,G.st,vf)}
 const logOK=e=>{const vf=viewer();return vf==null||!e.w||(vf>=0&&e.w.includes(vf))};
 const reachView=f=>G.fog?fogView(G,f,false):G; // plotted moves only know about armies you can see
+// supply as you can see it: which of your hexes would lose armies to attrition if the turn ended now
+function supplyNow(f){if(!G.supply||f==null||!G.players[f].alive)return null;const t=supplyOf(reachView(f),f),out=new Map();G.st.forEach(a=>{if(a.f===f){const k=t(a.c);if(k)out.set(a.c,k)}});return out}
 const gameLink=id=>location.origin+location.pathname+'?g='+id+(MOCK?'&mock':'');
 const withTimeout=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' timed out')),ms))]);
 function setNet(s){$('net').textContent=s==='off'?'⚠ Offline':''}
@@ -1451,6 +1486,7 @@ function rpText(v){
     const p=Object.keys(l).map(f=>`${P(f)} −${l[f]}`);(fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
     return`Battle round ${fr.round}: `+(p.join(' · ')||(v.vis?'no losses in sight':'no losses'))}
   if(fr.k==='end'){const p=[];const enc=(fr.fl||[]).length;if(enc)p.push(`${enc} encircled hex${enc>1?'es':''} changed hands`);
+    const at={};(fr.att||[]).forEach(([h,f,n])=>{if(sees(h))at[f]=(at[f]||0)+n});Object.keys(at).forEach(f=>p.push(`🍂 ${P(f)} −${at[f]} (attrition)`));
     const b={};(fr.built||[]).forEach(([f,c,n])=>{if(!v.vis||v.vis[c])b[f]=(b[f]||0)+n});Object.keys(b).forEach(f=>p.push(`${P(f)} recruited ${b[f]}`));
     return'End of turn. '+(p.join(' · ')||'')}
   return'';
@@ -1476,7 +1512,7 @@ function act(a,ds){
     case 'edit':editOrders();return;
     case 'as':UI.as=+ds.f;UI.sel=null;render();return;
     case 'openBuild':if(G&&UI.as!=null)openBuild();return;
-    case 'rec+':{if(!canPlot())return;const c=+ds.c,b=getBuilds(f);if((queued(f)+1)*ARMY_COST>G.money[f])return;const e=b.find(x=>x.c===c);if(e)e.n++;else b.push({c,n:1});saveBuilds(f);openBuild();render();return}
+    case 'rec+':{if(!canPlot())return;const c=+ds.c,b=getBuilds(f);if(inBattle(f,c))return;if((queued(f)+1)*ARMY_COST>G.money[f])return;const e=b.find(x=>x.c===c);if(e)e.n++;else b.push({c,n:1});saveBuilds(f);openBuild();render();return}
     case 'rec-':{if(!canPlot())return;const c=+ds.c,b=getBuilds(f),e=b.find(x=>x.c===c);if(e){e.n--;if(!e.n)b.splice(b.indexOf(e),1)}saveBuilds(f);openBuild();render();return}
     case 'zin':{const r=mapRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/1.4);return}
     case 'zout':{const r=mapRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1.4);return}
@@ -1546,6 +1582,7 @@ function render(){
   }
   R.home.setAttribute('d',hd);R.reach.setAttribute('d',rd);
   drawArmies(armies.concat(marks));
+  if(!rv&&G.phase==='orders'&&vf!=null&&vf>=0){const su=supplyNow(vf);if(su)su.forEach((k,h)=>{const c=M.cells[h];el('text',{x:c.x,y:c.y+8.4,class:'sup'},R.fx).textContent='🍂−'+ATTRITION[k]})}
   // battles: ⚔ on hexes with more than one faction, and on borders where armies collided
   const fs={};armies.forEach(a=>{if(a.ghost||a.n<=0)return;(fs[a.c]=fs[a.c]||new Set()).add(a.f)});
   Object.entries(fs).forEach(([h,s])=>{if(s.size>1){const c=M.cells[h];el('text',{x:c.x,y:c.y-5.4,class:'clash'},R.fx).textContent='⚔'}});
@@ -1553,7 +1590,7 @@ function render(){
   if(rv){
     (rv.fr.mv||[]).forEach(([a,b,f])=>{if(rv.sees(a)||rv.sees(b))arrow([a,b],pcol(f),R.paths)});
     (rv.fr.cross||[]).filter(([a,fa,b])=>rv.sees(a)||rv.sees(b)).forEach(([a,fa,b,fb])=>{const A=M.cells[a],Bc=M.cells[b];el('text',{x:(A.x+Bc.x)/2,y:(A.y+Bc.y)/2+1.6,class:'clash'},R.fx).textContent='⚔'});
-    const k={};(rv.fr.hits||[]).forEach(([h,f,n])=>{if(!rv.sees(h))return;const c=M.cells[h],j=k[h]=(k[h]||0)+1;el('text',{x:c.x+3.5,y:c.y-4-j*3.6,class:'loss',fill:pcol(f)},R.fx).textContent='−'+n});
+    const k={};(rv.fr.hits||[]).concat(rv.fr.att||[]).forEach(([h,f,n])=>{if(!rv.sees(h))return;const c=M.cells[h],j=k[h]=(k[h]||0)+1;el('text',{x:c.x+3.5,y:c.y-4-j*3.6,class:'loss',fill:pcol(f)},R.fx).textContent='−'+n});
   }
   renderTop();renderPanel();
 }
@@ -1570,13 +1607,15 @@ function infoHTML(){
   const vis=visNow(),vf=viewer(),hid=vis&&!vis[i];
   const fogNote=hid?(()=>{const m=vf>=0&&G.phase==='orders'?((G.seen&&G.seen[vf])||[]).filter(([h,f])=>h===i&&G.players[f].alive):[];
     return'<br><span class="rd">🌫 Out of sight'+(m.length?' · last seen here: '+esc(m.map(([h,f,n])=>`${G.players[f].name} ~${n}`).join(', '))+' (they may have moved)':'')+'</span>'})():'';
+  const supLine=(()=>{if(!G.supply||vf==null||vf<0||G.phase!=='orders'||!armiesAt(G,i,vf))return'';const su=supplyNow(vf);if(!su)return'';const k=su.get(i)||0;
+    return'<br>'+(k===0?'<span class="rd">✓ In supply</span>':k===1?'<span style="color:#ffb03a">⚠ Cut off from your ★ capital: −1 army at the end of the turn</span>':'<span style="color:#ffb03a">⚠ Cut off from all your capitals: −2 armies at the end of the turn</span>')})();
   const armyList=()=>G.st.filter(a=>a.c===i&&(!vis||a.f===vf||vis[i])).map(a=>`${G.players[a.f].name}: ${a.n} arm${a.n>1?'ies':'y'}`);
-  if(c.ft==='lane'){const us=armyList();return`<div class="info"><b>Sea lane</b> · armies cross it freely and can wait here; it's never owned and pays nothing${us.length?'<br>'+esc(us.join(', ')):''}${fogNote}</div>`}
+  if(c.ft==='lane'){const us=armyList();return`<div class="info"><b>Sea lane</b> · armies cross it freely and can wait here; it's never owned and pays nothing${us.length?'<br>'+esc(us.join(', ')):''}${supLine}${fogNote}</div>`}
   if(!c.l)return`<div class="info">${c.ft==='lake'?'Lake — impassable':c.ft==='mtn'?'Mountains — impassable':'Ocean'}</div>`;
   const k=G.map.countries[c.c],o=G.owner[i],tags=[];
   if(G.map.factions.some(f=>f.cap===i))tags.push(`★ faction capital ($${INCOME.fcap} to its own faction, $${INCOME.cap} to anyone else)`);else if(c.cap>=0)tags.push(`● capital ($${INCOME.cap})`);else tags.push(`$${INCOME.hex}`);
   const us=armyList();
-  return`<div class="info"><b>${esc(k.name)}</b> · ${tags.join(' · ')} · ${o>=0?`held by <span style="color:${pcol(o)}">${esc(G.players[o].name)}</span>`:'<span style="color:#b9b3a3">neutral</span>'}${us.length?'<br>'+esc(us.join(', ')):''}${fogNote}</div>`;
+  return`<div class="info"><b>${esc(k.name)}</b> · ${tags.join(' · ')} · ${o>=0?`held by <span style="color:${pcol(o)}">${esc(G.players[o].name)}</span>`:'<span style="color:#b9b3a3">neutral</span>'}${us.length?'<br>'+esc(us.join(', ')):''}${supLine}${fogNote}</div>`;
 }
 function cashHTML(f){
   const inc=incomeOf(G,f),q=queued(f),left=G.money[f]-q*ARMY_COST;
@@ -1644,11 +1683,12 @@ function openBuild(){
   const f=UI.as,b=getBuilds(f),edit=canPlot(),M=G.map,q=queued(f),left=G.money[f]-q*ARMY_COST;
   const caps=M.countries.filter(k=>G.owner[k.cap]===f);
   const rows=caps.map(k=>{const e=b.find(x=>x.c===k.cap),n=e?e.n:0,star=M.factions[f].cap===k.cap?'★ ':'';
+    if(inBattle(f,k.cap))return`<div class="brow off"><span><b>${star}${esc(k.name)}</b><br><small class="warn">⚔ Battle here — can't recruit</small></span></div>`;
     return`<div class="brow"><span><b>${star}${esc(k.name)}</b>${armiesAt(G,k.cap,f)?`<br><small>${armiesAt(G,k.cap,f)} armies there now</small>`:''}</span>
     ${edit?`<button class="chip" data-act="rec-" data-c="${k.cap}" ${n?'':'disabled'}>−</button><b style="min-width:28px;text-align:center">${n}</b><button class="chip" data-act="rec+" data-c="${k.cap}" ${left>=ARMY_COST?'':'disabled'}>+</button>`:`<b>${n}</b>`}</div>`}).join('')||'<p class="sub">You don\'t hold any capitals.</p>';
   showOverlay(`<div class="sheet"><div class="sh-h"><h2>🏭 Recruit armies</h2><button class="ghost" data-act="closeOv">✕</button></div>
   <div class="cash" style="margin-top:4px">💰 <b>$${left}</b> left<span class="rd">of $${G.money[f]} · ${q} queued × $${ARMY_COST}</span></div>
-  <p class="sub">Armies cost $${ARMY_COST}. Recruit at any capital you hold. New armies appear there at the end of the turn, if you still hold it.${edit?'':' Your orders are submitted, so recruiting is locked.'}</p>
+  <p class="sub">Armies cost $${ARMY_COST}. Recruit at any capital you hold that isn't in a battle. New armies appear there at the end of the turn, if you still hold it and no battle has started there (otherwise you keep the money).${edit?'':' Your orders are submitted, so recruiting is locked.'}</p>
   ${rows}<div class="row"><button class="primary" data-act="closeOv">Done</button></div></div>`,'','build');
 }
 function openMenu(){
@@ -1673,10 +1713,11 @@ function openMenu(){
   <p class="sub"><b>Battles:</b> armies that end up in the same hex as an enemy fight ${ROUNDS} rounds of Risk dice each turn. Whoever held the hex at the start of the turn defends: up to 2 dice and wins ties. Attackers roll up to 3. In neutral land, and when armies cross paths on a border, both roll up to 3 and a tie costs both an army. With three factions, everyone rolls against everyone. Battles carry on next turn; armies in battle can hold, be reinforced, or retreat 1 hex into your own land or an empty sea lane.</p>
   <p class="sub"><b>Sea lanes:</b> the dotted blue routes across the water. Armies cross them freely (they don't end a move) and can stop on them; long lanes take more than one turn. Sea lanes are never owned, and battles at sea are always meeting battles.</p>
   ${G.fog?`<p class="sub"><b>Fog of war:</b> you see the land you own, every hex next to it, and every hex within ${SIGHT} hexes of your armies. Hexes out of sight are shaded darker; who owns them is still shown, but enemy armies there are hidden, and so are battles between other players. If you lose sight of enemy armies, a faded <b>~</b> marker shows where you last saw them, for one turn. Other players' money and army totals are secret.</p>`:''}
-  <p class="sub"><b>Money:</b> $${INCOME.hex} per hex, $${INCOME.cap} per capital, $${INCOME.fcap} for your ★ capital, every turn. Armies cost $${ARMY_COST}; recruit them at any capital you hold.</p>
+  <p class="sub"><b>Money:</b> $${INCOME.hex} per hex, $${INCOME.cap} per capital, $${INCOME.fcap} for your ★ capital, every turn. Armies cost $${ARMY_COST}; recruit them at any capital you hold, but not where a battle is going on.</p>
+  ${G.supply?`<p class="sub"><b>Supply:</b> at the end of each turn, armies must be able to trace a path through your own land or sea lanes (with no enemy armies in the way) to a capital you hold. Cut off from your ★ capital but still joined to another capital you hold: −1 army a turn. Cut off from every capital: −2 a turn. Your ★ capital is always in supply. Armies that will suffer show an orange −1 or −2.</p>`:''}
   <p class="sub"><b>Land:</b> a hex with only your armies in it becomes yours. Land completely surrounded by one enemy switches to them at the end of the turn (not capitals, and not if armies are inside). Lose your ★ capital and you're out. After turn ${MAX_TURNS}, most land wins.</p>
   <h3>Map key</h3>
-  <p class="sub">★ faction capital · ● country capital · black hexes: mountains · light blue: lakes (both impassable) · dotted blue: sea lanes · the number on a token is how many armies are there · gold outline: armies waiting for orders · ⚔ battle${G.fog?' · darker hexes: out of sight · faded ~ token: enemy armies last seen there':''} · on the score bar, ✓ orders in, … still planning, 🤖 computer.</p>
+  <p class="sub">★ faction capital · ● country capital · black hexes: mountains · light blue: lakes (both impassable) · dotted blue: sea lanes · the number on a token is how many armies are there · gold outline: armies waiting for orders · ⚔ battle${G.supply?' · orange −1 / −2: armies out of supply':''}${G.fog?' · darker hexes: out of sight · faded ~ token: enemy armies last seen there':''} · on the score bar, ✓ orders in, … still planning, 🤖 computer.</p>
   <h3>Countries</h3>${cs}
   <h3>War log</h3><div class="log">${G.log.filter(logOK).slice(-80).reverse().map(logLine).join('')}</div>
   <div class="row"><button data-act="home">All my games</button><button data-act="openSetup">New game</button></div>

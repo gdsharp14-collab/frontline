@@ -1,8 +1,8 @@
 # Warsea Conquest — Game Rules
 
-*Last updated: November 18, 2026 · Matches game version **v0.6.0***
+*Last updated: November 18, 2026 · Matches game version **v0.7.0***
 
-This file describes the game as it's actually built, plus ideas that aren't built yet (section 11).
+This file describes the game as it's actually built, plus ideas that aren't built yet (section 12).
 
 ---
 
@@ -15,13 +15,13 @@ This file describes the game as it's actually built, plus ideas that aren't buil
 ## 2. The map
 **Choosing a map:** when creating a game, pick one of three **named maps** or **🎲 Random**.
 
-| Named map | What it's like | Wins in 400 computer games with fog (Red · Blue · Green) |
+| Named map | What it's like | Wins in 400 computer games with v0.7.0 rules (Red · Blue · Green) |
 |---|---|---|
-| **Symmetric** | Three identical positions (each faction's corner is the same map turned 120°) | 33% · 32% · 36%; games are usually decided by land after turn 50, not by eliminations |
-| **Archipelago** | Every country is an island, linked by short sea lanes | 26% · **51%** · 23%: **with fog, this map favours Blue** (see the v0.6.0 notes in the changelog) |
-| **Continental** | One big landmass with lakes and mountains, no sea lanes | 37% · 24% · 39% |
+| **Symmetric** | Three identical positions (each faction's corner is the same map turned 120°) | 34% · 34% · 32%; games are usually decided by land after turn 50, not by eliminations |
+| **Archipelago** | Every country is an island, linked by short sea lanes | 15% · 45% · 40%: **Red does badly on this map** (see the v0.6.0 and v0.7.0 notes in the changelog) |
+| **Continental** | One big landmass with lakes and mountains, no sea lanes | **62%** · 14% · 24%: **favours Red since v0.7.0** (see the changelog) |
 
-These are computer-player results; people may find different advantages.
+These are computer-player results; people may find different advantages. The computer player doesn't plan around supply (section 10), which is part of why v0.7.0 shifted the numbers.
 
 **Random maps** come in several styles: Classic, Continents, Archipelago, Mixed, Inland Sea, Symmetric and Symmetric Isles, sometimes with long routes round the outside. **Random maps often favour one colour:** in testing, on a typical random map one position won about two thirds of the games.
 
@@ -57,7 +57,7 @@ These are computer-player results; people may find different advantages.
    - **Crossing paths:** if armies of different factions try to move into each other's hexes on the same step, they collide. Both stop where they were and fight a **border battle** between the two hexes. Armies that later move into either of those hexes join it.
    - A hex with armies of only one faction becomes that faction's.
 3. **Battles** (section 6).
-4. **End of turn:** encirclement, then new armies appear, then income is paid.
+4. **End of turn:** encirclement, then attrition for armies out of supply (section 10), then new armies appear, then income is paid.
 5. Everyone gets a turn summary and a step-by-step replay.
 
 ## 6. Battles
@@ -97,20 +97,32 @@ Battles use Risk dice: each side rolls, the highest dice are compared, then the 
 
 - There are no supply lines: every hex you own pays.
 - **Armies cost $10.** Recruit as many as you can afford, at **any capital you hold**, even if you don't hold the rest of that country. Spread them across capitals however you like.
-- New armies appear on their capital at the end of the turn, if you still hold it. They're paid for before that turn's income arrives.
+- **Not at a capital in battle** (since v0.7.0): a capital where your armies are in a battle (in the hex, or a border battle) at the start of the turn is greyed out in the Recruit screen. If a battle starts there during the turn, the queued armies aren't recruited and you keep the money.
+- New armies appear on their capital at the end of the turn, if you still hold it and there's no battle there. They're paid for before that turn's income arrives.
 
-## 10. Computer players
+## 10. Supply and attrition
+*(Since v0.7.0. Games started before v0.7.0 have no attrition.)*
+At the end of every turn (after battles and encirclement, before new armies appear), each army checks whether it can trace a path through **its own territory** to a capital its faction holds:
+- **Own territory** means your own land and sea lanes, with **no enemy armies on them**. The army's own hex doesn't have to be yours, so an army that has just attacked into new land is supplied if the hex behind it is.
+- **Reaches the ★ faction capital** (directly or through your other capitals): **no attrition.** The ★ capital itself is always in supply, even under siege.
+- **Reaches only a country capital that is itself cut off from the ★ capital:** **−1 army per turn.** This is what a siege does: surround a capital (enemy armies on its land count as a block) and its garrison, and any armies in the pocket around it, wear down.
+- **Reaches no capital you hold:** **−2 armies per turn.**
+- Losses are per hex, so a group of 1 or 2 can be wiped out. If attrition removes the last defenders from a hex with enemy armies in it, the enemy takes the hex.
+- **On screen:** your armies that would suffer if the turn ended now show an orange **🍂−1** or **🍂−2** below their token. Tapping the hex says whether they're in supply. (With fog, this only takes account of enemy armies you can see.) Attrition shows in the replay and the war log; with fog, other players only see it where they have vision.
+
+## 11. Computer players
 - Pick **Opponents: 🤖 Computer** when creating a game, or use **☰ Menu → Computer plays open seats** in a friends game. A human can take a seat back with **Pick a seat → Take over**.
 - **Computer player v2** (since v0.5.0) plans each turn as a whole: it estimates where enemy armies could strike next turn, keeps enough armies on its capitals, pools armies from several stacks into attacks it expects to win, grabs land with single armies, crosses sea lanes, and marches spare armies toward the front over several turns. It varies its choices a little from game to game.
 - In testing it beat two copies of the old computer player 59% of the time. Games between three v2 players usually see one faction eliminated.
 - **With fog (since v0.6.0)** it plans only with the armies it can see, plus its last-seen markers.
+- **Supply (since v0.7.0):** it won't recruit at capitals in battle, but it doesn't yet plan around supply, so it often leaves armies cut off.
 
 ---
 
-## 11. Ideas not built yet
+## 12. Ideas not built yet
 From my original design. To be reviewed; some may be dropped.
 
-- **Supply lines:** income only from land connected to your capital. *(Removed for now; to revisit.)*
+- **Supply lines for income:** income only from land connected to your capital. *(Armies need supply since v0.7.0, but every hex you own still pays.)*
 - **Naval units:** battleships (blockade ports), submarines (attack sea routes), aircraft carriers.
 - **Air power:** airfields; fighters, bombers and close air support.
 - **Guerrillas and secret police.**
@@ -119,5 +131,5 @@ From my original design. To be reviewed; some may be dropped.
 - **Technology:** research paid with money.
 - **"Your turn" notifications.**
 
-## 12. Open decisions
+## 13. Open decisions
 See "Open questions for future stages" in the project outline, which also explains why each current rule was chosen.

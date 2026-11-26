@@ -1,16 +1,37 @@
 # Warsea Conquest — Changelog
 
-*Last updated: November 18, 2026 (v0.6.0 released)*
+*Last updated: November 25, 2026 (v0.7.0 released)*
 
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
 
-### Recruiting (agreed Nov 18)
+- *Nothing agreed yet.*
+
+## Versions
+Newest first. "GitHub" is the saved version on GitHub; the live game always shows the newest one there.
+
+| Version | Date | What changed | GitHub |
+|---|---|---|---|
+| **v0.7.0** | Nov 25, 2026 | **Supply.** Armies that can't trace a path through their own land or sea lanes (no enemy armies in the way) to a capital they hold lose armies each turn: −1 if joined only to a capital cut off from the ★ capital, −2 if joined to no capital. This makes sieges work. No recruiting at capitals in battle. Orange 🍂 marks warn of armies out of supply. New games only. See details below | `PENDING` ← **live now** |
+| v0.6.0 | Nov 18, 2026 | **Fog of war.** You see your land, the hexes next to it, and 2 hexes round your armies; the rest is shaded and enemy armies there are hidden. Faded ~ markers show armies you lost sight of, for one turn. Others' money, recruits and army totals are secret; replays and the log show only what you saw. Computer players see only what they would see. Display-only. See details below | `174feed` |
+| v0.5.0 | Nov 18, 2026 | **Map-making.** Sea lanes (cross freely, never owned, meeting battles at sea). Three named maps chosen for balance from 179 candidates × 200 computer games: **Symmetric**, **Archipelago** and **Continental**; plus 🎲 Random maps in seven styles. Computer player v2. See details below | `34acfd1` |
+| **v0.4.0** ✓ | Nov 12, 2026 | **Milestone: first confirmed playable version** (played Nov 14). **Simplified, Risk-style rules.** One army type with Risk dice battles (3 rounds per turn; defended, meeting, border and three-way battles; retreats). No terrain. Money only ($1 per hex, $2 per capital, $5 own capital; armies $10, recruited at any capital). No supply lines, no ports, no order limit (every army can move; up to 3 hexes through own land, entering new land ends the move). 10 starting armies placed in the home country. New maps: inland lakes, mountain clumps, equal starting land, small countries as a buffer. New order screen (army counters, gold outlines, Next ▶, splitting). See details below | `5a73f91` |
+| v0.3.1 | Nov 1, 2026 | Hit points ×4 so battles last longer | Never released; replaced by v0.4.0 |
+| v0.3.0 | Nov 1, 2026 | **Stage 3, economy:** four currencies, factories and resource hexes, supply paths over land and between ports, building units, computer players that build | `031a6b9` |
+| v0.2.0 | Nov 1, 2026 | **Stage 2, combat:** contact, battles across steps, strength and hit points, terrain bonuses, retreat, head-on collisions, HP bars, battle replays | `d08e2a7` |
+| v0.1.2 | Nov 1, 2026 | 6 neutral countries; computer opponents for solo testing | `889588a`, re-uploaded as `4f18d8b` |
+| v0.1.1 | Nov 1, 2026 | Stage 1 update (exact changes not recorded) | `e34c7b6` |
+| v0.1.0 | Nov 1, 2026 | **Stage 1, map and movement:** random hex map, terrain, simultaneous orders, replay, hex control, encirclement, capital capture, 50 turns. Renamed to Warsea Conquest | `3cda967` |
+| v0.0 | Oct 31, 2026 | "Frontline", the original Risk-style prototype with online play | `27b0fa1` |
+
+## v0.7.0 details
+**Agreed design (Nov 18):**
+**Recruiting**
 - **No recruiting at a capital where a battle is going on.** In the Recruit screen, a capital in battle at the start of the turn is greyed out.
 - Border battles count: a capital whose armies are in a border battle is also blocked.
-- If enemy armies move in during the turn and a battle starts there, the queued armies aren't recruited and the money is kept. (Today they appear and join the battle.)
+- If enemy armies move in during the turn and a battle starts there, the queued armies aren't recruited and the money is kept. (Before v0.7.0 they appeared and joined the battle.)
 
-### Attrition (agreed Nov 18, revised the same day)
+**Attrition** (revised the same day)
 Each turn, every army checks whether it can trace a path through its own territory:
 - **To the ★ faction capital** (directly, or through a country capital you hold that connects to it): **no attrition.**
 - **Only to a country capital you hold that is itself cut off from the ★ capital:** **loses 1 per turn.** For example, a besieged capital's garrison, or armies in the pocket around it.
@@ -23,21 +44,27 @@ Each turn, every army checks whether it can trace a path through its own territo
   - Shown in the replay and the war log; with fog, other players only see it where they have vision.
   - **The ★ capital itself is always in supply**, so armies besieged there never suffer attrition.
 
-## Versions
-Newest first. "GitHub" is the saved version on GitHub; the live game always shows the newest one there.
+**Decisions Claude made while building** (tell me if any should change):
+- **Only new games have attrition.** Games started before v0.7.0 carry on without it (it could suddenly wipe out armies in a game already under way). The recruiting rule applies to all games.
+- **Warnings on the map:** during your turn, your armies that would suffer attrition if the turn ended now show an orange **🍂−1** or **🍂−2** below their token, and tapping the hex says whether they're in supply. With fog, this only counts enemy armies you can see, so a hidden army can still cut you off.
+- **In the replay,** attrition appears in the last step ("End of turn"), with losses marked on the map like battle losses. The war log has a 🍂 line per faction.
+- **If a recruit is blocked by a battle,** the recruiting player gets a war-log line saying so (others don't see it).
+- **When attrition removes the last defenders** from a hex with enemy armies in it, the enemy takes the hex at once.
+- **The computer player** won't recruit at capitals in battle, but it doesn't plan around supply yet.
 
-| Version | Date | What changed | GitHub |
+**Balance check** (computer player v2 with fog, 400 games per map, wins Red · Blue · Green):
+
+| Map | v0.6.0 | Recruiting rule only | v0.7.0 (both rules) |
 |---|---|---|---|
-| **v0.6.0** | Nov 18, 2026 | **Fog of war.** You see your land, the hexes next to it, and 2 hexes round your armies; the rest is shaded and enemy armies there are hidden. Faded ~ markers show armies you lost sight of, for one turn. Others' money, recruits and army totals are secret; replays and the log show only what you saw. Computer players see only what they would see. Display-only. See details below | `174feed` ← **live now** |
-| v0.5.0 | Nov 18, 2026 | **Map-making.** Sea lanes (cross freely, never owned, meeting battles at sea). Three named maps chosen for balance from 179 candidates × 200 computer games: **Symmetric**, **Archipelago** and **Continental**; plus 🎲 Random maps in seven styles. Computer player v2. See details below | `34acfd1` |
-| **v0.4.0** ✓ | Nov 12, 2026 | **Milestone: first confirmed playable version** (played Nov 14). **Simplified, Risk-style rules.** One army type with Risk dice battles (3 rounds per turn; defended, meeting, border and three-way battles; retreats). No terrain. Money only ($1 per hex, $2 per capital, $5 own capital; armies $10, recruited at any capital). No supply lines, no ports, no order limit (every army can move; up to 3 hexes through own land, entering new land ends the move). 10 starting armies placed in the home country. New maps: inland lakes, mountain clumps, equal starting land, small countries as a buffer. New order screen (army counters, gold outlines, Next ▶, splitting). See details below | `5a73f91` |
-| v0.3.1 | Nov 1, 2026 | Hit points ×4 so battles last longer | Never released; replaced by v0.4.0 |
-| v0.3.0 | Nov 1, 2026 | **Stage 3, economy:** four currencies, factories and resource hexes, supply paths over land and between ports, building units, computer players that build | `031a6b9` |
-| v0.2.0 | Nov 1, 2026 | **Stage 2, combat:** contact, battles across steps, strength and hit points, terrain bonuses, retreat, head-on collisions, HP bars, battle replays | `d08e2a7` |
-| v0.1.2 | Nov 1, 2026 | 6 neutral countries; computer opponents for solo testing | `889588a`, re-uploaded as `4f18d8b` |
-| v0.1.1 | Nov 1, 2026 | Stage 1 update (exact changes not recorded) | `e34c7b6` |
-| v0.1.0 | Nov 1, 2026 | **Stage 1, map and movement:** random hex map, terrain, simultaneous orders, replay, hex control, encirclement, capital capture, 50 turns. Renamed to Warsea Conquest | `3cda967` |
-| v0.0 | Oct 31, 2026 | "Frontline", the original Risk-style prototype with online play | `27b0fa1` |
+| Symmetric | 33% · 32% · 36% | 33% · 35% · 33% | 34% · 34% · 32% |
+| Archipelago | 26% · 51% · 23% | 24% · 43% · 34% | 15% · 45% · 40% |
+| Continental | 37% · 24% · 39% | 46% · 23% · 31% | **62%** · 14% · 24% (a second run: 65% · 13% · 23%) |
+
+- **Games are more decisive:** eliminations per game rose from about 1 to 1.9 on Continental and from 1.5 to 1.7 on Archipelago, and those games end around turn 39 instead of 43–47. Symmetric is still fair and still almost never sees an elimination.
+- **Attrition costs about 60–65 armies per game** (all three factions together). Most of it is armies on their own land after the war splits a faction's territory in two: the part without the ★ capital wears down at −1 a turn. The computer player doesn't try to reconnect its land or avoid being cut off, which probably exaggerates the effect.
+- **Continental now favours Red strongly** and Archipelago is bad for Red. The maps weren't changed in this build.
+
+**Testing:** 17 rule checks, 8 sea-lane checks and 19 fog checks still pass (the older rule checks switch attrition off, since they place armies far from any capital). 23 new checks: in supply via the ★ capital; −2 when cut off from everything (a group of 2 wiped out); −1 in a pocket round a cut-off capital; a siege cutting a capital off with an enemy army on the path; the ★ capital always supplied; attackers supplied from the hex behind; supply across sea lanes and blocked by enemy armies on them; a starved-out hex changing hands; no attrition in old games; recruiting blocked by a battle at the start of the turn, or one that starts during it, with the money kept; 9 full computer games. In the browser: the Recruit screen greying out a capital in battle, the 🍂 warning on the map and in the hex info, attrition in the turn summary and replay; the fog tests, the three-phone friends game and an old game opening all still pass. Not yet played on real phones.
 
 ## v0.6.0 details
 **Agreed design (Nov 18):**
@@ -132,6 +159,7 @@ Work in progress is saved on the GitHub branch **`v0.5-dev`** (folder `dev/`), s
 **Testing:** 17 rule checks with rigged dice (ties, meeting and border battles, three-way battles, movement limits, splitting, retreats, income, recruiting, encirclement, elimination, placement); 40+ computer-only games to the end; a game against the computer and an 8-turn friends game on three simulated phones (all three phones ended with the same game). **Nov 14: played by me on the live site; it plays well and follows all the agreed rules.**
 
 ## Docs history
+- **Nov 25, 2026:** v0.7.0 released (supply): game rules section 10 added (later sections renumbered), recruiting rule added, named-map balance updated; project outline updated.
 - **Nov 18, 2026:** v0.6.0 released (fog of war): game rules section 8 added (later sections renumbered), named-map balance updated for fog; project outline updated.
 - **Nov 18, 2026:** v0.5.0 released; game rules updated for maps, sea lanes and computer player v2; project outline updated.
 - **Nov 14, 2026:** v0.4.0 recorded as the first milestone. Added "Progress so far", "Key decisions so far, and why" and "Open questions for future stages" to the project outline.
