@@ -2,7 +2,8 @@
 
 A separate page for trying out a Mechabellum-style auto-battler for Warsea Conquest's battles. **It is not part of the live game** and doesn't touch Firebase or saved games.
 
-- **Open it:** https://gdsharp14-collab.github.io/frontline/tester/
+- **Open it:** as a Claude artifact (Warsea Conquest: Battle tester). It will also be at https://gdsharp14-collab.github.io/frontline/tester/ once this branch is merged into `main`.
+- **Where it's saved:** the `battle-tester` branch on GitHub, so the live game on `main` is untouched.
 - **The code:** `tester/index.html` (one self-contained page)
 
 ## Versions
