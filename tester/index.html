@@ -130,7 +130,7 @@ const DEFAULTS = {
   slotBase: 10,        // first extra slot costs this much MP
   slotStep: 10,        // each further extra slot in the same round costs this much more
   roundTime: 180,      // seconds of battle per round before time runs out (a safety cap; battles rarely get near it)
-  price_rif: 10, price_mg: 20, price_mort: 20, price_at: 35, price_car: 20, price_med: 30, price_hvy: 50,
+  price_rif: 10, price_mg: 20, price_mort: 15, price_at: 35, price_car: 20, price_med: 40, price_hvy: 65,
 };
 
 const price = (S, t) => S['price_' + t];
@@ -516,7 +516,7 @@ function aiDeploy(G, s, seed, persona) {
 }
 
 // ================= Warsea Conquest battle tester: screens =================
-const VERSION = 'v0.6';
+const VERSION = 'v0.7';
 const COL = ['#4aa3ff', '#ff5d4a'], DARK = ['#1d4f80', '#7a2418'];
 const NAME = ['You', 'Computer'];
 const $ = id => document.getElementById(id);

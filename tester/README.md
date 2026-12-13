@@ -9,14 +9,15 @@ A separate page for trying out a Mechabellum-style auto-battler for Warsea Conqu
 ## Versions
 | Version | Date | What changed |
 |---|---|---|
-| **v0.6** | Dec 13, 2026 | AT guns and tank shells kill the soldier they hit in one shot (tank blast around it unchanged) |
+| **v0.7** | Dec 13, 2026 | Prices: medium tank 40 MP, heavy tank 65 MP, mortar team 15 MP |
+| v0.6 | Dec 13, 2026 | AT guns and tank shells kill the soldier they hit in one shot (tank blast around it unchanged) |
 | v0.5 | Dec 13, 2026 | Winner gets back the MP of its surviving units; the other side's spending stays hidden while placing; field 20 columns wide, drawn sideways on upright screens |
 | v0.4 | Dec 13, 2026 | Manpower (MP) economy: units cost MP from the army's pool, the round's loser loses 10 MP and can recruit more or retreat; field 12 columns wide; computer decides spending and retreating |
 | v0.3 | Dec 13, 2026 | Shells already fired land before a battle ends; riflemen close assault (grenades and charges against vehicles); every weapon does some damage to every armor; time limit 3 minutes; AT guns $35 |
 | v0.2 | Dec 13, 2026 | Fairness fix (both sides now act at the same moment), 7-unit roster with 3 armor levels, moving/prone/setting-up states, balance simulation tool |
 | v0.1 | Dec 6, 2026 | First version: you vs the computer, 4 units, health pool, per-round money, slots, withdrawing, settings screen |
 
-## How it works (v0.6 defaults; all adjustable on the Settings screen)
+## How it works (v0.7 defaults; all adjustable on the Settings screen)
 - **Manpower (MP)** = armies × 10. Units and extra slots are bought with MP, and recruiting spends it for good. That is what a battle costs.
 - **Slots:** 2 free cards per round. Extra slots are bought for that round only: 10 MP, then 20, 30…
 - **Units stay** where they're placed and come back at full strength every round. They can't be moved. Withdrawing one costs 25% of its price, with no refund.
@@ -32,11 +33,11 @@ A separate page for trying out a Mechabellum-style auto-battler for Warsea Conqu
 |---|---|---|---|---|---|
 | ● Riflemen | 10 | 6 | None | AT guns; tanks, if enough reach them | Most units head-on; best as a cheap screen |
 | ✚ Machine-gun team | 20 | 2 | None | Riflemen, AT guns | Mortars, vehicles |
-| ◆ Mortar team | 20 | 2 | None | Riflemen, MG teams, AT guns | Vehicles |
+| ◆ Mortar team | 15 | 2 | None | Riflemen, MG teams, AT guns | Vehicles |
 | ▲ Anti-tank gun | 35 | 2 | None | Medium and heavy tanks; each shot also kills one soldier | Soldiers, armored cars |
 | ⬟ Armored car | 20 | 1 | Light | Soldiers and guns | Tanks |
-| ■ Medium tank | 30 | 1 | Heavy | Soldiers, guns (not AT), armored cars | AT guns, heavy tanks |
-| ▣ Heavy tank | 50 | 1 | Heavy | Everything except AT guns | AT guns |
+| ■ Medium tank | 40 | 1 | Heavy | Soldiers, guns (not AT), armored cars | AT guns, heavy tanks |
+| ▣ Heavy tank | 65 | 1 | Heavy | Everything except AT guns | AT guns |
 
 Each unit also carries labels for terrain later (moves on foot / wheels / tracks, fires direct / lobbed, small / large). They do nothing yet.
 
@@ -44,6 +45,8 @@ Each unit also carries labels for terrain later (moves on foot / wheels / tracks
 `node tester/sim/balance.js [fair|grid|mixed|games|all] [count]` runs computer battles using the real rules from `index.html`. To try numbers without editing the game: `UNITS='{"mg":{"hp":120}}' PRICES='{"at":25}' node tester/sim/balance.js mixed`.
 
 ## Testing notes
+**v0.7 (Dec 13):** computer habits much closer: tank-heavy beats the others 55–72%, everything else 28–55%. Random mixed armies: every unit 42–56%. Bigger armies win more: 12 v 10 about 88%, 12 v 8 about 98% (ends about 9 armies v 2), 15 v 10 about 88%. Weakest: machine guns (about 42%); the computer almost never buys heavy tanks.
+
 **v0.6 (Dec 13):** results much as v0.5 (12 v 8: bigger side wins about 82%, ends about 7 armies v 2). Tanks still too strong: tank-heavy computer beats others 70–90%. Trying medium tank 40 MP and heavy 65 MP in the simulations brings that down to 58–77% and puts tanks at 51–56% in random mixed armies. Mortars are the weakest unit (38–43%).
 
 **v0.5 (Dec 13):** full computer games, 60 each: 10 v 10 even and both sides keep about 4 armies; 12 v 10 bigger side wins about 80%; 12 v 8 about 82% (ends about 7 armies v 2); 15 v 10 about 87% (ends about 8 v 2). Tanks are now too strong on the 20-wide field: medium and heavy tanks lead random mixed armies (56–58%) and a tank-heavy computer beats the others 70–88%.
