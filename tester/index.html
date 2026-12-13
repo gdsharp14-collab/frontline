@@ -99,22 +99,22 @@ const UNITS = {
          move:'foot', fire:'lobbed', size:'small', role:'Lobs shells over the front onto groups',
          good:'Riflemen, MG teams, AT guns', weak:'Vehicles',
          tip:'Pair of mortars. Long range, hits groups, can\'t fire up close. Needs 2 seconds to set up.'},
-  at:   {name:'Anti-tank gun',    short:'AT gun',   sym:'▲', count:2, hp:70,   armor:0, dmg:[6, 85, 95],   rng:6.5, cd:2.4, spd:0.45, r:0.17,
+  at:   {name:'Anti-tank gun',    short:'AT gun',   sym:'▲', count:2, hp:70,   armor:0, dmg:[85, 85, 95],   rng:6.5, cd:2.4, spd:0.45, r:0.17,
          setup:2.0, pack:2.0, moveHit:1.3, readyHit:1.0, prefer:{hvy:3, med:3, car:2},
          move:'foot', fire:'direct', size:'small', role:'Kills armor once set up',
          good:'Medium and heavy tanks', weak:'Soldiers, armored cars',
-         tip:'Pair of guns. Needs 2 seconds to set up. Kills tanks; weak against soldiers.'},
+         tip:'Pair of guns. Needs 2 seconds to set up. Kills tanks, and each shot kills one soldier, but it fires slowly.'},
   car:  {name:'Armored car',      short:'Arm. car', sym:'⬟', count:1, hp:380,  armor:1, dmg:[15, 9, 1.5],    rng:4.5,   cd:0.5, spd:1.8,  r:0.22,
          setup:0, pack:0, moveHit:1, readyHit:1, prefer:{mg:3, mort:3, at:1.5},
          move:'wheels', fire:'direct', size:'large', role:'Fast raider that hunts guns',
          good:'Soldiers and guns', weak:'Tanks',
          tip:'Fast. Fires on the move and hunts guns before they set up. Beaten by AT guns and tanks.'},
-  med:  {name:'Medium tank',      short:'Med. tank',sym:'■', count:1, hp:500,  armor:2, dmg:[34, 38, 38],    rng:4.5, cd:1.6, spd:0.8,  r:0.30, splash:0.35,
+  med:  {name:'Medium tank',      short:'Med. tank',sym:'■', count:1, hp:500,  armor:2, dmg:[34, 38, 38],    rng:4.5, cd:1.6, spd:0.8,  r:0.30, splash:0.35, direct:85,
          setup:0, pack:0, moveHit:1, readyHit:1, prefer:{car:1.5, rif:1},
          move:'tracks', fire:'direct', size:'large', role:'All-round front line',
          good:'Soldiers, guns (not AT), armored cars', weak:'AT guns, heavy tanks',
          tip:'Tough all-rounder that fires on the move. Beaten by AT guns and heavy tanks.'},
-  hvy:  {name:'Heavy tank',       short:'Hvy. tank',sym:'▣', count:1, hp:800, armor:2, dmg:[40, 60, 70],    rng:5,   cd:2.0, spd:0.5,  r:0.34, splash:0.35,
+  hvy:  {name:'Heavy tank',       short:'Hvy. tank',sym:'▣', count:1, hp:800, armor:2, dmg:[40, 60, 70],    rng:5,   cd:2.0, spd:0.5,  r:0.34, splash:0.35, direct:85,
          setup:0, pack:0, moveHit:1, readyHit:1, prefer:{med:3, hvy:2, car:1.5},
          move:'tracks', fire:'direct', size:'large', role:'Expensive wall that beats other tanks',
          good:'Everything except AT guns', weak:'AT guns; costly',
@@ -213,7 +213,7 @@ function splashAt(B, x, y, U, fromSide, radius, primary) {
     if (!o.alive || o.side === fromSide) continue;
     const d = Math.hypot(o.x - x, o.y - y);
     const dm = U.dmg[armorOf(o)];
-    if (o === primary) hit(B, o, dm);
+    if (o === primary) hit(B, o, U.direct && armorOf(o) === 0 ? Math.max(dm, U.direct) : dm);   // a shell's direct hit kills a soldier outright
     else if (d <= radius) hit(B, o, dm * (d < 0.35 ? 1 : 0.6));
   }
 }
@@ -516,7 +516,7 @@ function aiDeploy(G, s, seed, persona) {
 }
 
 // ================= Warsea Conquest battle tester: screens =================
-const VERSION = 'v0.5';
+const VERSION = 'v0.6';
 const COL = ['#4aa3ff', '#ff5d4a'], DARK = ['#1d4f80', '#7a2418'];
 const NAME = ['You', 'Computer'];
 const $ = id => document.getElementById(id);
