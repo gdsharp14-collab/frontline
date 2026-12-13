@@ -73,7 +73,7 @@ label.set input{width:76px;font:inherit;padding:8px;border-radius:8px;border:1px
 // Fairness: every unit decides and moves from the same picture of the field, and all
 // damage in a tick lands at the same moment, so neither side gets the first shot.
 
-const FIELD = {W: 12, H: 14, ZONE: 5};  // 12 columns, 14 rows; each side sets up in 5 rows
+const FIELD = {W: 20, H: 14, ZONE: 5};  // 20 columns, 14 rows; each side sets up in 5 rows
 
 // armor levels: 0 = none (soldiers, guns), 1 = light (armored car), 2 = heavy (tanks)
 const ARMOR_NAME = ['None', 'Light', 'Heavy'];
@@ -343,13 +343,15 @@ const slotsLeft = (G, s) => slotsTotal(G, s) - G.sides[s].placedNow;
 const withdrawFee = (G, card) => Math.ceil(price(G.S, card.t) * G.S.feePct / 100);
 const cardAt = (G, c, r) => G.cards.find(k => k.c === c && k.r === r);
 const fieldWorthOf = (G, s) => G.cards.reduce((a, k) => a + (k.side === s ? price(G.S, k.t) : 0), 0);
+// what `viewer` can see of side s's field: cards placed this round by the other side are still hidden
+const fieldWorthSeen = (G, s, viewer) => G.cards.reduce((a, k) => a + (k.side === s && (k.side === viewer || k.round < G.round) ? price(G.S, k.t) : 0), 0);
 const spend = (G, s, v) => { G.sides[s].mp -= v; G.sides[s].spent += v; };
 
 function startRound(G) {
   G.round++;
   G.phase = 'deploy';
   G.loser = null;
-  G.sides.forEach(sd => { sd.bought = 0; sd.placedNow = 0; });
+  G.sides.forEach(sd => { sd.bought = 0; sd.placedNow = 0; sd.mpAtStart = sd.mp; });
 }
 function canPlace(G, s, t, c, r) {
   if (!inZone(s, c, r) || cardAt(G, c, r)) return false;
@@ -386,6 +388,10 @@ function withdraw(G, card) {
 }
 function endBattle(G, winner) {
   G.over = true; G.winner = winner; G.phase = 'over';
+  // the winner's units still alive at the end of the last round march home: their MP comes back
+  const last = G.log[G.log.length - 1];
+  G.returned = last ? Math.round(last.R.survivorsWorth[winner]) : 0;
+  G.sides[winner].mp += G.returned;
 }
 function applyResult(G, R) {
   const w = R.winner;
@@ -474,7 +480,7 @@ function placeSpot(G, s, t, R) {
 
 // how much MP the computer is willing to spend this round
 function aiBudget(G, s, R) {
-  const sd = G.sides[s], me = fieldWorthOf(G, s), foe = fieldWorthOf(G, 1 - s);
+  const sd = G.sides[s], me = fieldWorthOf(G, s), foe = fieldWorthSeen(G, 1 - s, s);
   const last = G.log[G.log.length - 1];
   if (!last) return Math.min(sd.mp, Math.max(30, Math.round(sd.startMp * (0.3 + R() * 0.2))));   // opening round
   if (last.R.winner === s) return R() < 0.25 ? Math.min(sd.mp, 20) : 0;                             // won: usually sit tight
@@ -510,7 +516,7 @@ function aiDeploy(G, s, seed, persona) {
 }
 
 // ================= Warsea Conquest battle tester: screens =================
-const VERSION = 'v0.4';
+const VERSION = 'v0.5';
 const COL = ['#4aa3ff', '#ff5d4a'], DARK = ['#1d4f80', '#7a2418'];
 const NAME = ['You', 'Computer'];
 const $ = id => document.getElementById(id);
@@ -570,10 +576,13 @@ function renderTop() {
   if (!G) { $('hp').innerHTML = ''; $('rd').textContent = ''; return; }
   $('rd').textContent = 'Round ' + G.round;
   $('hp').innerHTML = [1, 0].map(s => {
-    const sd = G.sides[s], pct = Math.max(0, sd.mp / sd.startMp * 100);
+    // while placing, the computer's spending this round stays hidden: show where it stood at the round's start
+    const sd = G.sides[s], hide = s === 1 && G.phase === 'deploy';
+    const mp = hide ? sd.mpAtStart : sd.mp, onField = hide ? fieldWorthSeen(G, s, 0) : fieldWorthOf(G, s);
+    const pct = Math.max(0, mp / sd.startMp * 100);
     return `<div class="hpr"><i style="background:${COL[s]}"></i><span class="nm">${NAME[s]}</span>
       <div class="bar"><div style="width:${pct}%;background:${COL[s]}"></div></div>
-      <b>${sd.mp}</b><span class="ar">MP · ${fieldWorthOf(G, s)} on field</span></div>`;
+      <b>${mp}</b><span class="ar">MP · ${onField} on field</span></div>`;
   }).join('');
 }
 
@@ -629,6 +638,7 @@ function renderPanel() {
     if (G.phase === 'over') {
       const w = G.winner === 0 ? 'The computer retreats. You win the battle!' : G.sides[0].mp >= cheapestUnit(G.S) ? 'You retreat. The computer wins the battle.' : 'You can\'t recruit any more, so you retreat. The computer wins the battle.';
       end = `<div class="msg big">${w}</div>
+        ${G.returned ? `<div class="sub center">${G.winner === 0 ? 'Your' : 'The computer\'s'} surviving units bring back ${G.returned} MP.</div>` : ''}
         <div class="sub center">Armies: you ${G.sides[0].startArmies} → ${armiesLeft(G, 0)} · computer ${G.sides[1].startArmies} → ${armiesLeft(G, 1)}</div>
         <div class="row"><button class="primary" onclick="startGame()">Play again</button><button onclick="openSetup()">New setup</button></div>`;
     }
@@ -659,11 +669,15 @@ function skip() { runToEnd(B); }
 // ---------- the battlefield ----------
 const cv = () => $('fld');
 let GEO = {k: 30, ox: 0, oy: 0};
+// On a screen taller than it is wide, the field is drawn turned on its side (your side on the left),
+// so the long side of the field runs down the screen and the squares stay a usable size.
 function resize() {
   const c = cv(), w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-  const k = Math.floor(Math.min(w / FIELD.W, h / FIELD.H));
-  GEO = {k, ox: Math.floor((w - k * FIELD.W) / 2), oy: Math.floor((h - k * FIELD.H) / 2), dpr};
+  const flat = Math.floor(Math.min(w / FIELD.W, h / FIELD.H)), side = Math.floor(Math.min(h / FIELD.W, w / FIELD.H));
+  const rot = side > flat;
+  const vw = rot ? h : w, vh = rot ? w : h, k = rot ? side : flat;   // the drawing area before turning
+  GEO = {k, ox: Math.floor((vw - k * FIELD.W) / 2), oy: Math.floor((vh - k * FIELD.H) / 2), dpr, rot, w, h};
   draw();
 }
 const X = x => GEO.ox + x * GEO.k, Y = y => GEO.oy + y * GEO.k;
@@ -671,8 +685,11 @@ const X = x => GEO.ox + x * GEO.k, Y = y => GEO.oy + y * GEO.k;
 function draw() {
   const c = cv(); if (!c) return;
   const g = c.getContext('2d'), k = GEO.k;
-  g.setTransform(GEO.dpr, 0, 0, GEO.dpr, 0, 0);
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, c.width, c.height);
+  // turned a quarter clockwise: the field's bottom (your side) ends up on the left
+  if (GEO.rot) g.setTransform(0, GEO.dpr, -GEO.dpr, 0, GEO.w * GEO.dpr, 0);
+  else g.setTransform(GEO.dpr, 0, 0, GEO.dpr, 0, 0);
   // ground
   g.fillStyle = '#26301f'; g.fillRect(X(0), Y(0), k * FIELD.W, k * FIELD.H);
   [[1, 'rgba(255,93,74,.10)'], [0, 'rgba(74,163,255,.12)']].forEach(([s, col]) => {
@@ -772,7 +789,9 @@ function drawUnit(g, e) {
 function tap(ev) {
   if (!G || G.phase !== 'deploy') return;
   const r = cv().getBoundingClientRect();
-  const c = Math.floor((ev.clientX - r.left - GEO.ox) / GEO.k), row = Math.floor((ev.clientY - r.top - GEO.oy) / GEO.k);
+  let px = ev.clientX - r.left, py = ev.clientY - r.top;
+  if (GEO.rot) [px, py] = [py, GEO.w - px];   // undo the quarter turn
+  const c = Math.floor((px - GEO.ox) / GEO.k), row = Math.floor((py - GEO.oy) / GEO.k);
   if (c < 0 || c >= FIELD.W || row < 0 || row >= FIELD.H) { UI.cell = null; render(); return; }
   const ck = cardAt(G, c, row);
   if (ck && !(ck.side === 1 && ck.round === G.round)) { UI.cell = [c, row]; UI.sel = null; render(); return; }
@@ -832,7 +851,7 @@ function openHelp() {
   const pr = t => `${S['price_' + t]} MP`;
   $('ov').className = 'show';
   $('ov').innerHTML = `<div class="card help"><h2>How it works</h2>
-    <p><b>Manpower (MP).</b> Each side brings its armies × ${S.mpPerArmy} MP. Recruiting units spends MP for good; that's what a battle costs you. When the battle ends, every ${S.mpPerArmy} MP you didn't spend goes back to the map as an army.</p>
+    <p><b>Manpower (MP).</b> Each side brings its armies × ${S.mpPerArmy} MP. Recruiting units spends MP for good; that's what a battle costs you. When the battle ends, every ${S.mpPerArmy} MP you didn't spend goes back to the map as an army. The winner also gets back the MP of its units still alive at the end of the last round. While you place units, the computer's MP shows where it stood at the start of the round, so you can't see what it's spending.</p>
     <p><b>Slots.</b> Each round you can place ${S.freeSlots} cards. Extra slots can be bought for that round only, starting at ${S.slotBase} MP and rising ${S.slotStep} MP each.</p>
     <p><b>Units stay.</b> Units come back at full strength every round, where you put them. You can't move them. You can withdraw one for a ${S.feePct}% fee, with nothing refunded.</p>
     <p><b>The fight.</b> Both sides place at the same time; you only see the computer's new units when the fight starts. Then it plays out by itself, for up to ${S.roundTime} seconds. Shells already fired still land after the last unit falls.</p>
