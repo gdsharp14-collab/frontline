@@ -9,7 +9,8 @@ A separate page for trying out a Mechabellum-style auto-battler for Warsea Conqu
 ## Versions
 | Version | Date | What changed |
 |---|---|---|
-| **v0.7** | Dec 13, 2026 | Prices: medium tank 40 MP, heavy tank 65 MP, mortar team 15 MP |
+| **v0.8** | Dec 13, 2026 | The winner gets back only 50% of its surviving units' MP (new setting) |
+| v0.7 | Dec 13, 2026 | Prices: medium tank 40 MP, heavy tank 65 MP, mortar team 15 MP |
 | v0.6 | Dec 13, 2026 | AT guns and tank shells kill the soldier they hit in one shot (tank blast around it unchanged) |
 | v0.5 | Dec 13, 2026 | Winner gets back the MP of its surviving units; the other side's spending stays hidden while placing; field 20 columns wide, drawn sideways on upright screens |
 | v0.4 | Dec 13, 2026 | Manpower (MP) economy: units cost MP from the army's pool, the round's loser loses 10 MP and can recruit more or retreat; field 12 columns wide; computer decides spending and retreating |
@@ -17,13 +18,13 @@ A separate page for trying out a Mechabellum-style auto-battler for Warsea Conqu
 | v0.2 | Dec 13, 2026 | Fairness fix (both sides now act at the same moment), 7-unit roster with 3 armor levels, moving/prone/setting-up states, balance simulation tool |
 | v0.1 | Dec 6, 2026 | First version: you vs the computer, 4 units, health pool, per-round money, slots, withdrawing, settings screen |
 
-## How it works (v0.7 defaults; all adjustable on the Settings screen)
+## How it works (v0.8 defaults; all adjustable on the Settings screen)
 - **Manpower (MP)** = armies × 10. Units and extra slots are bought with MP, and recruiting spends it for good. That is what a battle costs.
 - **Slots:** 2 free cards per round. Extra slots are bought for that round only: 10 MP, then 20, 30…
 - **Units stay** where they're placed and come back at full strength every round. They can't be moved. Withdrawing one costs 25% of its price, with no refund.
 - **Both sides place at the same time;** new enemy cards are revealed when the fight starts. A round lasts up to 3 minutes (a safety cap). Shells already fired still land after the last unit falls.
 - **Losing a round:** the loser loses 10 MP, then chooses to recruit more and fight again, or retreat. If it can't afford any unit, it must retreat. Only the round's loser can retreat. There's no limit on rounds. A round that times out or where both sides are wiped out has no loser.
-- **After the battle:** each side's unspent MP goes back to the map as armies (10 MP = 1 army). The winner also gets back the MP of its units still alive at the end of the last round (per soldier or vehicle), holds the ground and keeps at least 1 army.
+- **After the battle:** each side's unspent MP goes back to the map as armies (10 MP = 1 army). The winner also gets back 50% of the MP of its units still alive at the end of the last round (per soldier or vehicle), holds the ground and keeps at least 1 army.
 - **No peeking:** while placing, the computer's MP and field value show where they stood at the start of the round.
 - **Field:** 20 columns × 14 rows; each side sets up in its 5 nearest rows. On a screen taller than it is wide, the field is drawn on its side, with your side on the left.
 - **Moving and setting up:** riflemen run standing (take 150% damage) and drop prone to fight (take 60%). Machine guns, mortars and AT guns can't fire while moving and need 2 seconds to set up and 1.5 to 2 seconds to pack up. Vehicles fire on the move. Riflemen within about one square of a vehicle switch to grenades and charges (much more damage to armor); mortar crews use rifles on anyone too close to shell. Every weapon does at least a little damage to every armor level, so enough of anything can beat anything.
@@ -45,6 +46,8 @@ Each unit also carries labels for terrain later (moves on foot / wheels / tracks
 `node tester/sim/balance.js [fair|grid|mixed|games|all] [count]` runs computer battles using the real rules from `index.html`. To try numbers without editing the game: `UNITS='{"mg":{"hp":120}}' PRICES='{"at":25}' node tester/sim/balance.js mixed`.
 
 ## Testing notes
+**v0.8 (Dec 13):** with half the survivors' MP returned, 12 v 8 winners end with about 6.5 armies (was about 9), 15 v 10 about 7 (was about 9), 12 v 10 about 4 (was about 6). Win rates unchanged.
+
 **v0.7 (Dec 13):** computer habits much closer: tank-heavy beats the others 55–72%, everything else 28–55%. Random mixed armies: every unit 42–56%. Bigger armies win more: 12 v 10 about 88%, 12 v 8 about 98% (ends about 9 armies v 2), 15 v 10 about 88%. Weakest: machine guns (about 42%); the computer almost never buys heavy tanks.
 
 **v0.6 (Dec 13):** results much as v0.5 (12 v 8: bigger side wins about 82%, ends about 7 armies v 2). Tanks still too strong: tank-heavy computer beats others 70–90%. Trying medium tank 40 MP and heavy 65 MP in the simulations brings that down to 58–77% and puts tanks at 51–56% in random mixed armies. Mortars are the weakest unit (38–43%).

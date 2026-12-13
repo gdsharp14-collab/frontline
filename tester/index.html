@@ -125,6 +125,7 @@ const UNIT_ORDER = ['rif', 'mg', 'mort', 'at', 'car', 'med', 'hvy'];
 const DEFAULTS = {
   mpPerArmy: 10,       // manpower (MP) per army on the map
   roundLossMP: 10,     // MP the loser of each round loses
+  returnPct: 50,       // % of the winner's surviving units' MP that comes back after the battle
   feePct: 25,          // withdraw fee, % of the card's price
   freeSlots: 2,        // free placement slots each round
   slotBase: 10,        // first extra slot costs this much MP
@@ -388,9 +389,9 @@ function withdraw(G, card) {
 }
 function endBattle(G, winner) {
   G.over = true; G.winner = winner; G.phase = 'over';
-  // the winner's units still alive at the end of the last round march home: their MP comes back
+  // the winner's units still alive at the end of the last round march home: returnPct% of their MP comes back
   const last = G.log[G.log.length - 1];
-  G.returned = last ? Math.round(last.R.survivorsWorth[winner]) : 0;
+  G.returned = last ? Math.round(last.R.survivorsWorth[winner] * G.S.returnPct / 100) : 0;
   G.sides[winner].mp += G.returned;
 }
 function applyResult(G, R) {
@@ -516,14 +517,14 @@ function aiDeploy(G, s, seed, persona) {
 }
 
 // ================= Warsea Conquest battle tester: screens =================
-const VERSION = 'v0.7';
+const VERSION = 'v0.8';
 const COL = ['#4aa3ff', '#ff5d4a'], DARK = ['#1d4f80', '#7a2418'];
 const NAME = ['You', 'Computer'];
 const $ = id => document.getElementById(id);
 const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
 
-let S = {...DEFAULTS, ...LS.get('wct4.settings', {})};
+let S = {...DEFAULTS, ...LS.get('wct8.settings', {})};
 let ARMIES = LS.get('wct.armies', [12, 8]);
 let G = null, B = null, UI = {sel: null, cell: null, speed: 1, paused: false, seed: 1};
 
@@ -531,6 +532,7 @@ let G = null, B = null, UI = {sel: null, cell: null, speed: 1, paused: false, se
 const SETTINGS = [
   ['Manpower (MP) per army', 'mpPerArmy', 1, 100, 1],
   ['MP lost by the loser of each round', 'roundLossMP', 0, 200, 5],
+  ['Survivors\' MP returned to the winner (%)', 'returnPct', 0, 100, 5],
   ['Withdraw fee (% of unit price)', 'feePct', 0, 200, 5],
   ['Free slots each round', 'freeSlots', 1, 8, 1],
   ['First extra slot costs (MP)', 'slotBase', 0, 200, 5],
@@ -844,14 +846,14 @@ function saveSettings() {
     const def = SETTINGS.find(x => x[1] === inp.dataset.k), v = Number(inp.value);
     if (Number.isFinite(v)) S[inp.dataset.k] = Math.max(def[2], Math.min(def[3], v));
   });
-  LS.set('wct4.settings', S); openSetup();
+  LS.set('wct8.settings', S); openSetup();
 }
-function resetSettings() { S = {...DEFAULTS}; LS.set('wct4.settings', S); openSettings(); }
+function resetSettings() { S = {...DEFAULTS}; LS.set('wct8.settings', S); openSettings(); }
 function openHelp() {
   const pr = t => `${S['price_' + t]} MP`;
   $('ov').className = 'show';
   $('ov').innerHTML = `<div class="card help"><h2>How it works</h2>
-    <p><b>Manpower (MP).</b> Each side brings its armies × ${S.mpPerArmy} MP. Recruiting units spends MP for good; that's what a battle costs you. When the battle ends, every ${S.mpPerArmy} MP you didn't spend goes back to the map as an army. The winner also gets back the MP of its units still alive at the end of the last round. While you place units, the computer's MP shows where it stood at the start of the round, so you can't see what it's spending.</p>
+    <p><b>Manpower (MP).</b> Each side brings its armies × ${S.mpPerArmy} MP. Recruiting units spends MP for good; that's what a battle costs you. When the battle ends, every ${S.mpPerArmy} MP you didn't spend goes back to the map as an army. The winner also gets back ${S.returnPct}% of the MP of its units still alive at the end of the last round. While you place units, the computer's MP shows where it stood at the start of the round, so you can't see what it's spending.</p>
     <p><b>Slots.</b> Each round you can place ${S.freeSlots} cards. Extra slots can be bought for that round only, starting at ${S.slotBase} MP and rising ${S.slotStep} MP each.</p>
     <p><b>Units stay.</b> Units come back at full strength every round, where you put them. You can't move them. You can withdraw one for a ${S.feePct}% fee, with nothing refunded.</p>
     <p><b>The fight.</b> Both sides place at the same time; you only see the computer's new units when the fight starts. Then it plays out by itself, for up to ${S.roundTime} seconds. Shells already fired still land after the last unit falls.</p>
