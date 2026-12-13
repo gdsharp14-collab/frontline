@@ -70,20 +70,55 @@ label.set input{width:76px;font:inherit;padding:8px;border-radius:8px;border:1px
 // ================= Warsea Conquest battle tester: engine =================
 // Everything that decides results lives here. No drawing, no screen code.
 // The same inputs always give the same battle (no randomness during a fight).
+// Fairness: every unit decides and moves from the same picture of the field, and all
+// damage in a tick lands at the same moment, so neither side gets the first shot.
 
 const FIELD = {W: 8, H: 14, ZONE: 5};   // 8 columns, 14 rows; each side sets up in 5 rows
 
+// armor levels: 0 = none (soldiers, guns), 1 = light (armored car), 2 = heavy (tanks)
+const ARMOR_NAME = ['None', 'Light', 'Heavy'];
+// dmg: damage per shot against [no armor, light armor, heavy armor]
+// setup / pack: seconds to start firing after moving, and to start moving after firing (0 = fires on the move)
+// moveHit: damage taken while moving (×); readyHit: damage taken once set up or prone (×)
+// move: how it moves (foot / wheels / tracks); fire: direct or lobbed; size: small / large. Saved for terrain later.
 const UNITS = {
-  inf:  {name:'Infantry',      short:'Infantry', sym:'●', count:6, hp:40,  dmg:5,   rng:3.5, cd:1.0, spd:1.1,  r:0.10,
-         armored:false, vsArmor:0.2,  vsSoft:1,    splash:0,   tip:'Cheap squad of 6. Beats anti-tank guns, crushed by tanks.'},
-  tank: {name:'Tank',          short:'Tank',     sym:'■', count:1, hp:600, dmg:45,  rng:4.5, cd:1.6, spd:0.75, r:0.30,
-         armored:true,  vsArmor:0.8,  vsSoft:1,    splash:0.6, tip:'Tough. Crushes infantry and artillery, beaten by anti-tank guns.'},
-  at:   {name:'Anti-tank gun', short:'AT gun',   sym:'▲', count:2, hp:90,  dmg:110, rng:6,   cd:2.4, spd:0.45, r:0.17,
-         armored:false, vsArmor:1,    vsSoft:0.15, splash:0,   prefersArmor:true, tip:'Pair of guns. Kills tanks, overrun by infantry.'},
-  art:  {name:'Artillery',     short:'Artillery',sym:'◆', count:1, hp:140, dmg:60,  rng:11,  cd:3.6, spd:0.35, r:0.22,
-         armored:false, vsArmor:0.3,  vsSoft:1,    splash:1.1, minRng:2.5, shell:true, tip:'Long range, hits groups. Fragile, can\'t fire up close.'},
+  rif:  {name:'Riflemen',         short:'Riflemen', sym:'●', count:6, hp:55,   armor:0, dmg:[5.5, 1.1, 0.3],  rng:3.5, cd:1.0, spd:1.1,  r:0.10,
+         setup:0.5, pack:0.5, moveHit:1.5, readyHit:0.6, prefer:{mort:1.5, at:1.5, mg:0.5},
+         move:'foot', fire:'direct', size:'small', role:'Cheap screen that soaks fire',
+         good:'AT guns', weak:'Most units head-on; best as a cheap screen in front',
+         tip:'Squad of 6. Runs standing up, then drops prone to fight (harder to hit). Beats AT guns and mortars up close.'},
+  mg:   {name:'Machine-gun team', short:'MG team',  sym:'✚', count:2, hp:160,  armor:0, dmg:[10, 1, 0],     rng:5.5, cd:0.25, spd:0.8,  r:0.14, splash:0.25,
+         setup:2.0, pack:1.5, moveHit:1.5, readyHit:1.0, prefer:{rif:2, mg:0.5, mort:0.5, at:0.5}, avoidArmor:true,
+         move:'foot', fire:'direct', size:'small', role:'Shreds infantry once set up',
+         good:'Riflemen, AT guns', weak:'Mortars, vehicles',
+         tip:'Pair of guns. Needs 2 seconds to set up before firing. Shreds riflemen; useless against armor.'},
+  mort: {name:'Mortar team',      short:'Mortar',   sym:'◆', count:2, hp:85,   armor:0, dmg:[38, 10, 4],      rng:8,   cd:3.0, spd:0.7,  r:0.14,
+         setup:2.0, pack:1.5, moveHit:1.5, readyHit:1.0, minRng:2, shell:true, splash:0.8, prefer:{mg:2, at:2, mort:1, rif:0.5}, avoidArmor:true,
+         move:'foot', fire:'lobbed', size:'small', role:'Lobs shells over the front onto groups',
+         good:'Riflemen, MG teams, AT guns', weak:'Vehicles',
+         tip:'Pair of mortars. Long range, hits groups, can\'t fire up close. Needs 2 seconds to set up.'},
+  at:   {name:'Anti-tank gun',    short:'AT gun',   sym:'▲', count:2, hp:70,   armor:0, dmg:[6, 85, 95],   rng:6.5, cd:2.4, spd:0.45, r:0.17,
+         setup:2.0, pack:2.0, moveHit:1.3, readyHit:1.0, prefer:{hvy:3, med:3, car:2},
+         move:'foot', fire:'direct', size:'small', role:'Kills armor once set up',
+         good:'Medium and heavy tanks', weak:'Soldiers, armored cars',
+         tip:'Pair of guns. Needs 2 seconds to set up. Kills tanks; weak against soldiers.'},
+  car:  {name:'Armored car',      short:'Arm. car', sym:'⬟', count:1, hp:380,  armor:1, dmg:[15, 9, 1.5],    rng:4.5,   cd:0.5, spd:1.8,  r:0.22,
+         setup:0, pack:0, moveHit:1, readyHit:1, prefer:{mg:3, mort:3, at:1.5},
+         move:'wheels', fire:'direct', size:'large', role:'Fast raider that hunts guns',
+         good:'Soldiers and guns', weak:'Tanks',
+         tip:'Fast. Fires on the move and hunts guns before they set up. Beaten by AT guns and tanks.'},
+  med:  {name:'Medium tank',      short:'Med. tank',sym:'■', count:1, hp:500,  armor:2, dmg:[34, 38, 38],    rng:4.5, cd:1.6, spd:0.8,  r:0.30, splash:0.35,
+         setup:0, pack:0, moveHit:1, readyHit:1, prefer:{car:1.5, rif:1},
+         move:'tracks', fire:'direct', size:'large', role:'All-round front line',
+         good:'Soldiers, guns (not AT), armored cars', weak:'AT guns, heavy tanks',
+         tip:'Tough all-rounder that fires on the move. Beaten by AT guns and heavy tanks.'},
+  hvy:  {name:'Heavy tank',       short:'Hvy. tank',sym:'▣', count:1, hp:800, armor:2, dmg:[40, 60, 70],    rng:5,   cd:2.0, spd:0.5,  r:0.34, splash:0.35,
+         setup:0, pack:0, moveHit:1, readyHit:1, prefer:{med:3, hvy:2, car:1.5},
+         move:'tracks', fire:'direct', size:'large', role:'Expensive wall that beats other tanks',
+         good:'Everything except AT guns', weak:'AT guns; costly',
+         tip:'Slow, very tough, beats other tanks. AT guns are its weakness.'},
 };
-const UNIT_ORDER = ['inf','at','tank','art'];
+const UNIT_ORDER = ['rif', 'mg', 'mort', 'at', 'car', 'med', 'hvy'];
 
 const DEFAULTS = {
   healthPerArmy: 10,   // health per army on the map
@@ -95,8 +130,8 @@ const DEFAULTS = {
   freeSlots: 2,        // free placement slots each round
   slotBase: 20,        // first extra slot costs this
   slotStep: 10,        // each further extra slot in the same round costs this much more
-  roundTime: 45,       // seconds of battle per round before time runs out
-  price_inf: 10, price_at: 20, price_tank: 30, price_art: 30,
+  roundTime: 60,       // seconds of battle per round before time runs out
+  price_rif: 10, price_mg: 20, price_mort: 20, price_at: 30, price_car: 20, price_med: 30, price_hvy: 50,
 };
 
 const price = (S, t) => S['price_' + t];
@@ -104,8 +139,8 @@ const perUnitWorth = (S, t) => price(S, t) / UNITS[t].count;
 
 // where each soldier/gun of a card starts, inside its square
 function spawnOffsets(t) {
-  if (t === 'inf') return [[-0.27,-0.18],[0,-0.18],[0.27,-0.18],[-0.27,0.18],[0,0.18],[0.27,0.18]];
-  if (t === 'at') return [[-0.22,0],[0.22,0]];
+  if (t === 'rif') return [[-0.27,-0.18],[0,-0.18],[0.27,-0.18],[-0.27,0.18],[0,0.18],[0.27,0.18]];
+  if (UNITS[t].count === 2) return [[-0.22,0],[0.22,0]];
   return [[0,0]];
 }
 // side 0 (you) is at the bottom, side 1 (computer) at the top
@@ -114,107 +149,144 @@ const inZone = (side, c, r) => c >= 0 && c < FIELD.W && r >= zoneRows(side)[0] &
 
 function cardEntities(card) {
   return spawnOffsets(card.t).map(([dx, dy], i) => ({
-    side: card.side, t: card.t, card: card.id,
+    side: card.side, t: card.t, card: card.id, slot: i,
     x: card.c + 0.5 + dx, y: card.r + 0.5 + (card.side === 0 ? dy : -dy),
   }));
 }
 
 // ---------- the fight ----------
+// unit states: 'move' (standing, running), 'setup' (dropping prone / setting up the gun),
+// 'ready' (prone or set up, firing), 'pack' (getting up / packing the gun to move again)
 function newBattle(cards, S) {
   const B = {S, time: 0, ents: [], shells: [], fx: [], over: false, result: null, nextId: 1};
   cards.forEach(cd => cardEntities(cd).forEach(e => {
     const U = UNITS[e.t];
-    B.ents.push({id: B.nextId++, ...e, hp: U.hp, maxHp: U.hp, cd: 0.3 + (B.nextId % 5) * 0.07, tgt: null, retarget: 0, face: e.side === 0 ? -Math.PI / 2 : Math.PI / 2, alive: true});
+    // first-shot delay depends only on the unit's place in its card, so mirrored armies are identical
+    B.ents.push({id: B.nextId++, ...e, hp: U.hp, maxHp: U.hp, cd: 0.3 + e.slot * 0.07, tgt: null, retarget: 0,
+      face: e.side === 0 ? -Math.PI / 2 : Math.PI / 2, alive: true, state: U.setup ? 'move' : 'ready', timer: 0});
   }));
   return B;
 }
 
 const DT = 0.1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const mult = (U, target) => UNITS[target.t].armored ? U.vsArmor : U.vsSoft;
+const armorOf = o => UNITS[o.t].armor;
+const hitMult = o => { const U = UNITS[o.t]; return o.state === 'ready' || o.state === 'setup' && o.timer < U.setup / 2 ? U.readyHit : U.moveHit; };
+const canFireAt = (U, d) => d <= U.rng && !(U.minRng && d < U.minRng);
 
 function pickTarget(B, e) {
   const U = UNITS[e.t];
+  const settled = e.state === 'ready' || e.state === 'setup';
   let best = null, bs = Infinity;
   for (const o of B.ents) {
     if (!o.alive || o.side === e.side) continue;
     const d = dist(e, o);
     let s = d;
-    if (U.prefersArmor && UNITS[o.t].armored) s -= 3;
-    if (U.minRng && d < U.minRng) s += 100;                 // artillery would rather hit something further off
-    if (!U.prefersArmor && U.vsArmor < 0.3 && UNITS[o.t].armored) s += 1.5; // rifles prefer soft targets a little
-    if (s < bs) { bs = s; best = o; }
+    s -= (U.prefer[o.t] || 0);                                   // role: what this unit is built to hunt
+    const eff = U.dmg[armorOf(o)] / Math.max(...U.dmg);
+    if (eff < 0.1) s += U.avoidArmor ? 50 : 4;                   // pointless targets last
+    if (U.minRng && d < U.minRng) s += 100;                      // mortars can't hit things too close
+    if (settled && !canFireAt(U, d)) s += 3;                     // a set-up gun keeps firing at what it can reach
+    s = Math.round(s * 1000) / 1000;                             // ignore rounding noise so ties break the same way for both sides
+    const dx = best ? Math.round((o.x - best.x) * 1000) : 0;
+    if (s < bs || (s === bs && (dx < 0 || dx === 0 && o.slot < best.slot))) { bs = s; best = o; }
   }
   return best;
 }
 
-function damage(B, target, amount, fromSide) {
-  if (!target.alive) return;
-  target.hp -= amount;
-  if (target.hp <= 0) { target.alive = false; target.hp = 0; B.fx.push({k: 'dead', x: target.x, y: target.y, side: target.side, t0: B.time}); }
+function hit(B, target, amount) {
+  if (amount > 0) B.pending.push([target, amount]);
 }
 
 function splashAt(B, x, y, U, fromSide, radius, primary) {
   for (const o of B.ents) {
     if (!o.alive || o.side === fromSide) continue;
     const d = Math.hypot(o.x - x, o.y - y);
-    if (o === primary) damage(B, o, U.dmg * mult(U, o), fromSide);
-    else if (d <= radius) damage(B, o, U.dmg * mult(U, o) * (d < 0.35 ? 1 : 0.6), fromSide);
+    const dm = U.dmg[armorOf(o)];
+    if (o === primary) hit(B, o, dm);
+    else if (d <= radius) hit(B, o, dm * (d < 0.35 ? 1 : 0.6));
   }
 }
 
 function step(B) {
   if (B.over) return;
   const S = B.S;
+  B.pending = [];
   B.time = Math.round((B.time + DT) * 1000) / 1000;
   // landing shells
   for (const sh of B.shells) {
     if (!sh.done && B.time >= sh.land) {
       sh.done = true;
-      splashAt(B, sh.x, sh.y, UNITS.art, sh.side, UNITS.art.splash, null);
-      B.fx.push({k: 'boom', x: sh.x, y: sh.y, r: UNITS.art.splash, t0: B.time});
+      const U = UNITS[sh.t];
+      splashAt(B, sh.x, sh.y, U, sh.side, U.splash, null);
+      B.fx.push({k: 'boom', x: sh.x, y: sh.y, r: U.splash, t0: B.time});
     }
   }
   B.shells = B.shells.filter(s => !s.done);
-  // units act in a fixed order
+  // everyone decides from the same picture: positions are applied after all decisions
+  const moves = [];
   for (const e of B.ents) {
     if (!e.alive) continue;
     const U = UNITS[e.t];
     e.cd -= DT; e.retarget -= DT;
     if (!e.tgt || !e.tgt.alive || e.retarget <= 0) { e.tgt = pickTarget(B, e); e.retarget = 0.6; }
     const T = e.tgt;
+    if (e.state === 'setup' || e.state === 'pack') {
+      e.timer -= DT;
+      if (e.timer <= 1e-9) e.state = e.state === 'setup' ? 'ready' : 'move';
+      continue;
+    }
     if (!T) continue;
     const d = dist(e, T);
+    const inRange = canFireAt(U, d);
+    if (U.setup) {
+      if (e.state === 'move' && inRange) { e.state = 'setup'; e.timer = U.setup; continue; }
+      if (e.state === 'ready' && !inRange) { e.state = 'pack'; e.timer = U.pack; continue; }
+    }
     e.face = Math.atan2(T.y - e.y, T.x - e.x);
-    const canFire = d <= U.rng && !(U.minRng && d < U.minRng);
-    if (canFire) {
+    if (inRange && e.state === 'ready') {
       if (e.cd <= 0) {
         e.cd = U.cd;
         if (U.shell) {
-          B.shells.push({x: T.x, y: T.y, fx: e.x, fy: e.y, side: e.side, t0: B.time, land: B.time + 1.0});
+          B.shells.push({x: T.x, y: T.y, fx: e.x, fy: e.y, side: e.side, t: e.t, t0: B.time, land: B.time + 1.2});
         } else {
-          if (U.splash) splashAt(B, T.x, T.y, U, e.side, U.splash, T); else damage(B, T, U.dmg * mult(U, T), e.side);
+          if (U.splash && armorOf(T) === 0) splashAt(B, T.x, T.y, U, e.side, U.splash, T); else hit(B, T, U.dmg[armorOf(T)]);
           B.fx.push({k: 'shot', x: e.x, y: e.y, tx: T.x, ty: T.y, t: e.t, side: e.side, t0: B.time});
         }
       }
-    } else if (!(U.minRng && d < U.minRng)) {
+    }
+    if (!inRange && (e.state === 'move' || !U.setup) && !(U.minRng && d < U.minRng)) {
       const m = Math.min(U.spd * DT, d - U.rng + 0.05);
-      e.x += Math.cos(e.face) * m; e.y += Math.sin(e.face) * m;
+      moves.push([e, Math.cos(e.face) * m, Math.sin(e.face) * m]);
     }
   }
-  // keep units from piling onto each other
+  for (const [e, dx, dy] of moves) { e.x += dx; e.y += dy; }
+  // all damage this tick lands together
+  for (const [o, amt] of B.pending) {
+    if (!o.alive) continue;
+    o.hp -= amt * hitMult(o);   // standing/moving units take more, prone or dug-in ones less
+  }
+  for (const o of B.ents) if (o.alive && o.hp <= 0) { o.alive = false; o.hp = 0; B.fx.push({k: 'dead', x: o.x, y: o.y, side: o.side, t0: B.time}); }
+  // keep units from piling onto each other (each pair pushed apart equally)
   const live = B.ents.filter(e => e.alive);
+  const push = live.map(() => [0, 0]);
   for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
     const a = live[i], b = live[j];
     const min = UNITS[a.t].r + UNITS[b.t].r;
     let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
     if (d < min) {
-      if (d < 1e-6) { dx = (a.id % 2 ? 1 : -1) * 0.01; dy = 0; d = 0.01; }
-      const push = (min - d) / 2;
-      a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push;
+      if (d < 1e-6) { dx = 0.01; dy = 0; d = 0.01; }
+      const p = (min - d) / 2;
+      // set-up guns and prone soldiers hold their ground; moving units give way
+      const wa = live[i].state === 'move' ? 1 : 0.2, wb = live[j].state === 'move' ? 1 : 0.2;
+      push[i][0] -= dx / d * p * wa; push[i][1] -= dy / d * p * wa;
+      push[j][0] += dx / d * p * wb; push[j][1] += dy / d * p * wb;
     }
   }
-  for (const e of live) { e.x = Math.max(0.1, Math.min(FIELD.W - 0.1, e.x)); e.y = Math.max(0.1, Math.min(FIELD.H - 0.1, e.y)); }
+  live.forEach((e, i) => {
+    e.x = Math.max(0.1, Math.min(FIELD.W - 0.1, e.x + push[i][0]));
+    e.y = Math.max(0.1, Math.min(FIELD.H - 0.1, e.y + push[i][1]));
+  });
   B.fx = B.fx.filter(f => B.time - f.t0 < 1.2);
   // finished?
   const alive = [0, 1].map(s => B.ents.some(e => e.alive && e.side === s));
@@ -223,7 +295,6 @@ function step(B) {
 }
 
 function runToEnd(B) { let n = 0; while (!B.over && n++ < 100000) step(B); return B.result; }
-
 // result: who won, what each side lost, and the health damage that follows
 function finish(B, winner) {
   B.over = true;
@@ -318,38 +389,54 @@ function applyResult(G, R) {
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
+// what each unit beats head-on, from the balance simulations (the computer uses this to pick counters)
+const BEATS = {rif: ['at'], mg: ['rif', 'at'], mort: ['rif', 'mg', 'at'], at: ['med', 'hvy'],
+               car: ['rif', 'mg', 'mort', 'at'], med: ['rif', 'mg', 'mort', 'car'], hvy: ['rif', 'mg', 'mort', 'car', 'med']};
+const beats = (a, b) => BEATS[a].includes(b);
+// where each unit likes to stand: rows counted from the front of the zone
+const ROWS = {rif: [0, 1], car: [0, 2], med: [0, 1], hvy: [0, 1], mg: [1, 2], at: [1, 2], mort: [3, 4]};
+// computer "habits" for testing; the normal opponent has none
+const PERSONAS = {
+  normal: {},
+  armor:  {med: 0.8, hvy: 0.8, car: 0.3},
+  swarm:  {rif: 1.0, mg: 0.6},
+  guns:   {mort: 0.8, at: 0.8, mg: 0.4},
+};
+
 // the enemy's cards placed this round are still hidden, so only older ones count
 const seen = (G, k, s) => k.side === s || k.round < G.round;
 function fieldWorth(G, side, viewer) {
-  const w = {inf: 0, at: 0, tank: 0, art: 0};
+  const w = {}; UNIT_ORDER.forEach(t => w[t] = 0);
   G.cards.forEach(k => { if (k.side === side && seen(G, k, viewer)) w[k.t] += price(G.S, k.t); });
   return w;
 }
 
 // how much the computer wants each unit right now
-function wants(G, s, R) {
+function wants(G, s, R, persona) {
   const me = fieldWorth(G, s, s), foe = fieldWorth(G, 1 - s, s);
-  const foeSoft = foe.inf + foe.art, foeArmor = foe.tank, foeAT = foe.at;
-  const w = {
-    inf:  1 + foeAT * 0.06 + foeArt(foe) * -0.01 - me.inf * 0.02,
-    tank: 1 + foeSoft * 0.05 - foeAT * 0.03 - me.tank * 0.015,
-    at:   0.4 + (foeArmor - me.at) * 0.07,
-    art:  0.6 + foe.inf * 0.04 - foeArmor * 0.02 - me.art * 0.03,
-  };
-  if (G.round === 1) { w.inf += 0.8; w.tank += 0.6; w.at += 0.3; }
-  for (const k in w) w[k] = Math.max(0.05, w[k]) * (0.75 + R() * 0.5);
+  const bias = PERSONAS[persona || 'normal'] || {};
+  const w = {};
+  for (const t of UNIT_ORDER) {
+    let v = 1 - me[t] * 0.015;
+    for (const f of UNIT_ORDER) {
+      if (beats(t, f)) v += foe[f] * 0.05;
+      if (beats(f, t)) v -= foe[f] * 0.04;
+    }
+    w[t] = v + (bias[t] || 0);
+  }
+  if (G.round === 1) { w.rif += 0.5; w.med += 0.3; }
+  for (const k in w) w[k] = Math.max(0.05, w[k]) * (0.7 + R() * 0.6);
   return w;
 }
-function foeArt(foe) { return foe.art; }
 
 function placeSpot(G, s, t, R) {
   const [r0, r1] = zoneRows(s);
-  const front = s === 0 ? r0 : r1, back = s === 0 ? r1 : r0, dir = s === 0 ? 1 : -1;  // dir: from front towards back
-  const pref = {inf: [0, 1], tank: [0, 1], at: [1, 2], art: [3, 4]}[t];
-  // aim at the columns where the enemy's matching threat is
+  const front = s === 0 ? r0 : r1, dir = s === 0 ? 1 : -1;  // dir: from front towards back
+  const pref = ROWS[t];
+  // aim at the columns where the enemy units this one beats are
   const foe = G.cards.filter(k => k.side !== s && seen(G, k, s));
-  const want = t === 'at' ? foe.filter(k => k.t === 'tank') : t === 'tank' ? foe.filter(k => k.t !== 'tank') : t === 'inf' ? foe.filter(k => k.t === 'at' || k.t === 'art') : foe;
-  const aimCol = want.length ? want.reduce((a, k) => a + k.c, 0) / want.length : 1.5 + R() * 4;
+  const want = foe.filter(k => beats(t, k.t));
+  const aimCol = want.length ? want.reduce((a, k) => a + k.c, 0) / want.length + 0.5 : 2 + R() * 4;
   let best = null, bs = Infinity;
   for (let c = 0; c < FIELD.W; c++) for (let row = 0; row < FIELD.ZONE; row++) {
     const r = front + dir * row;
@@ -361,37 +448,36 @@ function placeSpot(G, s, t, R) {
   return best;
 }
 
-function aiDeploy(G, s, seed) {
+function aiDeploy(G, s, seed, persona) {
   const R = rng(seed * 7919 + G.round * 104729 + s);
   const sd = G.sides[s];
   const cheapest = Math.min(...UNIT_ORDER.map(t => price(G.S, t)));
   let guard = 0;
   while (guard++ < 30) {
     if (slotsLeft(G, s) <= 0) {
-      // buy another slot only if there's money for a decent unit too, and keep a little back late on
+      // buy another slot only if there's money for a decent unit too
       const p = slotPrice(G, s);
       if (sd.money >= p + Math.max(cheapest, 20) && sd.bought < 3) buySlot(G, s); else break;
     }
-    const w = wants(G, s, R);
+    const w = wants(G, s, R, persona);
     const opts = UNIT_ORDER.filter(t => price(G.S, t) <= sd.money);
     if (!opts.length) break;
-    let t = opts.reduce((a, b) => w[b] > w[a] ? b : a);
+    const t = opts.reduce((a, b) => w[b] > w[a] ? b : a);
     const spot = placeSpot(G, s, t, R);
     if (!spot) break;
     place(G, s, t, spot[0], spot[1]);
   }
 }
 
-
 // ================= Warsea Conquest battle tester: screens =================
-const VERSION = 'v0.1';
+const VERSION = 'v0.2';
 const COL = ['#4aa3ff', '#ff5d4a'], DARK = ['#1d4f80', '#7a2418'];
 const NAME = ['You', 'Computer'];
 const $ = id => document.getElementById(id);
 const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
 
-let S = {...DEFAULTS, ...LS.get('wct.settings', {})};
+let S = {...DEFAULTS, ...LS.get('wct2.settings', {})};
 let ARMIES = LS.get('wct.armies', [12, 8]);
 let G = null, B = null, UI = {sel: null, cell: null, speed: 1, paused: false, seed: 1};
 
@@ -407,10 +493,7 @@ const SETTINGS = [
   ['First extra slot costs ($)', 'slotBase', 0, 200, 5],
   ['Each further extra slot costs more by ($)', 'slotStep', 0, 200, 5],
   ['Round time limit (seconds)', 'roundTime', 10, 120, 5],
-  ['Infantry price ($)', 'price_inf', 1, 200, 1],
-  ['Anti-tank gun price ($)', 'price_at', 1, 200, 1],
-  ['Tank price ($)', 'price_tank', 1, 200, 1],
-  ['Artillery price ($)', 'price_art', 1, 200, 1],
+  ...UNIT_ORDER.map(t => [UNITS[t].name + ' price ($)', 'price_' + t, 1, 200, 1]),
 ];
 
 // ---------- starting and ending ----------
@@ -574,7 +657,7 @@ function draw() {
 function drawBattle(g) {
   const k = GEO.k;
   // wrecks first
-  B.ents.forEach(e => { if (!e.alive && e.t !== 'inf') { g.globalAlpha = .35; drawUnit(g, {...e, alive: true, wreck: true}); g.globalAlpha = 1; } });
+  B.ents.forEach(e => { if (!e.alive && UNITS[e.t].count === 1) { g.globalAlpha = .35; drawUnit(g, {...e, alive: true, wreck: true}); g.globalAlpha = 1; } });
   B.ents.forEach(e => { if (e.alive) drawUnit(g, e); });
   // shells in flight
   B.shells.forEach(sh => {
@@ -585,8 +668,8 @@ function drawBattle(g) {
   B.fx.forEach(f => {
     const age = B.time - f.t0;
     if (f.k === 'shot' && age < 0.2) {
-      g.strokeStyle = f.t === 'at' ? 'rgba(255,255,255,.9)' : f.t === 'tank' ? 'rgba(255,170,60,.9)' : 'rgba(255,230,150,.55)';
-      g.lineWidth = f.t === 'inf' ? 1 : 2;
+      g.strokeStyle = f.t === 'at' ? 'rgba(255,255,255,.9)' : f.t === 'med' || f.t === 'hvy' ? 'rgba(255,170,60,.9)' : 'rgba(255,230,150,.55)';
+      g.lineWidth = f.t === 'rif' || f.t === 'mg' ? 1 : 2;
       g.beginPath(); g.moveTo(X(f.x), Y(f.y)); g.lineTo(X(f.tx), Y(f.ty)); g.stroke();
     } else if (f.k === 'boom' && age < 0.5) {
       g.fillStyle = `rgba(255,150,60,${.5 * (1 - age / .5)})`;
@@ -603,24 +686,39 @@ function drawUnit(g, e) {
   const fill = e.wreck ? '#555' : COL[e.side], edge = e.wreck ? '#222' : DARK[e.side];
   g.save(); g.translate(x, y); g.rotate(e.face + Math.PI / 2);   // rotated so "up" is the facing
   g.fillStyle = fill; g.strokeStyle = edge; g.lineWidth = 1.5;
-  if (e.t === 'inf') {
-    g.beginPath(); g.arc(0, 0, k * .1, 0, 7); g.fill(); g.stroke();
-  } else if (e.t === 'tank') {
-    const w = k * .5, h = k * .6;
-    g.fillRect(-w / 2, -h / 2, w, h); g.strokeRect(-w / 2, -h / 2, w, h);
-    g.beginPath(); g.arc(0, 0, k * .14, 0, 7); g.fillStyle = edge; g.fill();
-    g.strokeStyle = edge; g.lineWidth = Math.max(2, k * .07); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -k * .45); g.stroke();
+  const settled = e.state === 'ready' && UNITS[e.t].setup;      // prone soldiers / guns set up
+  const barrel = (len, w) => { g.strokeStyle = edge; g.lineWidth = w; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len); g.stroke(); };
+  if (e.t === 'rif') {
+    // standing: a round dot; prone: a flat oval lying towards the enemy
+    g.beginPath(); if (settled) g.ellipse(0, 0, k * .07, k * .13, 0, 0, 7); else g.arc(0, 0, k * .1, 0, 7); g.fill(); g.stroke();
+  } else if (e.t === 'mg') {
+    const s2 = k * .11; g.fillRect(-s2, -s2, s2 * 2, s2 * 2); g.strokeRect(-s2, -s2, s2 * 2, s2 * 2);
+    if (settled) { barrel(k * .3, 2); g.beginPath(); g.moveTo(-s2 * 1.3, s2 * 1.3); g.lineTo(0, 0); g.lineTo(s2 * 1.3, s2 * 1.3); g.stroke(); }
+  } else if (e.t === 'mort') {
+    g.beginPath(); g.arc(0, 0, k * .12, 0, 7); g.fill(); g.stroke();
+    if (settled) { g.fillStyle = edge; g.beginPath(); g.arc(0, 0, k * .05, 0, 7); g.fill(); }
   } else if (e.t === 'at') {
-    const s = k * .2;
-    g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .9, s * .7); g.lineTo(-s * .9, s * .7); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = edge; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -k * .34); g.stroke();
-  } else if (e.t === 'art') {
-    const s = k * .22;
-    g.beginPath(); g.moveTo(0, -s); g.lineTo(s, 0); g.lineTo(0, s); g.lineTo(-s, 0); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = edge; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -k * .42); g.stroke();
+    const s2 = k * .2;
+    g.beginPath(); g.moveTo(0, -s2); g.lineTo(s2 * .9, s2 * .7); g.lineTo(-s2 * .9, s2 * .7); g.closePath(); g.fill(); g.stroke();
+    barrel(settled ? k * .4 : k * .2, 2);
+  } else if (e.t === 'car') {
+    const w = k * .34, h = k * .48;
+    g.beginPath(); g.moveTo(-w / 2, -h / 3); g.lineTo(0, -h / 2); g.lineTo(w / 2, -h / 3); g.lineTo(w / 2, h / 2); g.lineTo(-w / 2, h / 2); g.closePath(); g.fill(); g.stroke();
+    barrel(k * .3, 2);
+  } else if (e.t === 'med' || e.t === 'hvy') {
+    const big = e.t === 'hvy', w = k * (big ? .6 : .5), h = k * (big ? .7 : .6);
+    g.fillRect(-w / 2, -h / 2, w, h); g.strokeRect(-w / 2, -h / 2, w, h);
+    if (big) { g.strokeRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6); }
+    g.beginPath(); g.arc(0, 0, k * (big ? .17 : .14), 0, 7); g.fillStyle = edge; g.fill();
+    barrel(k * (big ? .5 : .45), Math.max(2, k * (big ? .09 : .07)));
   }
   g.restore();
-  if (!e.wreck && e.hp < e.maxHp && e.t !== 'inf') {
+  if (!e.wreck && (e.state === 'setup' || e.state === 'pack') && e.t !== 'rif') {
+    const U = UNITS[e.t], f = 1 - e.timer / (e.state === 'setup' ? U.setup : U.pack);
+    g.strokeStyle = e.state === 'setup' ? '#f2c14e' : '#aab4bf'; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, k * .2, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke();
+  }
+  if (!e.wreck && e.hp < e.maxHp && UNITS[e.t].count === 1) {
     const w = k * .5; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - w / 2, y - k * .42, w, 3);
     g.fillStyle = e.hp / e.maxHp > .5 ? '#7bd36b' : e.hp / e.maxHp > .25 ? '#f2c14e' : '#e0533f';
     g.fillRect(x - w / 2, y - k * .42, w * e.hp / e.maxHp, 3);
@@ -683,9 +781,9 @@ function saveSettings() {
     const def = SETTINGS.find(x => x[1] === inp.dataset.k), v = Number(inp.value);
     if (Number.isFinite(v)) S[inp.dataset.k] = Math.max(def[2], Math.min(def[3], v));
   });
-  LS.set('wct.settings', S); openSetup();
+  LS.set('wct2.settings', S); openSetup();
 }
-function resetSettings() { S = {...DEFAULTS}; LS.set('wct.settings', S); openSettings(); }
+function resetSettings() { S = {...DEFAULTS}; LS.set('wct2.settings', S); openSettings(); }
 function openHelp() {
   const pr = t => `$${S['price_' + t]}`;
   $('ov').className = 'show';
@@ -696,11 +794,9 @@ function openHelp() {
     <p><b>Units stay.</b> Units come back at full strength every round, where you put them. You can't move them. You can withdraw one for a ${S.feePct}% fee, with nothing refunded.</p>
     <p><b>The fight.</b> Both sides place at the same time; you only see the computer's new units when the fight starts. Then it plays out by itself, for up to ${S.roundTime} seconds.</p>
     <p><b>Losing health.</b> Damage to your units costs health, even if you win: a destroyed unit costs ${S.casPct}% of its price, a half-damaged one half that. The loser of the round also loses ${S.lossPct}% of what the winner's surviving units are worth. If time runs out, both sides take that from each other's survivors.</p>
+    <p><b>Moving and setting up.</b> Riflemen run standing up and take ${Math.round(UNITS.rif.moveHit * 100)}% damage, then drop prone to shoot and take only ${Math.round(UNITS.rif.readyHit * 100)}%. Machine guns, mortars and AT guns can't fire while moving: they need a moment to set up (a yellow ring fills) and to pack up again (a grey ring). Vehicles fire on the move.</p>
     <table class="res"><tr><th></th><th>Unit</th><th>Price</th><th>Good against</th><th>Weak against</th></tr>
-      <tr><td>●</td><td>Infantry ×6</td><td>${pr('inf')}</td><td>AT guns</td><td>Tanks, artillery</td></tr>
-      <tr><td>▲</td><td>AT gun ×2</td><td>${pr('at')}</td><td>Tanks</td><td>Infantry</td></tr>
-      <tr><td>■</td><td>Tank</td><td>${pr('tank')}</td><td>Infantry, artillery</td><td>AT guns</td></tr>
-      <tr><td>◆</td><td>Artillery</td><td>${pr('art')}</td><td>Infantry groups</td><td>Tanks; can't fire up close</td></tr></table>
+      ${UNIT_ORDER.map(t => { const U = UNITS[t]; return `<tr><td>${U.sym}</td><td>${U.name}${U.count > 1 ? ' ×' + U.count : ''}<br><small style="color:var(--muted)">${ARMOR_NAME[U.armor]} armor${U.setup > 0.5 ? ', sets up ' + U.setup + ' s' : ''}</small></td><td>${pr(t)}</td><td>${U.good}</td><td>${U.weak}</td></tr>`; }).join('')}</table>
     <div class="row"><button onclick="${G ? 'closeOv()' : 'openSetup()'}">Close</button></div></div>`;
 }
 

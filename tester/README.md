@@ -9,22 +9,35 @@ A separate page for trying out a Mechabellum-style auto-battler for Warsea Conqu
 ## Versions
 | Version | Date | What changed |
 |---|---|---|
-| **v0.1** | Dec 6, 2026 | First version: you vs the computer, 4 units, health pool, per-round money, slots, withdrawing, settings screen |
+| **v0.2** | Dec 13, 2026 | Fairness fix (both sides now act at the same moment), 7-unit roster with 3 armor levels, moving/prone/setting-up states, balance simulation tool |
+| v0.1 | Dec 6, 2026 | First version: you vs the computer, 4 units, health pool, per-round money, slots, withdrawing, settings screen |
 
-## How it works (v0.1 defaults; all adjustable on the Settings screen)
+## How it works (v0.2 defaults; all adjustable on the Settings screen)
 - **Health** = armies × 10. Every 10 health lost = 1 army lost on the map. The battle ends when a side reaches 0.
 - **Money** each round = 40% of current health. Unspent money carries over.
 - **Slots:** 2 free cards per round. Extra slots are bought for that round only: $20, then $30, $40…
-- **Units stay** where they're placed and come back at full strength every round (Mechabellum-style). They can't be moved. Withdrawing one costs 25% of its price, with no refund.
-- **Both sides place at the same time;** new enemy cards are revealed when the fight starts. A round lasts up to 45 seconds.
-- **Losing health:** damage to your units costs health even when you win (a destroyed unit costs 50% of its price; a half-damaged one, half that). The round's loser also loses 30% of the worth of the winner's surviving units. If time runs out, both take that from each other's survivors.
+- **Units stay** where they're placed and come back at full strength every round. They can't be moved. Withdrawing one costs 25% of its price, with no refund.
+- **Both sides place at the same time;** new enemy cards are revealed when the fight starts. A round lasts up to 60 seconds.
+- **Losing health:** damage to your units costs health even when you win (a destroyed unit costs 50% of its price). The round's loser also loses 30% of the worth of the winner's surviving units.
+- **Moving and setting up:** riflemen run standing (take 150% damage) and drop prone to fight (take 60%). Machine guns, mortars and AT guns can't fire while moving and need 2 seconds to set up and 1.5 to 2 seconds to pack up. Vehicles fire on the move.
+- **Fairness:** every unit decides from the same picture of the field and all damage in a moment lands together, so mirrored armies always end exactly even.
 
-| Unit | Price | Per card | Good against | Weak against |
-|---|---|---|---|---|
-| ● Infantry | $10 | 6 | AT guns | Tanks, artillery |
-| ▲ Anti-tank gun | $20 | 2 | Tanks | Infantry |
-| ■ Tank | $30 | 1 | Infantry, artillery | AT guns |
-| ◆ Artillery | $30 | 1 | Infantry groups (long range, splash) | Tanks; can't fire up close |
+| Unit | Price | Per card | Armor | Good against (head-on, from simulations) | Weak against |
+|---|---|---|---|---|---|
+| ● Riflemen | $10 | 6 | None | AT guns | Most units head-on; best as a cheap screen |
+| ✚ Machine-gun team | $20 | 2 | None | Riflemen, AT guns | Mortars, vehicles |
+| ◆ Mortar team | $20 | 2 | None | Riflemen, MG teams, AT guns | Vehicles |
+| ▲ Anti-tank gun | $30 | 2 | None | Medium and heavy tanks | Soldiers, armored cars |
+| ⬟ Armored car | $20 | 1 | Light | Soldiers and guns | Tanks |
+| ■ Medium tank | $30 | 1 | Heavy | Soldiers, guns (not AT), armored cars | AT guns, heavy tanks |
+| ▣ Heavy tank | $50 | 1 | Heavy | Everything except AT guns | AT guns |
 
-## Testing notes (v0.1)
-Computer-vs-computer games (40 each) with the defaults: 10 v 10 is even and lasts about 3 rounds; at 12 v 8 the bigger side won every time but finished with about 8 armies, so winning still costs armies.
+Each unit also carries labels for terrain later (moves on foot / wheels / tracks, fires direct / lobbed, small / large). They do nothing yet.
+
+## Balance simulations
+`node tester/sim/balance.js [fair|grid|mixed|games|all] [count]` runs computer battles using the real rules from `index.html`. To try numbers without editing the game: `UNITS='{"mg":{"hp":120}}' PRICES='{"at":25}' node tester/sim/balance.js mixed`.
+
+## Testing notes
+**v0.2 (Dec 13):** mirror matches are exactly even for every unit. Random mixed armies: armies containing each unit win 43–52%, except AT guns (about 61%, still a bit strong). Full computer games: 10 v 10 even, about 3 rounds; at 12 v 8 the bigger side wins about 97% and keeps about 8 armies. Computer "habits": an infantry-and-machine-gun swarm beats the normal and tank-heavy computer about 71–76% of games, so cheap units are too good once the round-by-round economy is included. Next to look at.
+
+**v0.1 (Dec 6):** 10 v 10 even, about 3 rounds; at 12 v 8 the bigger side won every time and kept about 8 armies. (v0.1 had a hidden bias: mirrored armies were won by one side up to 100% of the time.)
