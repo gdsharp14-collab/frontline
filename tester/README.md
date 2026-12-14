@@ -9,7 +9,8 @@ A separate page for trying out a Mechabellum-style auto-battler for Warsea Conqu
 ## Versions
 | Version | Date | What changed |
 |---|---|---|
-| **v0.8** | Dec 13, 2026 | The winner gets back only 50% of its surviving units' MP (new setting) |
+| **v0.9** | Dec 13, 2026 | Unit stats sheet: edit every unit's numbers in the tester (saved on the device), copy to and paste from Excel or Google Sheets |
+| v0.8 | Dec 13, 2026 | The winner gets back only 50% of its surviving units' MP (new setting) |
 | v0.7 | Dec 13, 2026 | Prices: medium tank 40 MP, heavy tank 65 MP, mortar team 15 MP |
 | v0.6 | Dec 13, 2026 | AT guns and tank shells kill the soldier they hit in one shot (tank blast around it unchanged) |
 | v0.5 | Dec 13, 2026 | Winner gets back the MP of its surviving units; the other side's spending stays hidden while placing; field 20 columns wide, drawn sideways on upright screens |
@@ -41,6 +42,9 @@ A separate page for trying out a Mechabellum-style auto-battler for Warsea Conqu
 | ▣ Heavy tank | 65 | 1 | Heavy | Everything except AT guns | AT guns |
 
 Each unit also carries labels for terrain later (moves on foot / wheels / tracks, fires direct / lobbed, small / large). They do nothing yet.
+
+## Unit stats sheet
+Start screen → **Unit stats sheet**: one row per stat, one column per unit. Edits are saved on that device and used from the next fight. **Copy for Excel / Sheets** copies the table; **Paste from a spreadsheet** reads it back (keep the first row of unit names and first column of stat names). **Reset to built-in** returns to the numbers in the code. The simulations always use the built-in numbers.
 
 ## Balance simulations
 `node tester/sim/balance.js [fair|grid|mixed|games|all] [count]` runs computer battles using the real rules from `index.html`. To try numbers without editing the game: `UNITS='{"mg":{"hp":120}}' PRICES='{"at":25}' node tester/sim/balance.js mixed`.
