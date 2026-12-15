@@ -5,13 +5,14 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const code = html.split('<script>')[1].split('// ================= Warsea Conquest battle tester: screens')[0];
 const ctx = {console, Math}; vm.createContext(ctx);
-vm.runInContext(code + '\n;this.E={UNITS,UNIT_ORDER,DEFAULTS,FIELD,newBattle,runToEnd,newGame,aiDeploy,startRound,applyResult,armiesLeft,place,rng,zoneRows,price,aiRetreats,retreat,UPGRADES};', ctx);
+vm.runInContext(code + '\n;this.E={step,pickTarget,cardStats,upgradeCost,buyUpgrade,fieldWorthOf,fieldWorthSeen,slotsLeft,canPlace,cardAt,stake,UNITS,UNIT_ORDER,DEFAULTS,FIELD,newBattle,runToEnd,newGame,aiDeploy,startRound,applyResult,armiesLeft,place,rng,zoneRows,price,aiRetreats,retreat,UPGRADES};', ctx);
 const E = ctx.E, S0 = {...E.DEFAULTS}, T = E.UNIT_ORDER;
 // try changes without editing the game: UNITS='{"mg":{"hp":120}}' PRICES='{"hvy":60}' node tester/sim/balance.js grid
 if (process.env.UNITS) { const o = JSON.parse(process.env.UNITS); for (const k in o) Object.assign(E.UNITS[k], o[k]); }
 if (process.env.PRICES) { const o = JSON.parse(process.env.PRICES); for (const k in o) { S0['price_' + k] = o[k]; E.DEFAULTS['price_' + k] = o[k]; } }
+if (process.env.SET) Object.assign(S0, JSON.parse(process.env.SET));
 const test = process.argv[2] || 'all', N = +process.argv[3] || 0;
-const R = E.rng(12345);
+const R = E.rng(+process.env.SEED || 12345);
 const pct = v => (100 * v).toFixed(0).padStart(3) + '%';
 
 // place a list of unit types for one side at random spots in its zone; mirror=true copies a layout to the other side
@@ -122,7 +123,7 @@ function games(n = 200) {
   }
 }
 const QUIET = require.main !== module;
-if (QUIET) module.exports = {E, S0, mixed, grid, fair, games};
+if (QUIET) module.exports = {E, S0, mixed, grid, fair, games, randomLayout, toCards, score, mixArmy};
 else {
 if (test === 'fair' || test === 'all') fair(N || undefined);
 if (test === 'grid' || test === 'all') grid(N || undefined);
