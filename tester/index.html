@@ -26,6 +26,7 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidd
 .msg{font-size:16px;margin-bottom:4px}.msg.big{font-size:19px;text-align:center;padding:6px 0 2px}
 .sub{color:var(--muted);font-size:13px;margin:4px 0}.center{text-align:center}
 .irow{display:flex;align-items:center;gap:8px}.irow span{flex:1}
+.irow.up{margin-top:4px;font-size:12.5px}.stake{color:var(--accent);font-size:13px}
 .info{font-size:13px;color:#c9d4df;background:var(--panel2);border-radius:8px;padding:5px 8px;margin-top:6px}
 .stat{display:flex;align-items:center;gap:12px;font-size:14px}
 .stat>span:first-child{flex:1}.money{color:var(--accent);font-size:17px}
@@ -93,10 +94,9 @@ const ARMOR_NAME = ['None', 'Light', 'Heavy'];
 const UNITS = {
   rif:  {name:'Riflemen',         short:'Riflemen', sym:'●', count:6, hp:48,   armor:0, dmg:[5.5, 1.1, 0.3],  rng:3.5, cd:1.0, spd:1.1,  r:0.10,
          setup:0.5, pack:0.5, moveHit:1.5, readyHit:0.6, prefer:{mort:1.5, at:1.5, mg:0.5},
-         close:{rng:1.0, dmg:[5.5, 6, 3.5], cd:1.2},
          move:'foot', fire:'direct', size:'small', role:'Cheap screen that soaks fire',
-         good:'AT guns; tanks, if enough reach them', weak:'Most units head-on; best as a cheap screen in front',
-         tip:'Squad of 6. Runs standing up, then drops prone to fight (harder to hit). Up close they use grenades and charges, so a swarm can take down a tank.'},
+         good:'AT guns; tanks, with satchel charges', weak:'Most units head-on; best as a cheap screen in front',
+         tip:'Squad of 6. Runs standing up, then drops prone to fight (harder to hit). With the Satchel charges upgrade, a swarm that reaches a tank can destroy it.'},
   mg:   {name:'Machine-gun team', short:'MG team',  sym:'✚', count:2, hp:180,  armor:0, dmg:[10, 1, 0.3],     rng:5.5, cd:0.25, spd:0.8,  r:0.14, splash:0.25,
          setup:2.0, pack:1.5, moveHit:1.5, readyHit:1.0, prefer:{rif:2, mg:0.5, mort:0.5, at:0.5}, avoidArmor:true,
          move:'foot', fire:'direct', size:'small', role:'Shreds infantry once set up',
@@ -131,14 +131,87 @@ const UNITS = {
 };
 const UNIT_ORDER = ['rif', 'mg', 'mort', 'at', 'car', 'med', 'hvy'];
 
+// Upgrades are bought for one card at a time, in any round, and stay on that card for the battle.
+// cost: MP for the card's first upgrade; a second and third upgrade on the same card cost more (see settings).
+const UPGRADES = {
+  rif: [
+    {id: 'satchel', name: 'Satchel charges', cost: 5, desc: 'Within 1 square of a vehicle, use charges: big damage to armor',
+     apply: U => { U.close = {rng: 1.0, dmg: [U.dmg[0], 6, 3.5], cd: 1.2}; }},
+    {id: 'marks', name: 'Marksmen', cost: 5, desc: 'Range +1 and 25% more damage to soldiers',
+     apply: U => { U.rng += 1; U.dmg[0] *= 1.25; }},
+    {id: 'dig', name: 'Entrenching tools', cost: 5, desc: 'Take 40% damage when prone (not 60%) and drop prone twice as fast',
+     apply: U => { U.readyHit = 0.4; U.setup /= 2; }},
+  ],
+  mg: [
+    {id: 'tripod', name: 'Quick-mount tripod', cost: 5, desc: 'Set up and pack up in 1 second',
+     apply: U => { U.setup = 1; U.pack = 1; }},
+    {id: 'ap', name: 'Armor-piercing rounds', cost: 10, desc: '4× damage to armored cars, 3× to tanks',
+     apply: U => { U.dmg[1] *= 4; U.dmg[2] *= 3; U.avoidArmor = false; }},
+    {id: 'shield', name: 'Gun shields', cost: 10, desc: 'Take 30% less damage while set up',
+     apply: U => { U.readyHit *= 0.7; }},
+  ],
+  mort: [
+    {id: 'heavy', name: 'Heavy shells', cost: 10, desc: '25% more damage and a wider blast (1.1 squares)',
+     apply: U => { U.dmg = U.dmg.map(v => v * 1.25); U.splash = 1.1; }},
+    {id: 'fo', name: 'Forward observer', cost: 5, desc: 'Range 11 squares',
+     apply: U => { U.rng = Math.max(U.rng, 11); }},
+    {id: 'rapid', name: 'Rapid-fire drill', cost: 10, desc: 'A shell every 2 seconds instead of 3',
+     apply: U => { U.cd *= 2 / 3; }},
+  ],
+  at: [
+    {id: 'tungsten', name: 'Tungsten shot', cost: 15, desc: '30% more damage to armor',
+     apply: U => { U.dmg[1] *= 1.3; U.dmg[2] *= 1.3; }},
+    {id: 'shield', name: 'Gun shields', cost: 10, desc: 'Take 30% less damage',
+     apply: U => { U.readyHit *= 0.7; U.moveHit *= 0.7; }},
+    {id: 'carriage', name: 'Light carriage', cost: 10, desc: 'Moves twice as fast, sets up in 1 second',
+     apply: U => { U.spd *= 2; U.setup = 1; }},
+  ],
+  car: [
+    {id: 'autocannon', name: 'Autocannon', cost: 10, desc: '2× damage to armored cars, 3× to tanks',
+     apply: U => { U.dmg[1] *= 2; U.dmg[2] *= 3; }},
+    {id: 'plating', name: 'Extra plating', cost: 10, desc: '30% more health, 10% slower',
+     apply: U => { U.hp *= 1.3; U.spd *= 0.9; }},
+    {id: 'engine', name: 'Tuned engine', cost: 5, desc: 'Speed 2.5 squares a second',
+     apply: U => { U.spd = Math.max(U.spd, 2.5); }},
+  ],
+  med: [
+    {id: 'longgun', name: 'Long-barrel gun', cost: 20, desc: '30% more damage to armor, range +0.5',
+     apply: U => { U.dmg[1] *= 1.3; U.dmg[2] *= 1.3; U.rng += 0.5; }},
+    {id: 'skirts', name: 'Armor skirts', cost: 15, desc: '20% more health',
+     apply: U => { U.hp *= 1.2; }},
+    {id: 'he', name: 'HE shells', cost: 10, desc: 'Wider blast around each shot (0.7 squares)',
+     apply: U => { U.splash = 0.7; }},
+  ],
+  hvy: [
+    {id: 'thick', name: 'Thicker armor', cost: 25, desc: '25% more health',
+     apply: U => { U.hp *= 1.25; }},
+    {id: 'engine', name: 'Improved engine', cost: 10, desc: 'Speed 0.75 squares a second',
+     apply: U => { U.spd = Math.max(U.spd, 0.75); }},
+    {id: 'hvgun', name: 'High-velocity gun', cost: 25, desc: 'Range +1.5, 20% more damage to armor',
+     apply: U => { U.rng += 1.5; U.dmg[1] *= 1.2; U.dmg[2] *= 1.2; }},
+  ],
+};
+const upgradeOf = (t, id) => UPGRADES[t].find(u => u.id === id);
+// a card's own stats: the unit's stats with that card's upgrades applied
+function cardStats(card) {
+  const U = JSON.parse(JSON.stringify(UNITS[card.t]));
+  U.prefer = UNITS[card.t].prefer;
+  (card.ups || []).forEach(u => upgradeOf(card.t, u.id).apply(U));
+  return U;
+}
+
 const DEFAULTS = {
   mpPerArmy: 10,       // manpower (MP) per army on the map
-  roundLossMP: 10,     // MP the loser of each round loses
+  roundLossMP: 10,     // MP the loser of a round loses in the first rounds (it rises later)
   returnPct: 50,       // % of the winner's surviving units' MP that comes back after the battle
   feePct: 25,          // withdraw fee, % of the card's price
-  freeSlots: 2,        // free placement slots each round
-  slotBase: 10,        // first extra slot costs this much MP
-  slotStep: 10,        // each further extra slot in the same round costs this much more
+  freeSlots: 2,        // placement slots every round
+  slotMpStart: 200,    // starting a round with this much MP gives +1 slot...
+  slotMpStep: 100,     // ...and +1 more for every this much MP above it
+  lossRiseEvery: 2,    // the round loser's MP loss goes up every this many rounds...
+  lossRiseBy: 10,      // ...by this much
+  upMult2: 1.5,        // a card's second upgrade costs this × its listed price
+  upMult3: 2,          // a card's third upgrade costs this × its listed price
   roundTime: 180,      // seconds of battle per round before time runs out (a safety cap; battles rarely get near it)
   price_rif: 10, price_mg: 20, price_mort: 15, price_at: 35, price_car: 20, price_med: 40, price_hvy: 65,
 };
@@ -168,19 +241,18 @@ function cardEntities(card) {
 // 'ready' (prone or set up, firing), 'pack' (getting up / packing the gun to move again)
 function newBattle(cards, S) {
   const B = {S, time: 0, ents: [], shells: [], fx: [], over: false, result: null, nextId: 1};
-  cards.forEach(cd => cardEntities(cd).forEach(e => {
-    const U = UNITS[e.t];
+  cards.forEach(cd => { const U = cardStats(cd), worth = (price(S, cd.t) + (cd.upSpent || 0)) / UNITS[cd.t].count; cardEntities(cd).forEach(e => {
     // first-shot delay depends only on the unit's place in its card, so mirrored armies are identical
-    B.ents.push({id: B.nextId++, ...e, hp: U.hp, maxHp: U.hp, cd: 0.3 + e.slot * 0.07, tgt: null, retarget: 0,
+    B.ents.push({id: B.nextId++, ...e, U, worth, hp: U.hp, maxHp: U.hp, cd: 0.3 + e.slot * 0.07, tgt: null, retarget: 0,
       face: e.side === 0 ? -Math.PI / 2 : Math.PI / 2, alive: true, state: U.setup ? 'move' : 'ready', timer: 0});
-  }));
+  }); });
   return B;
 }
 
 const DT = 0.1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const armorOf = o => UNITS[o.t].armor;
-const hitMult = o => { const U = UNITS[o.t]; return o.state === 'ready' || o.state === 'setup' && o.timer < U.setup / 2 ? U.readyHit : U.moveHit; };
+const armorOf = o => o.U.armor;
+const hitMult = o => { const U = o.U; return o.state === 'ready' || o.state === 'setup' && o.timer < U.setup / 2 ? U.readyHit : U.moveHit; };
 const canFireAt = (U, d) => d <= U.rng && !(U.minRng && d < U.minRng);
 // some units carry a second, close-range weapon (riflemen's grenades and charges against vehicles,
 // mortar crews' rifles against anyone who gets too close). It is used when it does clearly more damage,
@@ -195,7 +267,7 @@ function weaponAt(U, T, d) {
 const wantRng = (U, T) => prefersClose(U, T) ? U.close.rng : U.rng;
 
 function pickTarget(B, e) {
-  const U = UNITS[e.t];
+  const U = e.U;
   const settled = e.state === 'ready' || e.state === 'setup';
   let best = null, bs = Infinity;
   for (const o of B.ents) {
@@ -237,7 +309,7 @@ function step(B) {
   for (const sh of B.shells) {
     if (!sh.done && B.time >= sh.land) {
       sh.done = true;
-      const U = UNITS[sh.t];
+      const U = sh.U;
       splashAt(B, sh.x, sh.y, U, sh.side, U.splash, null);
       B.fx.push({k: 'boom', x: sh.x, y: sh.y, r: U.splash, t0: B.time});
     }
@@ -247,7 +319,7 @@ function step(B) {
   const moves = [];
   for (const e of B.ents) {
     if (!e.alive) continue;
-    const U = UNITS[e.t];
+    const U = e.U;
     e.cd -= DT; e.retarget -= DT;
     if (!e.tgt || !e.tgt.alive || e.retarget <= 0) { e.tgt = pickTarget(B, e); e.retarget = 0.6; }
     const T = e.tgt;
@@ -272,7 +344,7 @@ function step(B) {
       } else if (e.cd <= 0) {
         e.cd = U.cd;
         if (U.shell) {
-          B.shells.push({x: T.x, y: T.y, fx: e.x, fy: e.y, side: e.side, t: e.t, t0: B.time, land: B.time + 1.2});
+          B.shells.push({x: T.x, y: T.y, fx: e.x, fy: e.y, side: e.side, t: e.t, U, t0: B.time, land: B.time + 1.2});
         } else {
           if (U.splash && armorOf(T) === 0) splashAt(B, T.x, T.y, U, e.side, U.splash, T); else hit(B, T, U.dmg[armorOf(T)]);
           B.fx.push({k: 'shot', x: e.x, y: e.y, tx: T.x, ty: T.y, t: e.t, side: e.side, t0: B.time});
@@ -296,7 +368,7 @@ function step(B) {
   const push = live.map(() => [0, 0]);
   for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
     const a = live[i], b = live[j];
-    const min = UNITS[a.t].r + UNITS[b.t].r;
+    const min = a.U.r + b.U.r;
     let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
     if (d < min) {
       if (d < 1e-6) { dx = 0.01; dy = 0; d = 0.01; }
@@ -325,7 +397,7 @@ function finish(B, winner) {
   const R = {winner, lost: [{}, {}], survivorsWorth: [0, 0], time: B.time};
   for (const e of B.ents) {
     if (!e.alive) R.lost[e.side][e.t] = (R.lost[e.side][e.t] || 0) + 1;
-    else R.survivorsWorth[e.side] += perUnitWorth(B.S, e.t);
+    else R.survivorsWorth[e.side] += e.worth;   // includes the card's upgrades
   }
   B.result = R;
 }
@@ -347,14 +419,41 @@ const armiesLeft = (G, s) => {
   const a = Math.floor(G.sides[s].mp / G.S.mpPerArmy);
   return G.over && G.winner === s ? Math.max(1, a) : a;
 };
-const slotPrice = (G, s) => G.S.slotBase + G.S.slotStep * G.sides[s].bought;
-const slotsTotal = (G, s) => G.S.freeSlots + G.sides[s].bought;
+// slots: freeSlots, +1 when the round starts with slotMpStart MP or more, +1 more for every slotMpStep above that
+const slotsFor = (S, mp) => S.freeSlots + (mp >= S.slotMpStart ? 1 + Math.floor((mp - S.slotMpStart) / S.slotMpStep) : 0);
+const slotsTotal = (G, s) => slotsFor(G.S, G.sides[s].mpAtStart);
+// MP the loser of this round loses: starts at roundLossMP and rises by lossRiseBy every lossRiseEvery rounds
+const stakeFor = (S, round) => S.roundLossMP + S.lossRiseBy * Math.floor((round - 1) / Math.max(1, S.lossRiseEvery));
+const stake = G => stakeFor(G.S, G.round);
+// cost of an upgrade for a card: dearer for its second and third upgrade
+function upgradeCost(G, card, id) {
+  const n = (card.ups || []).length, m = n === 0 ? 1 : n === 1 ? G.S.upMult2 : G.S.upMult3;
+  return Math.ceil(upgradeOf(card.t, id).cost * m / 5 - 1e-9) * 5;
+}
+function canUpgrade(G, s, card, id) {
+  return !G.over && G.phase === 'deploy' && card.side === s && !(card.ups || []).some(u => u.id === id) && G.sides[s].mp >= upgradeCost(G, card, id);
+}
+function buyUpgrade(G, s, card, id) {
+  if (!canUpgrade(G, s, card, id)) return false;
+  const c = upgradeCost(G, card, id);
+  spend(G, s, c);
+  card.ups = [...(card.ups || []), {id, round: G.round, cost: c}];
+  card.upSpent = (card.upSpent || 0) + c;
+  return true;
+}
 const slotsLeft = (G, s) => slotsTotal(G, s) - G.sides[s].placedNow;
 const withdrawFee = (G, card) => Math.ceil(price(G.S, card.t) * G.S.feePct / 100);
 const cardAt = (G, c, r) => G.cards.find(k => k.c === c && k.r === r);
-const fieldWorthOf = (G, s) => G.cards.reduce((a, k) => a + (k.side === s ? price(G.S, k.t) : 0), 0);
+const cardWorth = (G, k) => price(G.S, k.t) + (k.upSpent || 0);
+const fieldWorthOf = (G, s) => G.cards.reduce((a, k) => a + (k.side === s ? cardWorth(G, k) : 0), 0);
 // what `viewer` can see of side s's field: cards placed this round by the other side are still hidden
-const fieldWorthSeen = (G, s, viewer) => G.cards.reduce((a, k) => a + (k.side === s && (k.side === viewer || k.round < G.round) ? price(G.S, k.t) : 0), 0);
+// (and upgrades bought this round on older cards are hidden too)
+const fieldWorthSeen = (G, s, viewer) => G.cards.reduce((a, k) => {
+  if (k.side !== s) return a;
+  if (k.side === viewer) return a + cardWorth(G, k);
+  if (k.round >= G.round) return a;
+  return a + price(G.S, k.t) + (k.ups || []).filter(u => u.round < G.round).reduce((b, u) => b + u.cost, 0);
+}, 0);
 const spend = (G, s, v) => { G.sides[s].mp -= v; G.sides[s].spent += v; };
 
 function startRound(G) {
@@ -378,13 +477,7 @@ function place(G, s, t, c, r) {
 function unplace(G, card) {
   if (card.round !== G.round) return false;
   G.cards = G.cards.filter(k => k !== card);
-  spend(G, card.side, -price(G.S, card.t)); G.sides[card.side].placedNow--;
-  return true;
-}
-function buySlot(G, s) {
-  const p = slotPrice(G, s);
-  if (G.sides[s].mp < p) return false;
-  spend(G, s, p); G.sides[s].bought++;
+  spend(G, card.side, -cardWorth(G, card)); G.sides[card.side].placedNow--;
   return true;
 }
 // take back a card from an earlier round: a fee, nothing refunded, the slot isn't returned
@@ -406,11 +499,11 @@ function endBattle(G, winner) {
 function applyResult(G, R) {
   const w = R.winner;
   if (w === 0 || w === 1) {
-    const l = 1 - w, sd = G.sides[l], pen = Math.min(sd.mp, G.S.roundLossMP);
+    const l = 1 - w, sd = G.sides[l], pen = Math.min(sd.mp, stake(G));
     sd.mp -= pen; sd.penalty += pen;
     G.loser = l;
   }
-  G.log.push({round: G.round, R, mp: G.sides.map(sd => sd.mp)});
+  G.log.push({round: G.round, R, mp: G.sides.map(sd => sd.mp), stake: stake(G)});
   G.phase = 'result';
   // a loser with nothing left to recruit with has to retreat
   if (G.loser !== null && G.sides[G.loser].mp < cheapestUnit(G.S)) endBattle(G, 1 - G.loser);
@@ -510,11 +603,7 @@ function aiDeploy(G, s, seed, persona) {
   let guard = 0;
   while (guard++ < 30) {
     const room = sd.mp - stopAt;
-    if (slotsLeft(G, s) <= 0) {
-      // buy another slot only if there's room for a decent unit too
-      const p = slotPrice(G, s);
-      if (room >= p + 20 && sd.bought < 3) buySlot(G, s); else break;
-    }
+    if (slotsLeft(G, s) <= 0) break;
     const w = wants(G, s, R, persona);
     const opts = UNIT_ORDER.filter(t => price(G.S, t) <= sd.mp - stopAt);
     if (!opts.length) break;
@@ -523,17 +612,36 @@ function aiDeploy(G, s, seed, persona) {
     if (!spot) break;
     place(G, s, t, spot[0], spot[1]);
   }
+  aiUpgrade(G, s, R, stopAt);
+}
+// spend what's left of this round's budget on upgrades, best value first: dear cards, cheap upgrades
+function aiUpgrade(G, s, R, stopAt) {
+  for (let guard = 0; guard < 20; guard++) {
+    let best = null, bs = 0;
+    for (const k of G.cards) {
+      if (k.side !== s) continue;
+      for (const u of UPGRADES[k.t]) {
+        if (!canUpgrade(G, s, k, u.id)) continue;
+        const c = upgradeCost(G, k, u.id);
+        if (G.sides[s].mp - c < stopAt) continue;
+        const v = price(G.S, k.t) / c * (0.6 + R() * 0.8);
+        if (v > bs) { bs = v; best = [k, u.id]; }
+      }
+    }
+    if (!best || bs < 1.2) return;
+    buyUpgrade(G, s, best[0], best[1]);
+  }
 }
 
 // ================= Warsea Conquest battle tester: screens =================
-const VERSION = 'v0.9';
+const VERSION = 'v0.10';
 const COL = ['#4aa3ff', '#ff5d4a'], DARK = ['#1d4f80', '#7a2418'];
 const NAME = ['You', 'Computer'];
 const $ = id => document.getElementById(id);
 const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
 
-let S = {...DEFAULTS, ...LS.get('wct8.settings', {})};
+let S = {...DEFAULTS, ...LS.get('wct10.settings', {})};
 
 // ---------- unit stats sheet ----------
 // Every number here can be edited on the Unit stats screen. Edits are saved on this device and
@@ -579,12 +687,16 @@ let G = null, B = null, UI = {sel: null, cell: null, speed: 1, paused: false, se
 // ---------- settings list (label, key, min, max, step) ----------
 const SETTINGS = [
   ['Manpower (MP) per army', 'mpPerArmy', 1, 100, 1],
-  ['MP lost by the loser of each round', 'roundLossMP', 0, 200, 5],
+  ['MP lost by the loser of a round, at first', 'roundLossMP', 0, 200, 5],
+  ['Loser\'s MP loss rises every this many rounds', 'lossRiseEvery', 1, 20, 1],
+  ['...by this much MP', 'lossRiseBy', 0, 200, 5],
   ['Survivors\' MP returned to the winner (%)', 'returnPct', 0, 100, 5],
   ['Withdraw fee (% of unit price)', 'feePct', 0, 200, 5],
   ['Free slots each round', 'freeSlots', 1, 8, 1],
-  ['First extra slot costs (MP)', 'slotBase', 0, 200, 5],
-  ['Each further extra slot costs more by (MP)', 'slotStep', 0, 200, 5],
+  ['Extra slot when a round starts with this much MP', 'slotMpStart', 10, 5000, 10],
+  ['...and one more for every further (MP)', 'slotMpStep', 10, 5000, 10],
+  ['Second upgrade on a card costs (× listed price)', 'upMult2', 1, 10, 0.1],
+  ['Third upgrade on a card costs (× listed price)', 'upMult3', 1, 10, 0.1],
   ['Round time limit (seconds)', 'roundTime', 10, 600, 5],
   ...UNIT_ORDER.map(t => [UNITS[t].name + ' price (MP)', 'price_' + t, 1, 200, 1]),
 ];
@@ -643,25 +755,32 @@ function renderPanel() {
   if (!G) { P.innerHTML = ''; return; }
   const me = G.sides[0];
   if (G.phase === 'deploy') {
-    const sp = slotPrice(G, 0), left = slotsLeft(G, 0);
+    const left = slotsLeft(G, 0);
     let info = '';
     const ck = UI.cell && cardAt(G, UI.cell[0], UI.cell[1]);
     if (ck && ck.side === 0) {
       const U = UNITS[ck.t];
-      info = ck.round === G.round
-        ? `<div class="info"><div class="irow"><span><b>${U.sym} ${U.name}</b>, placed this round.</span><button class="small" onclick="act('unplace')">Take back +${price(G.S, ck.t)} MP</button></div></div>`
-        : `<div class="info"><div class="irow"><span><b>${U.sym} ${U.name}</b> from round ${ck.round}. Withdraw: fee, no refund.</span>
-           <button class="small danger" ${me.mp < withdrawFee(G, ck) ? 'disabled' : ''} onclick="act('withdraw')">Withdraw ${withdrawFee(G, ck)} MP</button></div></div>`;
+      const ups = UPGRADES[ck.t].map(u => {
+        const has = (ck.ups || []).some(x => x.id === u.id);
+        return has ? `<div class="irow up"><span>✓ <b>${u.name}</b> · ${u.desc}</span></div>`
+          : `<div class="irow up"><span><b>${u.name}</b> · ${u.desc}</span><button class="small" ${canUpgrade(G, 0, ck, u.id) ? '' : 'disabled'} onclick="act('up','${u.id}')">${upgradeCost(G, ck, u.id)} MP</button></div>`;
+      }).join('');
+      info = `<div class="info">` + (ck.round === G.round
+        ? `<div class="irow"><span><b>${U.sym} ${U.name}</b>, placed this round.</span><button class="small" onclick="act('unplace')">Take back +${cardWorth(G, ck)} MP</button></div>`
+        : `<div class="irow"><span><b>${U.sym} ${U.name}</b> from round ${ck.round}. Withdraw: fee, no refund, upgrades lost.</span>
+           <button class="small danger" ${me.mp < withdrawFee(G, ck) ? 'disabled' : ''} onclick="act('withdraw')">Withdraw ${withdrawFee(G, ck)} MP</button></div>`)
+        + `<div class="sub">Upgrades for this card (each further one costs more):</div>${ups}</div>`;
     } else if (ck) {
-      info = `<div class="info">Computer's <b>${UNITS[ck.t].sym} ${UNITS[ck.t].name}</b>, placed in round ${ck.round}.</div>`;
+      const seenUps = (ck.ups || []).filter(u => u.round < G.round).map(u => upgradeOf(ck.t, u.id).name);
+      info = `<div class="info">Computer's <b>${UNITS[ck.t].sym} ${UNITS[ck.t].name}</b>, placed in round ${ck.round}.${seenUps.length ? ' Upgrades: ' + seenUps.join(', ') + '.' : ''}</div>`;
     } else if (UI.sel) {
       info = `<div class="sub">${UNITS[UI.sel].tip} Tap a square in your blue zone.</div>`;
     } else {
-      info = `<div class="sub">${G.round === 1 ? 'Pick a unit, then tap a square in your blue zone. ' : ''}Tap any unit on the field to see it.</div>`;
+      info = `<div class="sub">${G.round === 1 ? 'Pick a unit, then tap a square in your blue zone. ' : ''}Tap any of your cards to upgrade it, or an enemy unit to see it.</div>`;
     }
     P.innerHTML = `
       <div class="stat"><span><b class="money">${me.mp} MP</b> left</span><span>Slots <b>${me.placedNow}/${slotsTotal(G, 0)}</b></span>
-        <button class="small" ${me.mp < sp ? 'disabled' : ''} onclick="act('slot')">+ Slot ${sp} MP</button></div>
+        <span class="stake">At stake this round: <b>${stake(G)} MP</b></span></div>
       <div class="units">${UNIT_ORDER.map(t => {
         const ok = left > 0 && me.mp >= price(G.S, t);
         return `<button class="ub ${UI.sel === t ? 'on' : ''}" ${ok ? '' : 'disabled'} onclick="pick('${t}')">
@@ -672,7 +791,7 @@ function renderPanel() {
     if (left <= 0 && UI.sel) UI.sel = null;
   } else if (G.phase === 'battle') {
     P.innerHTML = `
-      <div class="stat"><span>Battle in progress</span><span id="clock"></span></div>
+      <div class="stat"><span>Round ${G.round} · at stake <b>${stake(G)} MP</b></span><span id="clock"></span></div>
       <div class="row">
         <button onclick="UI.paused=!UI.paused;renderPanel()">${UI.paused ? 'Play' : 'Pause'}</button>
         ${[1, 2, 4].map(v => `<button class="${UI.speed === v ? 'sel' : ''}" onclick="UI.speed=${v};renderPanel()">${v}×</button>`).join('')}
@@ -682,7 +801,7 @@ function renderPanel() {
   } else {
     const L = G.log[G.log.length - 1], R = L.R;
     const head = R.winner === 0 ? 'You won the round' : R.winner === 1 ? 'The computer won the round' : R.winner === 'time' ? 'Time ran out' : 'Both sides were wiped out';
-    const pen = s => R.winner === 1 - s ? '−' + G.S.roundLossMP : '0';
+    const pen = s => R.winner === 1 - s ? '−' + L.stake : '0';
     const rows = [0, 1].map(s => `<tr><td style="color:${COL[s]}">${NAME[s]}</td><td>${unitLine(R.lost[s])}</td><td>${pen(s)}</td><td>${G.sides[s].spent}</td><td><b>${G.sides[s].mp}</b></td></tr>`).join('');
     let end = '';
     if (G.phase === 'over') {
@@ -695,7 +814,7 @@ function renderPanel() {
     P.innerHTML = `<div class="msg">Round ${G.round}: ${head}</div>
       <table class="res"><tr><th></th><th>Units lost this round</th><th>Lost round</th><th>MP spent so far</th><th>MP left</th></tr>${rows}</table>
       ${end || (G.loser === 0
-        ? `<div class="sub">You lost the round and ${G.S.roundLossMP} MP. Recruit more to try again, or retreat and keep your ${G.sides[0].mp} MP (${armiesLeft(G, 0)} armies).</div>
+        ? `<div class="sub">You lost the round and ${L.stake} MP. Next round ${stakeFor(G.S, G.round + 1)} MP is at stake. Recruit more to try again, or retreat and keep your ${G.sides[0].mp} MP (${armiesLeft(G, 0)} armies).</div>
            <div class="row"><button class="primary" onclick="nextRound()">Recruit and fight ▶</button><button class="danger" onclick="youRetreat()">Retreat</button></div>`
         : `<div class="row"><button class="primary" onclick="nextRound()">Next round ▶</button></div>`)}`;
   }
@@ -707,9 +826,9 @@ function updateClock() {
 }
 
 function pick(t) { UI.sel = UI.sel === t ? null : t; UI.cell = null; render(); }
-function act(a) {
-  if (a === 'slot') buySlot(G, 0);
+function act(a, id) {
   const ck = UI.cell && cardAt(G, UI.cell[0], UI.cell[1]);
+  if (a === 'up' && ck) buyUpgrade(G, 0, ck, id);
   if (a === 'unplace' && ck) { unplace(G, ck); UI.cell = null; }
   if (a === 'withdraw' && ck) { withdraw(G, ck); UI.cell = null; }
   render();
@@ -759,6 +878,9 @@ function draw() {
     else G.cards.forEach(cd => {
       if (cd.side === 1 && cd.round === G.round && G.phase === 'deploy') return;  // computer's new cards stay hidden
       cardEntities(cd).forEach(e => drawUnit(g, {...e, face: e.side === 0 ? -Math.PI / 2 : Math.PI / 2, hp: 1, maxHp: 1, alive: true}));
+      // one small yellow dot per upgrade, in the card's corner (the computer's new upgrades stay hidden)
+      const nUp = (cd.ups || []).filter(u => cd.side === 0 || u.round < G.round || G.phase !== 'deploy').length;
+      for (let i = 0; i < nUp; i++) { g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(X(cd.c) + k * (0.15 + i * 0.17), Y(cd.r) + k * 0.15, Math.max(2, k * 0.06), 0, 7); g.fill(); }
       if (cd.side === 0 && cd.round === G.round) { g.setLineDash([4, 3]); g.strokeStyle = '#f2c14e'; g.lineWidth = 1.5; g.strokeRect(X(cd.c) + 2, Y(cd.r) + 2, k - 4, k - 4); g.setLineDash([]); }
     });
     if (UI.cell) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(X(UI.cell[0]) + 1, Y(UI.cell[1]) + 1, k - 2, k - 2); }
@@ -895,7 +1017,7 @@ function saveSettings() {
     const def = SETTINGS.find(x => x[1] === inp.dataset.k), v = Number(inp.value);
     if (Number.isFinite(v)) S[inp.dataset.k] = Math.max(def[2], Math.min(def[3], v));
   });
-  LS.set('wct8.settings', S); openSetup();
+  LS.set('wct10.settings', S); openSetup();
 }
 function openSheet(msg) {
   const cell = (t, i) => {
@@ -923,7 +1045,7 @@ function storeSheet(values) {   // values: {unit: {column heading: number}}
     if (i === 0) S['price_' + t] = Math.max(1, Math.round(v));
     else { ed[t] = ed[t] || {}; ed[t][h] = v; }
   }
-  LS.set('wct9.units', ed); LS.set('wct8.settings', S);
+  LS.set('wct9.units', ed); LS.set('wct10.settings', S);
   applyUnitEdits();
 }
 function saveSheet() {
@@ -938,7 +1060,7 @@ function saveSheet() {
 function resetSheet() {
   LS.set('wct9.units', {});
   UNIT_ORDER.forEach(t => { S['price_' + t] = DEFAULTS['price_' + t]; });
-  LS.set('wct8.settings', S); applyUnitEdits(); openSheet('Back to the built-in numbers.');
+  LS.set('wct10.settings', S); applyUnitEdits(); openSheet('Back to the built-in numbers.');
 }
 // tab-separated text pastes straight into Excel or Google Sheets as cells
 function sheetText() {
@@ -968,17 +1090,18 @@ function usePaste() {
   if (!n) return openSheet('No numbers matched. Keep the first row (unit names) and first column (stat names) as copied from here.');
   storeSheet(vals); openSheet(`Used ${n} numbers from your spreadsheet. The next fight uses them.`);
 }
-function resetSettings() { S = {...DEFAULTS}; LS.set('wct8.settings', S); openSettings(); }
+function resetSettings() { S = {...DEFAULTS}; LS.set('wct10.settings', S); openSettings(); }
 function openHelp() {
   const pr = t => `${S['price_' + t]} MP`;
   $('ov').className = 'show';
   $('ov').innerHTML = `<div class="card help"><h2>How it works</h2>
     <p><b>Manpower (MP).</b> Each side brings its armies × ${S.mpPerArmy} MP. Recruiting units spends MP for good; that's what a battle costs you. When the battle ends, every ${S.mpPerArmy} MP you didn't spend goes back to the map as an army. The winner also gets back ${S.returnPct}% of the MP of its units still alive at the end of the last round. While you place units, the computer's MP shows where it stood at the start of the round, so you can't see what it's spending.</p>
-    <p><b>Slots.</b> Each round you can place ${S.freeSlots} cards. Extra slots can be bought for that round only, starting at ${S.slotBase} MP and rising ${S.slotStep} MP each.</p>
+    <p><b>Slots.</b> Each round you can place ${S.freeSlots} cards. Starting a round with ${S.slotMpStart} MP or more gives 1 more slot, plus 1 for every further ${S.slotMpStep} MP.</p>
+    <p><b>Upgrades.</b> Tap one of your cards to buy upgrades for that card only, in any round. Each unit has 3; a card's second upgrade costs ${S.upMult2}× its price and the third ${S.upMult3}×. Upgrades don't use a slot. Surviving upgraded units count their upgrades in the MP returned to the winner.</p>
     <p><b>Units stay.</b> Units come back at full strength every round, where you put them. You can't move them. You can withdraw one for a ${S.feePct}% fee, with nothing refunded.</p>
     <p><b>The fight.</b> Both sides place at the same time; you only see the computer's new units when the fight starts. Then it plays out by itself, for up to ${S.roundTime} seconds. Shells already fired still land after the last unit falls.</p>
-    <p><b>Losing a round.</b> The loser of a round loses ${S.roundLossMP} MP, then chooses: recruit more units and fight again, or retreat. If the loser can't afford any unit, it has to retreat. The winner can sit tight, but risks losing the next round if the other side recruits. A round that times out, or where both sides are wiped out, has no loser.</p>
-    <p><b>Moving and setting up.</b> Riflemen run standing up and take ${Math.round(UNITS.rif.moveHit * 100)}% damage, then drop prone to shoot and take only ${Math.round(UNITS.rif.readyHit * 100)}%. Machine guns, mortars and AT guns can't fire while moving: they need a moment to set up (a yellow ring fills) and to pack up again (a grey ring). Vehicles fire on the move. Riflemen who reach a vehicle switch to grenades and charges, so a big enough swarm can destroy any tank.</p>
+    <p><b>Losing a round.</b> The loser of a round loses ${S.roundLossMP} MP at first, rising by ${S.lossRiseBy} MP every ${S.lossRiseEvery} rounds (the amount at stake is shown each round), then chooses: recruit more units and fight again, or retreat. If the loser can't afford any unit, it has to retreat. The winner can sit tight, but risks losing the next round if the other side recruits. A round that times out, or where both sides are wiped out, has no loser.</p>
+    <p><b>Moving and setting up.</b> Riflemen run standing up and take ${Math.round(UNITS.rif.moveHit * 100)}% damage, then drop prone to shoot and take only ${Math.round(UNITS.rif.readyHit * 100)}%. Machine guns, mortars and AT guns can't fire while moving: they need a moment to set up (a yellow ring fills) and to pack up again (a grey ring). Vehicles fire on the move. Riflemen with the Satchel charges upgrade who reach a vehicle can destroy it.</p>
     <table class="res"><tr><th></th><th>Unit</th><th>Price</th><th>Good against</th><th>Weak against</th></tr>
       ${UNIT_ORDER.map(t => { const U = UNITS[t]; return `<tr><td>${U.sym}</td><td>${U.name}${U.count > 1 ? ' ×' + U.count : ''}<br><small style="color:var(--muted)">${ARMOR_NAME[U.armor]} armor${U.setup > 0.5 ? ', sets up ' + U.setup + ' s' : ''}</small></td><td>${pr(t)}</td><td>${U.good}</td><td>${U.weak}</td></tr>`; }).join('')}</table>
     <div class="row"><button onclick="${G ? 'closeOv()' : 'openSetup()'}">Close</button></div></div>`;

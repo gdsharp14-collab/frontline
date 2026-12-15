@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const code = html.split('<script>')[1].split('// ================= Warsea Conquest battle tester: screens')[0];
 const ctx = {console, Math}; vm.createContext(ctx);
-vm.runInContext(code + '\n;this.E={UNITS,UNIT_ORDER,DEFAULTS,FIELD,newBattle,runToEnd,newGame,aiDeploy,startRound,applyResult,armiesLeft,place,rng,zoneRows,price,aiRetreats,retreat};', ctx);
+vm.runInContext(code + '\n;this.E={UNITS,UNIT_ORDER,DEFAULTS,FIELD,newBattle,runToEnd,newGame,aiDeploy,startRound,applyResult,armiesLeft,place,rng,zoneRows,price,aiRetreats,retreat,UPGRADES};', ctx);
 const E = ctx.E, S0 = {...E.DEFAULTS}, T = E.UNIT_ORDER;
 // try changes without editing the game: UNITS='{"mg":{"hp":120}}' PRICES='{"hvy":60}' node tester/sim/balance.js grid
 if (process.env.UNITS) { const o = JSON.parse(process.env.UNITS); for (const k in o) Object.assign(E.UNITS[k], o[k]); }
@@ -105,13 +105,14 @@ function games(n = 200) {
       if (!G.over && G.loser !== null && E.aiRetreats(G, G.loser)) E.retreat(G, G.loser);
       if (!G.over) E.startRound(G);
     }
-    return {w: G.winner, rounds, left: [E.armiesLeft(G, 0), E.armiesLeft(G, 1)], used};
+    const ups = G.cards.reduce((a, k) => a + (k.upSpent || 0), 0), spent = G.sides[0].spent + G.sides[1].spent;
+    return {w: G.winner, rounds, left: [E.armiesLeft(G, 0), E.armiesLeft(G, 1)], used, upShare: spent ? ups / spent : 0};
   };
-  for (const [a0, a1] of [[10, 10], [12, 10], [12, 8], [15, 10]]) {
-    let w0 = 0, rd = 0, l0 = 0, l1 = 0, unf = 0, used = {};
-    for (let i = 0; i < n; i++) { const g = play(a0, a1, 'normal', 'normal', i + 1); if (g.w === 0) w0++; if (g.w == null) unf++; rd += g.rounds; l0 += g.left[0]; l1 += g.left[1]; for (const k in g.used) used[k] = (used[k] || 0) + g.used[k]; }
+  for (const [a0, a1] of [[10, 10], [12, 10], [12, 8], [15, 10], [25, 20]]) {
+    let w0 = 0, rd = 0, l0 = 0, l1 = 0, unf = 0, used = {}, up = 0;
+    for (let i = 0; i < n; i++) { const g = play(a0, a1, 'normal', 'normal', i + 1); if (g.w === 0) w0++; if (g.w == null) unf++; rd += g.rounds; l0 += g.left[0]; l1 += g.left[1]; up += g.upShare; for (const k in g.used) used[k] = (used[k] || 0) + g.used[k]; }
     const tot = Object.values(used).reduce((a, b) => a + b, 0);
-    console.log(`${a0} v ${a1}: bigger/first side wins ${pct(w0 / n)}, avg ${(rd / n).toFixed(1)} rounds, armies left: first side ${(l0 / n).toFixed(1)} of ${a0}, other ${(l1 / n).toFixed(1)} of ${a1}, unfinished ${pct(unf / n)}; cards: ` + T.map(t => t + ' ' + pct((used[t] || 0) / tot)).join(' '));
+    console.log(`${a0} v ${a1}: bigger/first side wins ${pct(w0 / n)}, avg ${(rd / n).toFixed(1)} rounds, armies left: first side ${(l0 / n).toFixed(1)} of ${a0}, other ${(l1 / n).toFixed(1)} of ${a1}, unfinished ${pct(unf / n)}, upgrades ${pct(up / n)} of MP spent; cards: ` + T.map(t => t + ' ' + pct((used[t] || 0) / tot)).join(' '));
   }
   console.log('Habits, 10 v 10 (row habit win rate vs column habit):');
   console.log('        ' + P.map(p => p.padStart(7)).join(''));
