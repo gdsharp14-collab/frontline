@@ -5,7 +5,24 @@
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
 
-- *Nothing agreed yet.*
+### Strategic map: Earth map with regions and cities (agreed Dec 18, 2026)
+To be built in three stages, each one playable: (1) map, regions, movement and MP display; (2) cities, production and rally points; (3) the 100MP and auto-retreat rules, once the battle-round redesign is settled.
+
+- **Earth map replaces the hex maps** (the three named maps and 🎲 Random all go). Our own provinces drawn from real geography, not a copy of the Risk board: about 36–40 provinces, each split into 2–4 sub-regions (about 100–120 regions), with Europe stretched so it's readable on a phone. Pinch to zoom and pan.
+- **Sea links** between continents (like Alaska to Siberia) work like today's sea lanes.
+- **Three home areas** chosen for balance and tuned with computer-vs-computer games. Each faction starts with 3 provinces: its ★ capital, a large city and a small city. Check in the test games how many turns pass before first contact; move the starts closer or add turns if it drags.
+- **Everything shown in MP** (old 1 army = 10MP). Production and splits can be any number, not just tens.
+- **Starting armies:** 300MP to place.
+- **Movement:** 1 region per turn, even through your own land. Faster movement can come later as an upgrade.
+- **Cities:** at least one per province. Cities produce MP automatically each turn: small city 10, large city 20, ★ capital 30. Money and recruiting go away until upgrades are designed (upgrades to city production to be discussed).
+- **Province bonus:** hold every sub-region of a province and its cities produce 50% more.
+- **Neutral provinces:** cities have a computer-run garrison (50–100MP) that must be beaten in a battle. Neutral land without a city is empty.
+- **Rally points:** tap a city and choose Rally. The game suggests the shortest route through your land; tap regions to change it. Each turn's new MP walks the path and merges with whatever is at the rally point. Rallying never attacks: if an enemy cuts the path, the stacks wait in the last safe region and the city shows a warning. A captured city loses its rally point.
+- **Attacking needs 100MP:** an army needs at least 100MP to start a battle or to enter **any** region you don't own, empty or not (so small raiders can't slip behind your lines). Stacks arriving together count together.
+- **Auto-retreat:** the smaller side retreats automatically, without a battle, if it has under 10MP **or** under a fifth of the attacker's MP (the fraction is a setting). With nowhere to retreat to, it's destroyed.
+- **Winning:** most cities at turn 50 (or the last faction left).
+- **Kept:** 3 factions, 50 turns, simultaneous turns, fog of war (by region), supply (armies trace a route to any city you hold), losing your ★ capital knocks you out.
+- **Dropped:** encirclement.
 
 ## Versions
 Newest first. "GitHub" is the saved version on GitHub; the live game always shows the newest one there.
