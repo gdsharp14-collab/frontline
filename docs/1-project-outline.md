@@ -57,8 +57,8 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 - **v0.8.0 is live:** the Earth map (41 provinces, 128 regions, 72 cities), armies in MP, cities that make MP every turn, rally points, neutral garrisons, most cities wins. Fog of war and supply carry over; the hex maps, money and encirclement are gone.
 - Not played on real phones yet. v0.7.0 was never played by all three of us either.
 - **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
-- **v0.9.0 built** (Dec 18): 100 MP to attack and auto-retreat. In computer games it tips the balance to Red (80%), because auto-retreat rewards big stacks.
-- **Next:** merge and play v0.9.0; decide whether to rebalance the map for it.
+- **v0.9.0 built** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Balance in computer games stays about the same (Red 36%, Blue 38%, Green 26%).
+- **Next:** merge and play v0.9.0.
 
 ## Progress so far
 | Date | What happened |
@@ -71,7 +71,7 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 | Nov 18, 2026 | Picked three named maps and released v0.5.0. Agreed and built fog of war (v0.6.0); played it against the computer. Agreed supply and attrition |
 | Nov 25, 2026 | Built supply and attrition, and no recruiting at capitals in battle (v0.7.0) |
 | Dec 18, 2026 | Replaced the hex maps with a map of the world: provinces, regions, cities that make MP, rally points (v0.8.0) |
-| Dec 18, 2026 | Attacking needs 100 MP; badly outnumbered armies pull back without a fight (v0.9.0) |
+| Dec 18, 2026 | Starting a battle needs 100 MP; a side under 100 MP when a battle starts pulls back without a fight (v0.9.0) |
 
 ## Key decisions so far, and why
 **How the project is run (Nov 12)**
@@ -124,7 +124,7 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 - **1 region a turn, even at home** (my call): it makes cities near the front worth more than ones at home. Faster movement can be an upgrade later.
 - **Neutral cities have garrisons**, so grabbing them takes a real attack, while empty neutral land is free to take.
 - **An Earth map can't be fair by shape**, so balance comes from where the cities are: the first version gave Red 0% of computer wins, and moving a dozen cities fixed most of it.
-- **Stage 3 (v0.9.0):** 100 MP to enter land you don't own, so small raiders can't slip behind your lines; a side badly outnumbered (under 1/5, a setting) pulls back without a fight. ★ Capital defenders always fight (my call), so nobody is knocked out without a battle.
+- **Stage 3 (v0.9.0):** 100 MP to start a battle (empty land is free to enter), so small raiders can't pick fights; a side under 100 MP when a battle starts pulls back without a fight, and once a battle is going nobody pulls back automatically. Neutral garrisons and ★ capital defenders always fight (my call), so small cities can't be taken for free and nobody is knocked out without a battle.
 
 **The order screen (Nov 12)**
 - Because every army can now move each turn, the screen shows what's left to do: gold outlines on armies waiting for orders, a **Next ▶** button, − / + / All for splitting, and a Submit button that says how many armies aren't moving.
@@ -132,7 +132,6 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 ## Open questions for future stages
 - **Battle rounds:** are 3 rounds per turn right? A big army still rolls only 3 dice, so taking a well-defended capital takes several turns, and eliminations are rare before turn 25 in computer-only games.
 - **Numbers:** are 300 MP to start, the city production rates (10 / 20 / 30, +50% for a whole province) and the neutral garrisons right?
-- **Balance with auto-retreat (v0.9.0):** Red wins 80% of computer games because auto-retreat rewards big stacks and Red's land is reached only by sea links. Options: more sea links into the Americas, moving cities, or a computer player that gathers its stacks better.
 - **Pace on the Earth map:** in computer games the first battle between two factions comes around turn 30. If it drags with people: starts closer together, more turns, or faster movement.
 - **What pays for city upgrades** (and faster movement as an upgrade), now that money is gone.
 - **Terrain and more unit types:** bring any back later?

@@ -28,7 +28,7 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 | **Green** | Northern China, Southern China, Korea | ★ Beijing, Shanghai (large), Seoul (small) |
 
 - Everything else starts **neutral** (grey). **Neutral cities have a garrison:** 50 MP in a small city, 100 MP in a large one. Garrisons defend but never move or grow. Neutral land without a city is empty.
-- **Balance** (300 computer-only games, v0.9.0): **Red 80%, Blue 15%, Green 6%** of wins, and Blue is eliminated in about 1 game in 3. Before the v0.9.0 rules (100 MP to attack, auto-retreat) it was Red 33%, Blue 41%, Green 26%. In those games the first battle between two factions comes around turn 29; most of the early game is taking neutral land.
+- **Balance** (300 computer-only games, v0.9.0): Red 36%, Blue 38%, Green 26% of wins. Blue is eliminated in about 1 game in 15. In those games, the first battle between two factions comes around turn 32; most of the early game is taking neutral land.
 
 ## 3. Setting up
 - Before turn 1, each faction places **300 MP** anywhere in its three home provinces. Each tap on a region adds 50 MP. MP not placed go on the ★ capital.
@@ -36,7 +36,7 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 
 ## 4. Armies and orders
 - There's **one kind of army**. All of a faction's MP in one region form one army, shown as a token with its MP.
-- **Attacking needs 100 MP:** to enter any region you don't own, empty or not, at least **100 MP must arrive there in the same turn**. Groups coming from different regions add up. Smaller groups stay where they are (the order screen marks them ⚠, and the log tells you afterwards). Joining your own armies already fighting in a region is always allowed, whatever the size.
+- **Attacking needs 100 MP:** to move into a region that has another side's armies (a neutral garrison counts), at least **100 MP must arrive there in the same turn**. Groups coming from different regions add up. Smaller groups stay where they are (the order screen marks them ⚠, and the log tells you afterwards). **Empty regions can be entered with any number**, and joining your own armies already fighting in a region is always allowed.
 - **No order limit:** every army can move every turn. Send any amount of MP somewhere (− / + change it by 10, ½ sends half, All sends everything); the rest stay. Your armies that end up in the same region merge.
 - **Moving: 1 region per turn,** even through your own land. A sea link counts as a border.
 - Armies with no orders stay put.
@@ -49,7 +49,7 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 2. **Movement:** every moving army (and new MP on a rally path) takes its step at the same time.
    - **Crossing paths:** if armies of different factions try to move into each other's regions at the same time, they collide. Both stop where they were and fight a **border battle** between the two regions. Armies that later move into either region join it.
    - A region with armies of only one side becomes theirs.
-3. **Auto-retreats**, then **battles** (section 6). Auto-retreats are checked again before every battle round.
+3. **Auto-retreats** for battles that just started, then **battles** (section 6).
 4. **End of turn:** attrition for armies out of supply (section 10), then cities make new MP (section 9).
 5. Everyone gets a turn summary and a step-by-step replay.
 
@@ -60,8 +60,7 @@ Battles use Risk dice: each side rolls, the highest dice are compared, then the 
 - **Meeting battles** (no defender: empty neutral land, or a border battle): both roll **up to 3 dice**, and **a tie costs both 10 MP**.
 - **Three-way battles:** every pair of sides rolls against each other each round. All losses in a round land at the same time.
 - **3 rounds per turn.** If both sides still have armies, the battle continues next turn.
-- **Auto-retreat** (since v0.9.0): before every battle round, a side that is **under 10 MP, or under 1/5 the size of its enemy**, doesn't fight. It pulls back 1 region into a region it owns with no enemy armies (the game picks one with your armies or a city, nearest your ★ capital). With nowhere to go, it's lost. **A neutral garrison surrenders** (it's removed). **The defenders of a ★ capital never pull back:** they fight to the end, because losing the capital knocks the faction out. In a three-way battle, a side is compared with the biggest enemy there. In a border battle, the much smaller side breaks off the clash and stays where it is.
-- **The auto-retreat share is a game setting** chosen when the game is created: 1/10, **1/5 (normal)**, 1/4 or 1/3. The menu's "How it works" shows the one in use.
+- **Auto-retreat** (since v0.9.0): when a battle **starts** (in a region with no battle at the start of the turn, or a new border clash), a side with **under 100 MP** there doesn't fight. It pulls back 1 region into a region it owns with no enemy armies (the game picks one with your armies or a city, nearest your ★ capital). With nowhere to go, it's lost. If both sides are under 100 MP, both pull back. In a border clash, the small side breaks off and stays where it is. **Once a battle is going, nobody pulls back automatically.** **Neutral garrisons and the defenders of a ★ capital always fight.**
 - **Armies in a battle at the start of a turn can:** hold (no order needed), be reinforced (other armies move in), or **retreat 1 region** into a region you own with no enemy armies.
 
 ## 7. Land
