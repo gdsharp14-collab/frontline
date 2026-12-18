@@ -57,7 +57,7 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 - **v0.8.0 is live:** the Earth map (41 provinces, 128 regions, 72 cities), armies in MP, cities that make MP every turn, rally points, neutral garrisons, most cities wins. Fog of war and supply carry over; the hex maps, money and encirclement are gone.
 - Not played on real phones yet. v0.7.0 was never played by all three of us either.
 - **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
-- **v0.9.0 built** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Balance in computer games stays about the same (Red 36%, Blue 38%, Green 26%).
+- **v0.9.0 built** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Neutral city garrisons 200–500 MP. Balanced in computer games (Red 35%, Blue 31%, Green 34%), but slow: a neutral city takes about 8 turns of dice to fall.
 - **Next:** merge and play v0.9.0.
 
 ## Progress so far
@@ -132,7 +132,7 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 ## Open questions for future stages
 - **Battle rounds:** are 3 rounds per turn right? A big army still rolls only 3 dice, so taking a well-defended capital takes several turns, and eliminations are rare before turn 25 in computer-only games.
 - **Numbers:** are 300 MP to start, the city production rates (10 / 20 / 30, +50% for a whole province) and the neutral garrisons right?
-- **Pace on the Earth map:** in computer games the first battle between two factions comes around turn 30. If it drags with people: starts closer together, more turns, or faster movement.
+- **Pace on the Earth map:** with 200–500 MP garrisons (v0.9.0), a neutral city takes about 8 turns of dice to fall and the first battle between two factions comes around turn 38 in computer games, because a round compares at most 2 dice however big the armies. If it drags with people: starts closer together, more turns, or faster movement.
 - **What pays for city upgrades** (and faster movement as an upgrade), now that money is gone.
 - **Terrain and more unit types:** bring any back later?
 - **The ideas list** in the game rules doc (section 11): naval units, air power, guerrillas, true fog secrecy, recon, technology, "your turn" notifications.

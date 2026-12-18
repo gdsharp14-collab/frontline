@@ -27,8 +27,8 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 | **Blue** | Western Europe, British Isles, Central Europe | ★ Paris, London (large), Berlin (small) |
 | **Green** | Northern China, Southern China, Korea | ★ Beijing, Shanghai (large), Seoul (small) |
 
-- Everything else starts **neutral** (grey). **Neutral cities have a garrison:** 50 MP in a small city, 100 MP in a large one. Garrisons defend but never move or grow. Neutral land without a city is empty.
-- **Balance** (300 computer-only games, v0.9.0): Red 36%, Blue 38%, Green 26% of wins. Blue is eliminated in about 1 game in 15. In those games, the first battle between two factions comes around turn 32; most of the early game is taking neutral land.
+- Everything else starts **neutral** (grey). **Neutral cities have a garrison** (since v0.9.0): **200–350 MP in a small city, 300–500 MP in a large one**, bigger the further the city is from every faction's ★ capital (in steps of 50), so each faction's nearest cities are the easiest. Garrisons defend but never move or grow. Neutral land without a city is empty.
+- **Balance** (300 computer-only games, v0.9.0): Red 35%, Blue 31%, Green 34% of wins; no faction was eliminated. The game is slow: each faction ends with about 11 cities, a neutral city takes about 8 turns of battle to fall, and the first battle between two factions comes around turn 38.
 
 ## 3. Setting up
 - Before turn 1, each faction places **300 MP** anywhere in its three home provinces. Each tap on a region adds 50 MP. MP not placed go on the ★ capital.

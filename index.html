@@ -220,7 +220,13 @@ const SIGHT=1;           // fog of war: armies see the regions next to them
 const ATTRITION=[0,20];  // MP lost per turn: in supply / cut off from every city you hold
 const PROD={s:10,l:20,c:30};     // MP a city makes each turn: small, large, ★ capital
 const PROVINCE_BONUS=1.5;        // hold every region of a province: its cities make 50% more
-const GARRISON={s:50,l:100};     // neutral city garrisons at the start
+const GARRISON={s:[200,350],l:[300,500]}; // neutral city garrisons at the start: MP next to a home area .. far from every home area
+// a neutral city's garrison: bigger for large cities and for cities far from every faction's ★ capital
+// (so each faction's nearest targets are the easiest), in steps of 50
+function garrisonOf(map,i){
+  const d=Math.min(...map.factions.map(F=>hexDist(map,i,F.cap))),t=Math.max(0,Math.min(1,(d-1)/7));
+  const [lo,hi]=GARRISON[map.cells[i].city.size]||GARRISON.s;return Math.round((lo+(hi-lo)*t)/50)*50;
+}
 const CITY_WORD={s:'Small city',l:'Large city',c:'★ Capital'};
 const PCOL=[{name:'Red',h:4},{name:'Blue',h:214},{name:'Green',h:140}];
 
@@ -290,7 +296,7 @@ function newGame(map,opts){
   const cpu=!!(opts&&opts.cpu);
   const players=PCOL.map((p,f)=>cpu&&f>0?{name:p.name+' (CPU)',h:p.h,uid:'ai',ai:true,alive:true}:{name:p.name,h:p.h,uid:null,alive:true});
   const owner=map.cells.map(c=>map.countries[c.c].f);
-  const st=[];map.cells.forEach((c,i)=>{if(c.city&&owner[i]<0)st.push({f:-1,c:i,n:GARRISON[c.city.size]||GARRISON.s})});
+  const st=[];map.cells.forEach((c,i)=>{if(c.city&&owner[i]<0)st.push({f:-1,c:i,n:garrisonOf(map,i)})});
   return{v:4,mk:map.key,id:null,map,players,owner,st,links:[],rally:{},tr:[],
     turn:0,maxTurns:MAX_TURNS,phase:'place',
     place:players.map(()=>[]),orders:players.map(()=>[]),submitted:players.map(()=>false),
@@ -1367,7 +1373,7 @@ function openMenu(){
   <p class="sub"><b>Attacking needs ${MIN_ATTACK} MP:</b> to move into a region that has another side's armies (a neutral garrison too), at least ${MIN_ATTACK} MP must arrive there in the same turn (groups from different regions add up). Smaller groups stay where they are. Empty regions can be entered with any number, and joining your own armies already fighting is always allowed.</p>
   <p class="sub"><b>Auto-retreat:</b> when a battle starts, a side with under ${MIN_ATTACK} MP there doesn't fight: it pulls back 1 region into your own land, or is lost if it has nowhere to go. Once a battle is going, nobody pulls back automatically. Neutral garrisons and the defenders of a ★ capital always fight.</p>
   <p class="sub"><b>Cities:</b> every city makes MP at the end of each turn: small cities ${PROD.s}, large cities ${PROD.l}, a ★ capital ${PROD.c}. Hold every region of a province and its cities make 50% more. A city in a battle makes nothing that turn. Tap one of your cities to set a 🚩 <b>rally point</b>: new MP then walk the path you drew, one region a turn. They never attack; if an enemy gets in the way they wait in the last safe region.</p>
-  <p class="sub"><b>Neutral cities</b> start with a garrison (${GARRISON.s} MP in a small city, ${GARRISON.l} in a large one) that defends but never moves. Other neutral land is empty.</p>
+  <p class="sub"><b>Neutral cities</b> start with a garrison that defends but never moves: ${GARRISON.s[0]}–${GARRISON.s[1]} MP in a small city, ${GARRISON.l[0]}–${GARRISON.l[1]} in a large one, more the further the city is from every faction's home. Tap a city to see its garrison. Other neutral land is empty.</p>
   <p class="sub"><b>Battles:</b> armies that end up in the same region as an enemy fight ${ROUNDS} rounds of Risk dice each turn. Each die stands for up to ${DIE_MP} MP, and each lost roll costs ${DIE_MP} MP. Whoever held the region at the start of the turn defends (and a neutral garrison always does): up to 2 dice and wins ties. Attackers roll up to 3. In empty neutral land, and when armies cross paths on a border, both roll up to 3 and a tie costs both. Battles carry on next turn until one side is gone.</p>
   ${G.fog?`<p class="sub"><b>Fog of war:</b> you see the regions you own, every region next to them, and the regions next to your armies. Regions out of sight are shaded darker; who owns them is still shown, but enemy armies there are hidden. If you lose sight of enemy armies, a faded <b>~</b> marker shows where you last saw them, for one turn.</p>`:''}
   ${G.supply?`<p class="sub"><b>Supply:</b> at the end of each turn, armies must be able to trace a path through your own regions (with no enemy armies in the way) to a city you hold. Cut off from every city: −${ATTRITION[1]} MP a turn. Armies that will suffer show an orange 🍂 mark.</p>`:''}
