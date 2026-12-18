@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Warsea Conquest: Battle tester</title>
+<meta name="claude:search" content="A battle tester for a strategy game: place infantry, guns and tanks on a grid battlefield and watch them fight the computer automatically, round after round. Each side has a morale bar that drains as rounds are lost; dark tactical map style. An auto-battler sandbox with settings and a unit stats sheet.">
 <style>
 :root{--bg:#0e141b;--panel:#151e28;--panel2:#1d2935;--line:#2a3846;--text:#e9eef3;--muted:#8fa0b2;--accent:#f2c14e;--danger:#d9533f}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -202,18 +203,18 @@ function cardStats(card) {
 
 const DEFAULTS = {
   mpPerArmy: 10,       // manpower (MP) per army on the map
-  roundLossMP: 10,     // MP the loser of a round loses in the first rounds (it rises later)
-  returnPct: 50,       // % of the winner's surviving units' MP that comes back after the battle
+  moraleStart: 100,    // each side's morale at the start of a battle
+  stakeBase: 20,       // morale at stake each round = stakeBase + stakePerRound × the round number (25, 30, 35...)
+  stakePerRound: 5,
+  minPlacePct: 15,     // each round a side must place at least this % of its army's MP (or all it has left)
   feePct: 25,          // withdraw fee, % of the card's price
-  freeSlots: 2,        // placement slots every round
-  slotMpStart: 200,    // starting a round with this much MP gives +1 slot...
-  slotMpStep: 100,     // ...and +1 more for every this much MP above it
-  lossRiseEvery: 2,    // the round loser's MP loss goes up every this many rounds...
-  lossRiseBy: 10,      // ...by this much
+  reinfMp0: 0, reinfRound0: 3,   // reinforcements for you: this much MP arrives before this round (0 MP = none)
+  reinfMp1: 0, reinfRound1: 3,   // ...and for the computer
   upMult2: 1.5,        // a card's second upgrade costs this × its listed price
   upMult3: 2,          // a card's third upgrade costs this × its listed price
   roundTime: 180,      // seconds of battle per round before time runs out (a safety cap; battles rarely get near it)
-  aiLevel: 1,          // computer player: 1 = thinks ahead (tries plans out), 0 = simple
+  aiLevel: 1,
+  aiRetreatMorale: 40, // the computer only thinks about retreating once its morale is this low (or both have broken)          // computer player: 1 = thinks ahead (tries plans out), 0 = simple
   price_rif: 10, price_mg: 15, price_mort: 15, price_at: 40, price_car: 20, price_med: 40, price_hvy: 60,
 };
 
@@ -403,29 +404,34 @@ function finish(B, winner) {
   B.result = R;
 }
 
-// ---------- the round-by-round economy (manpower) ----------
-// Each side brings its armies × mpPerArmy manpower (MP). Recruiting cards and buying extra slots
-// spends MP for good; that is the only way a battle costs MP, apart from the round loser's penalty.
-// Every unit comes back at full strength each round. The round's loser loses roundLossMP and then
-// chooses: recruit more and fight again, or retreat. Unspent MP goes back to the map as armies.
+// ---------- the round-by-round economy (manpower and morale) ----------
+// Each side brings its armies × mpPerArmy manpower (MP). Placing units and buying upgrades commits MP
+// to the battle; unplaced MP is the reserve. Every unit comes back at full strength each round.
+// Each side has a morale bar. Each round, stakePerRound × the round number of morale is at stake,
+// split between the two sides by the share of its own units each lost. A side at 0 morale loses the
+// battle; if both reach 0 in the same round, one last Blitzkrieg round (no morale at stake) decides it.
+// Every round each side must place at least minPlacePct of its army's MP (or all it has left).
+// After the battle each side gets back its reserve plus its placed units' MP × its remaining morale.
 function newGame(armies, S) {
-  const G = {S, round: 0, phase: 'deploy', nextCard: 1, cards: [], log: [], over: false, winner: null, loser: null,
-    sides: armies.map(a => ({startArmies: a, startMp: a * S.mpPerArmy, mp: a * S.mpPerArmy, spent: 0, penalty: 0, bought: 0, placedNow: 0}))};
+  const G = {S, round: 0, phase: 'deploy', nextCard: 1, cards: [], log: [], over: false, winner: null,
+    blitz: false, blitzNext: false, endReason: null, home: null, retreater: null,
+    sides: armies.map(a => ({startArmies: a, startMp: a * S.mpPerArmy, armyMp: a * S.mpPerArmy, mp: a * S.mpPerArmy,
+      spent: 0, morale: S.moraleStart, placedNow: 0, committedNow: 0, reinforced: 0, reinfNow: 0}))};
   startRound(G);
   return G;
 }
 const cheapestUnit = S => Math.min(...UNIT_ORDER.map(t => price(S, t)));
-// armies that go back to the map: unspent MP; the winner always keeps at least 1 army to hold the ground
-const armiesLeft = (G, s) => {
-  const a = Math.floor(G.sides[s].mp / G.S.mpPerArmy);
-  return G.over && G.winner === s ? Math.max(1, a) : a;
-};
-// slots: freeSlots, +1 when the round starts with slotMpStart MP or more, +1 more for every slotMpStep above that
-const slotsFor = (S, mp) => S.freeSlots + (mp >= S.slotMpStart ? 1 + Math.floor((mp - S.slotMpStart) / S.slotMpStep) : 0);
-const slotsTotal = (G, s) => slotsFor(G.S, G.sides[s].mpAtStart);
-// MP the loser of this round loses: starts at roundLossMP and rises by lossRiseBy every lossRiseEvery rounds
-const stakeFor = (S, round) => S.roundLossMP + S.lossRiseBy * Math.floor((round - 1) / Math.max(1, S.lossRiseEvery));
-const stake = G => stakeFor(G.S, G.round);
+// morale at stake this round (none in a Blitzkrieg round)
+const stakeFor = (S, round) => (S.stakeBase || 0) + S.stakePerRound * round;
+const stake = G => G.blitz ? 0 : stakeFor(G.S, G.round);
+const moralePct = (G, s) => G.sides[s].morale / G.S.moraleStart;
+// the least MP side s must place this round: minPlacePct of its army's MP (reinforcements count), or all it has left
+const minPlace = (G, s) => G.blitz ? 0 : Math.min(G.sides[s].mpAtStart, Math.ceil(G.S.minPlacePct * G.sides[s].armyMp / 100 - 1e-9));
+// how much more it still has to place; nothing once it can't afford even the cheapest unit
+const minLeft = (G, s) => G.sides[s].mp < cheapestUnit(G.S) ? 0 : Math.max(0, minPlace(G, s) - G.sides[s].committedNow);
+const minMet = (G, s) => minLeft(G, s) <= 0;
+// what goes back to the map: the reserve, plus placed units' MP × remaining morale (MP, and armies of mpPerArmy)
+const armiesLeft = (G, s) => Math.round((G.home ? G.home[s] : G.sides[s].mp) / G.S.mpPerArmy * 10) / 10;
 // cost of an upgrade for a card: dearer for its second and third upgrade
 function upgradeCost(G, card, id) {
   const n = (card.ups || []).length, m = n === 0 ? 1 : n === 1 ? G.S.upMult2 : G.S.upMult3;
@@ -437,12 +443,11 @@ function canUpgrade(G, s, card, id) {
 function buyUpgrade(G, s, card, id) {
   if (!canUpgrade(G, s, card, id)) return false;
   const c = upgradeCost(G, card, id);
-  spend(G, s, c);
+  commit(G, s, c);
   card.ups = [...(card.ups || []), {id, round: G.round, cost: c}];
   card.upSpent = (card.upSpent || 0) + c;
   return true;
 }
-const slotsLeft = (G, s) => slotsTotal(G, s) - G.sides[s].placedNow;
 const withdrawFee = (G, card) => Math.ceil(price(G.S, card.t) * G.S.feePct / 100);
 const cardAt = (G, c, r) => G.cards.find(k => k.c === c && k.r === r);
 const cardWorth = (G, k) => price(G.S, k.t) + (k.upSpent || 0);
@@ -456,32 +461,40 @@ const fieldWorthSeen = (G, s, viewer) => G.cards.reduce((a, k) => {
   return a + price(G.S, k.t) + (k.ups || []).filter(u => u.round < G.round).reduce((b, u) => b + u.cost, 0);
 }, 0);
 const spend = (G, s, v) => { G.sides[s].mp -= v; G.sides[s].spent += v; };
+// MP placed on the field this round (units and upgrades) counts towards the minimum
+const commit = (G, s, v) => { spend(G, s, v); G.sides[s].committedNow += v; };
 
 function startRound(G) {
   G.round++;
   G.phase = 'deploy';
-  G.loser = null;
-  G.sides.forEach(sd => { sd.bought = 0; sd.placedNow = 0; sd.mpAtStart = sd.mp; });
+  G.blitz = G.blitzNext;
+  G.sides.forEach((sd, s) => {
+    // reinforcements arrive before the round set for them
+    const rm = G.S['reinfMp' + s] || 0, rr = G.S['reinfRound' + s] || 0;
+    sd.reinfNow = rm > 0 && G.round === rr ? rm : 0;
+    sd.mp += sd.reinfNow; sd.armyMp += sd.reinfNow; sd.reinforced += sd.reinfNow;
+    sd.placedNow = 0; sd.committedNow = 0; sd.mpAtStart = sd.mp;
+  });
 }
 function canPlace(G, s, t, c, r) {
-  if (!inZone(s, c, r) || cardAt(G, c, r)) return false;
-  return slotsLeft(G, s) > 0 && G.sides[s].mp >= price(G.S, t);
+  if (G.over || !inZone(s, c, r) || cardAt(G, c, r)) return false;
+  return G.sides[s].mp >= price(G.S, t);
 }
 function place(G, s, t, c, r) {
   if (!canPlace(G, s, t, c, r)) return null;
   const card = {id: G.nextCard++, side: s, t, c, r, round: G.round};
   G.cards.push(card);
-  spend(G, s, price(G.S, t)); G.sides[s].placedNow++;
+  commit(G, s, price(G.S, t)); G.sides[s].placedNow++;
   return card;
 }
 // a card placed this round can be taken back for a full refund
 function unplace(G, card) {
   if (card.round !== G.round) return false;
   G.cards = G.cards.filter(k => k !== card);
-  spend(G, card.side, -cardWorth(G, card)); G.sides[card.side].placedNow--;
+  commit(G, card.side, -cardWorth(G, card)); G.sides[card.side].placedNow--;
   return true;
 }
-// take back a card from an earlier round: a fee, nothing refunded, the slot isn't returned
+// take back a card from an earlier round: a fee, nothing refunded
 function withdraw(G, card) {
   if (card.round === G.round) return false;
   const fee = withdrawFee(G, card);
@@ -490,29 +503,42 @@ function withdraw(G, card) {
   G.cards = G.cards.filter(k => k !== card);
   return true;
 }
-function endBattle(G, winner) {
-  G.over = true; G.winner = winner; G.phase = 'over';
-  // the winner's units still alive at the end of the last round march home: returnPct% of their MP comes back
-  const last = G.log[G.log.length - 1];
-  G.returned = last ? Math.round(last.R.survivorsWorth[winner] * G.S.returnPct / 100) : 0;
-  G.sides[winner].mp += G.returned;
+// the battle is over: each side takes home its reserve plus its placed units' MP × its remaining morale.
+// After a Blitzkrieg both sides' morale is 0: the winner takes home its reserve + 1 MP to hold the ground.
+function endBattle(G, winner, reason) {
+  G.over = true; G.winner = winner; G.phase = 'over'; G.endReason = reason;
+  G.home = G.sides.map((sd, s) => reason === 'blitz' ? sd.mp + (s === winner ? 1 : 0)
+    : sd.mp + Math.round(fieldWorthOf(G, s) * moralePct(G, s)));
+  G.home[winner] = Math.max(1, G.home[winner]);   // someone has to hold the ground
 }
+// after a round: split the morale at stake by the share of its own units (by MP) each side lost
 function applyResult(G, R) {
-  const w = R.winner;
-  if (w === 0 || w === 1) {
-    const l = 1 - w, sd = G.sides[l], pen = Math.min(sd.mp, stake(G));
-    sd.mp -= pen; sd.penalty += pen;
-    G.loser = l;
-  }
-  G.log.push({round: G.round, R, mp: G.sides.map(sd => sd.mp), stake: stake(G)});
+  const field = [0, 1].map(s => fieldWorthOf(G, s));
+  const share = [0, 1].map(s => field[s] > 0 ? Math.max(0, Math.min(1, 1 - R.survivorsWorth[s] / field[s])) : 1);
+  const st = stake(G), tot = share[0] + share[1];
+  const part = [0, 1].map(s => Math.round((tot > 0 ? st * share[s] / tot : st / 2) * 10) / 10);
+  // who did better: the side that lost the smaller share (on a tie, the round's winner, if any)
+  const better = share[0] < share[1] - 1e-9 ? 0 : share[1] < share[0] - 1e-9 ? 1 : R.winner === 0 || R.winner === 1 ? R.winner : null;
+  G.log.push({round: G.round, R, field, share, part, stake: st, blitz: G.blitz, better,
+    mp: G.sides.map(sd => sd.mp), morale: G.sides.map((sd, s) => Math.max(0, Math.round((sd.morale - part[s]) * 10) / 10))});
   G.phase = 'result';
-  // a loser with nothing left to recruit with has to retreat
-  if (G.loser !== null && G.sides[G.loser].mp < cheapestUnit(G.S)) endBattle(G, 1 - G.loser);
+  if (G.blitz) {
+    // Blitzkrieg: the round's winner wins the battle; if nobody won it, the side that lost the smaller share
+    let w = R.winner === 0 || R.winner === 1 ? R.winner : better;
+    if (w === null) w = rng(G.round * 7919 + field[0] * 31 + field[1])() < 0.5 ? 0 : 1;   // a dead heat: toss a coin
+    endBattle(G, w, 'blitz');
+    return;
+  }
+  G.sides.forEach((sd, s) => { sd.morale = G.log[G.log.length - 1].morale[s]; });
+  const broken = G.sides.map(sd => sd.morale <= 0);
+  if (broken[0] && broken[1]) G.blitzNext = true;
+  else if (broken[0] || broken[1]) endBattle(G, broken[0] ? 1 : 0, 'morale');
 }
-// the round's loser retreats: the battle is over and the other side holds the ground
+// either side can retreat between rounds: the battle is over and the other side holds the ground
 function retreat(G, s) {
-  if (G.over || G.loser !== s) return false;
-  endBattle(G, 1 - s);
+  if (G.over || G.phase !== 'result') return false;
+  G.retreater = s;
+  endBattle(G, 1 - s, 'retreat');
   return true;
 }
 
@@ -591,20 +617,21 @@ function aiBudget(G, s, R) {
   // lost or drew: spend enough to get ahead of what the enemy has on the field
   return Math.min(sd.mp, Math.max(20, Math.round((foe - me) * (1.1 + R() * 0.3) + 15)));
 }
-// after losing a round: retreat if catching up would cost more than what's left
+// after doing worse in a round: retreat if catching up would cost more than what's left
 function aiRetreatsSimple(G, s) {
+  const last = G.log[G.log.length - 1];
+  if (!last || last.better !== 1 - s) return false;
+  if (!G.blitzNext && G.sides[s].morale > (G.S.aiRetreatMorale ?? 40)) return false;
   const gap = fieldWorthOf(G, 1 - s) - fieldWorthOf(G, s);
-  return G.sides[s].mp < cheapestUnit(G.S) || gap > G.sides[s].mp * 0.5;
+  return gap > G.sides[s].mp * 0.5 && G.sides[s].morale < G.sides[1 - s].morale * 1.5;
 }
 
 function aiDeploySimple(G, s, seed, persona) {
   const R = rng(seed * 7919 + G.round * 104729 + s);
   const sd = G.sides[s];
-  const stopAt = sd.mp - aiBudget(G, s, R);   // keep this much back
+  const stopAt = sd.mp - Math.max(minPlace(G, s), G.blitz ? sd.mp : aiBudget(G, s, R));   // keep this much back
   let guard = 0;
   while (guard++ < 30) {
-    const room = sd.mp - stopAt;
-    if (slotsLeft(G, s) <= 0) break;
     const w = wants(G, s, R, persona);
     const opts = UNIT_ORDER.filter(t => price(G.S, t) <= sd.mp - stopAt);
     if (!opts.length) break;
@@ -614,6 +641,21 @@ function aiDeploySimple(G, s, seed, persona) {
     place(G, s, t, spot[0], spot[1]);
   }
   aiUpgrade(G, s, R, stopAt);
+  aiTopUp(G, s, R, persona);
+}
+// make sure the round's minimum is placed: add units it wants until it is
+function aiTopUp(G, s, R, persona) {
+  for (let guard = 0; guard < 40 && !minMet(G, s); guard++) {
+    const w = wants(G, s, R, persona), sd = G.sides[s];
+    const opts = UNIT_ORDER.filter(t => price(G.S, t) <= sd.mp);
+    if (!opts.length) return;
+    // prefer units that don't overshoot the minimum by much
+    const need = minLeft(G, s);
+    const t = opts.reduce((a, b) => w[b] / (1 + Math.max(0, price(G.S, b) - need) / 20) > w[a] / (1 + Math.max(0, price(G.S, a) - need) / 20) ? b : a);
+    const spot = placeSpot(G, s, t, R);
+    if (!spot) return;
+    place(G, s, t, spot[0], spot[1]);
+  }
 }
 // spend what's left of this round's budget on upgrades, best value first: dear cards, cheap upgrades
 function aiUpgrade(G, s, R, stopAt) {
@@ -706,31 +748,37 @@ function visibleField(G, s) {
 // a guess at how much the other side adds this round, from what s can see
 function foeBudgetGuess(G, s) {
   const f = 1 - s, sd = G.sides[f], last = G.log[G.log.length - 1];
-  if (!last) return Math.round(sd.mpAtStart * 0.4);
-  if (last.R.winner === f) return 0;
-  const gap = fieldWorthSeen(G, s, f) - fieldWorthOf(G, f);
-  return Math.min(sd.mpAtStart, Math.max(20, Math.round(gap * 1.2 + 15)));
+  const least = minPlace(G, f);
+  if (!last) return Math.max(least, Math.round(sd.mpAtStart * 0.4));
+  if (G.blitz) return sd.mpAtStart;
+  if (last.better === f) return least;
+  const gap = fieldWorthSeen(G, s, f) - fieldWorthSeen(G, f, s);   // only cards s can see
+  return Math.min(sd.mpAtStart, Math.max(least, 20, Math.round(gap * 1.2 + 15)));
 }
-// play a plan out: returns a score from s's point of view (win +1, loss -1, plus how much more survived)
+// play a plan out: returns a score from s's point of view (win +1, loss -1, plus how much smaller
+// a share of its own units it lost than the other side did: that is what decides the morale split)
 function tryPlan(G, s, field, plan, foePlan) {
   const cards = field.map(k => k);
   const all = [...cards, ...plan.cards, ...(foePlan ? foePlan.cards : [])].map((k, i) => ({...k, id: i + 1}));
   const B = newBattle(all, {...G.S, roundTime: Math.min(G.S.roundTime, 120)});
-  const Rz = runToEnd(B), tot = all.reduce((a, k) => a + price(G.S, k.t), 0) || 1;
-  const m = (Rz.survivorsWorth[s] - Rz.survivorsWorth[1 - s]) / tot;
-  return (Rz.winner === s ? 1 : Rz.winner === 1 - s ? -1 : 0) + m;
+  const Rz = runToEnd(B);
+  const fw = [0, 1].map(x => all.reduce((a, k) => a + (k.side === x ? price(G.S, k.t) + (k.upSpent || 0) : 0), 0));
+  const sh = [0, 1].map(x => fw[x] > 0 ? Math.max(0, 1 - Rz.survivorsWorth[x] / fw[x]) : 1);
+  return (Rz.winner === s ? 1 : Rz.winner === 1 - s ? -1 : 0) + (sh[1 - s] - sh[s]);
 }
 // choose this round's plan (cards + upgrades), or nothing
 function smartPlan(G, s, seed, persona) {
   const R = rng(seed * 7919 + G.round * 104729 + s), sd = G.sides[s], S = G.S;
-  const slots = slotsLeft(G, s), last = G.log[G.log.length - 1];
-  // how much it is prepared to spend: in the first round a share of its MP; later, up to all of it
-  const cap = !last ? Math.min(sd.mp, Math.round(sd.startMp * (0.35 + R() * 0.2))) : sd.mp;
-  const levels = [0, 0.2, 0.4, 0.6, 0.8, 1].map(f => Math.round(cap * f));
+  const slots = 99, last = G.log[G.log.length - 1];
+  // how much it is prepared to spend: in the first round a share of its MP; later, up to all of it;
+  // never less than the round's minimum
+  const least = minLeft(G, s);
+  const cap = Math.max(least, !last ? Math.min(sd.mp, Math.round(sd.armyMp * (0.35 + R() * 0.2))) : sd.mp);
+  const levels = [...new Set([0, 0.2, 0.4, 0.6, 0.8, 1].map(f => Math.max(least, Math.round(cap * f))))];
   const scen = [];   // guesses at what the other side adds
   const fb = foeBudgetGuess(G, s);
   const baseField = () => visibleField(G, s);
-  for (let i = 0; i < (fb > 0 ? (S.aiScen ?? 2) : 1); i++) scen.push(fb > 0 ? makePlan(G, 1 - s, fb, R, 'normal', baseField(), slotsFor(S, G.sides[1 - s].mpAtStart)) : null);
+  for (let i = 0; i < (fb > 0 ? (S.aiScen ?? 2) : 1); i++) scen.push(fb > 0 ? makePlan(G, 1 - s, fb, R, 'normal', baseField(), 99) : null);
   const results = [];
   for (const b of levels) for (let k = 0; k < (b ? 3 : 1); k++) {
     const field = baseField(), mineIds = new Map(field.filter(c => c.side === s).map(c => [c.id, c]));
@@ -776,16 +824,20 @@ function aiDeploy(G, s, seed, persona) {
     if (real) buyUpgrade(G, s, real, id);
   }
   G.sides[s].aiGuess = best.sc;   // remembered for the retreat decision
+  aiTopUp(G, s, rng(seed * 31 + G.round * 17 + s), persona);
 }
-// after losing a round: fight on only if some affordable plan beats what it can see
+// after a round: a side that did worse fights on only if some affordable plan beats what it can see,
+// or its morale is well ahead of the other side's
 function aiRetreats(G, s) {
   if (G.S.aiLevel === 0) return aiRetreatsSimple(G, s);
-  if (G.sides[s].mp < cheapestUnit(G.S)) return true;
-  const sd = G.sides[s], S = G.S, R = rng(G.round * 31 + s);
-  const field = visibleField(G, s), slots = slotsFor(S, sd.mp);
+  const last = G.log[G.log.length - 1];
+  if (!last || last.better !== 1 - s) return false;           // it did as well or better: fight on
+  const sd = G.sides[s], foe = G.sides[1 - s], R = rng(G.round * 31 + s);
+  // it fights on while its morale holds up, or while it is well ahead of the other side's
+  if (!G.blitzNext && (sd.morale > (G.S.aiRetreatMorale ?? 40) || sd.morale >= foe.morale * 1.5)) return false;
   let best = null;
-  for (let k = 0; k < 6; k++) {
-    const f = visibleField(G, s), plan = makePlan(G, s, sd.mp, R, 'normal', f, slots);
+  for (let k = 0; k < 6 && sd.mp >= cheapestUnit(G.S); k++) {
+    const f = visibleField(G, s), plan = makePlan(G, s, sd.mp, R, 'normal', f, 99);
     const v = tryPlan(G, s, f, plan, null);
     if (v > 1 && (!best || plan.cost < best.cost)) best = plan;
   }
@@ -794,14 +846,14 @@ function aiRetreats(G, s) {
 }
 
 // ================= Warsea Conquest battle tester: screens =================
-const VERSION = 'v0.11';
+const VERSION = 'v0.12';
 const COL = ['#4aa3ff', '#ff5d4a'], DARK = ['#1d4f80', '#7a2418'];
 const NAME = ['You', 'Computer'];
 const $ = id => document.getElementById(id);
 const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
 
-let S = {...DEFAULTS, ...LS.get('wct11.settings', {})};
+let S = {...DEFAULTS, ...LS.get('wct12.settings', {})};
 
 // ---------- unit stats sheet ----------
 // Every number here can be edited on the Unit stats screen. Edits are saved on this device and
@@ -847,14 +899,16 @@ let G = null, B = null, UI = {sel: null, cell: null, speed: 1, paused: false, se
 // ---------- settings list (label, key, min, max, step) ----------
 const SETTINGS = [
   ['Manpower (MP) per army', 'mpPerArmy', 1, 100, 1],
-  ['MP lost by the loser of a round, at first', 'roundLossMP', 0, 200, 5],
-  ['Loser\'s MP loss rises every this many rounds', 'lossRiseEvery', 1, 20, 1],
-  ['...by this much MP', 'lossRiseBy', 0, 200, 5],
-  ['Survivors\' MP returned to the winner (%)', 'returnPct', 0, 100, 5],
+  ['Morale each side starts with', 'moraleStart', 10, 1000, 10],
+  ['Morale at stake each round: a fixed amount...', 'stakeBase', 0, 500, 1],
+  ['...plus this × the round number', 'stakePerRound', 0, 200, 1],
+  ['Least MP to place each round (% of the army\'s MP)', 'minPlacePct', 0, 100, 1],
   ['Withdraw fee (% of unit price)', 'feePct', 0, 200, 5],
-  ['Free slots each round', 'freeSlots', 1, 8, 1],
-  ['Extra slot when a round starts with this much MP', 'slotMpStart', 10, 5000, 10],
-  ['...and one more for every further (MP)', 'slotMpStep', 10, 5000, 10],
+  ['Computer only considers retreating below this morale', 'aiRetreatMorale', 0, 1000, 5],
+  ['Your reinforcements (MP, 0 = none)', 'reinfMp0', 0, 5000, 10],
+  ['...arrive before round', 'reinfRound0', 2, 50, 1],
+  ['Computer\'s reinforcements (MP, 0 = none)', 'reinfMp1', 0, 5000, 10],
+  ['...arrive before round', 'reinfRound1', 2, 50, 1],
   ['Second upgrade on a card costs (× listed price)', 'upMult2', 1, 10, 0.1],
   ['Third upgrade on a card costs (× listed price)', 'upMult3', 1, 10, 0.1],
   ['Round time limit (seconds)', 'roundTime', 10, 600, 5],
@@ -886,7 +940,7 @@ function fight() {
 function battleDone() {
   applyResult(G, B.result);
   // the computer decides straight away whether to fight on after losing
-  if (!G.over && G.loser === 1 && aiRetreats(G, 1)) retreat(G, 1);
+  if (!G.over && aiRetreats(G, 1)) retreat(G, 1);
   render();
 }
 function youRetreat() { retreat(G, 0); render(); }
@@ -901,13 +955,14 @@ function renderTop() {
     // while placing, the computer's spending this round stays hidden: show where it stood at the round's start
     const sd = G.sides[s], hide = s === 1 && G.phase === 'deploy';
     const mp = hide ? sd.mpAtStart : sd.mp, onField = hide ? fieldWorthSeen(G, s, 0) : fieldWorthOf(G, s);
-    const pct = Math.max(0, mp / sd.startMp * 100);
+    const pct = Math.max(0, Math.min(100, sd.morale / G.S.moraleStart * 100));
     return `<div class="hpr"><i style="background:${COL[s]}"></i><span class="nm">${NAME[s]}</span>
-      <div class="bar"><div style="width:${pct}%;background:${COL[s]}"></div></div>
-      <b>${mp}</b><span class="ar">MP · ${onField} on field</span></div>`;
+      <div class="bar" title="Morale"><div style="width:${pct}%;background:${COL[s]}"></div></div>
+      <b>${fmt(sd.morale)}</b><span class="ar">morale · ${mp} MP reserve · ${onField} on field</span></div>`;
   }).join('');
 }
 
+const fmt = v => String(Math.round(v * 10) / 10);
 const unitLine = (lost) => UNIT_ORDER.filter(t => lost[t]).map(t => `${lost[t]}${UNITS[t].sym}`).join(' ') || 'none';
 
 function renderPanel() {
@@ -915,7 +970,6 @@ function renderPanel() {
   if (!G) { P.innerHTML = ''; return; }
   const me = G.sides[0];
   if (G.phase === 'deploy') {
-    const left = slotsLeft(G, 0);
     let info = '';
     const ck = UI.cell && cardAt(G, UI.cell[0], UI.cell[1]);
     if (ck && ck.side === 0) {
@@ -939,19 +993,21 @@ function renderPanel() {
       info = `<div class="sub">${G.round === 1 ? 'Pick a unit, then tap a square in your blue zone. ' : ''}Tap any of your cards to upgrade it, or an enemy unit to see it.</div>`;
     }
     P.innerHTML = `
-      <div class="stat"><span><b class="money">${me.mp} MP</b> left</span><span>Slots <b>${me.placedNow}/${slotsTotal(G, 0)}</b></span>
-        <span class="stake">At stake this round: <b>${stake(G)} MP</b></span></div>
+      ${G.blitz ? `<div class="msg">Blitzkrieg! No morale at stake: whoever wins this round wins the battle.</div>` : ''}
+      ${me.reinfNow ? `<div class="sub">Reinforcements arrived: +${me.reinfNow} MP.</div>` : ''}${G.sides[1].reinfNow ? `<div class="sub">The computer was reinforced: +${G.sides[1].reinfNow} MP.</div>` : ''}
+      <div class="stat"><span><b class="money">${me.mp} MP</b> in reserve</span>
+        <span>${G.blitz ? 'No minimum' : minMet(G, 0) ? `Placed ${me.committedNow} MP ✓` : `Place <b>${minLeft(G, 0)} MP</b> more`}</span>
+        <span class="stake">${G.blitz ? 'Winner takes the battle' : `Morale at stake: <b>${stake(G)}</b>`}</span></div>
       <div class="units">${UNIT_ORDER.map(t => {
-        const ok = left > 0 && me.mp >= price(G.S, t);
+        const ok = me.mp >= price(G.S, t);
         return `<button class="ub ${UI.sel === t ? 'on' : ''}" ${ok ? '' : 'disabled'} onclick="pick('${t}')">
           <span class="sym" style="color:${COL[0]}">${UNITS[t].sym}</span>${UNITS[t].short}<small>${price(G.S, t)} MP${UNITS[t].count > 1 ? ' · ×' + UNITS[t].count : ''}</small></button>`;
       }).join('')}</div>
       ${info}
-      <div class="row"><button class="primary" onclick="fight()">Fight ▶</button></div>`;
-    if (left <= 0 && UI.sel) UI.sel = null;
+      <div class="row"><button class="primary" ${minMet(G, 0) ? '' : 'disabled'} onclick="fight()">${minMet(G, 0) ? 'Fight ▶' : `Place ${minLeft(G, 0)} MP more to fight`}</button></div>`;
   } else if (G.phase === 'battle') {
     P.innerHTML = `
-      <div class="stat"><span>Round ${G.round} · at stake <b>${stake(G)} MP</b></span><span id="clock"></span></div>
+      <div class="stat"><span>Round ${G.round} · ${G.blitz ? '<b>Blitzkrieg</b>' : `morale at stake <b>${stake(G)}</b>`}</span><span id="clock"></span></div>
       <div class="row">
         <button onclick="UI.paused=!UI.paused;renderPanel()">${UI.paused ? 'Play' : 'Pause'}</button>
         ${[1, 2, 4].map(v => `<button class="${UI.speed === v ? 'sel' : ''}" onclick="UI.speed=${v};renderPanel()">${v}×</button>`).join('')}
@@ -961,22 +1017,30 @@ function renderPanel() {
   } else {
     const L = G.log[G.log.length - 1], R = L.R;
     const head = R.winner === 0 ? 'You won the round' : R.winner === 1 ? 'The computer won the round' : R.winner === 'time' ? 'Time ran out' : 'Both sides were wiped out';
-    const pen = s => R.winner === 1 - s ? '−' + L.stake : '0';
-    const rows = [0, 1].map(s => `<tr><td style="color:${COL[s]}">${NAME[s]}</td><td>${unitLine(R.lost[s])}</td><td>${pen(s)}</td><td>${G.sides[s].spent}</td><td><b>${G.sides[s].mp}</b></td></tr>`).join('');
+    const rows = [0, 1].map(s => `<tr><td style="color:${COL[s]}">${NAME[s]}</td><td>${unitLine(R.lost[s])}</td><td>${Math.round(L.share[s] * 100)}%</td>
+      <td>${L.blitz ? '—' : '−' + fmt(L.part[s])}</td><td><b>${fmt(L.blitz ? 0 : G.sides[s].morale)}</b></td><td>${G.sides[s].mp}</td></tr>`).join('');
     let end = '';
     if (G.phase === 'over') {
-      const w = G.winner === 0 ? 'The computer retreats. You win the battle!' : G.sides[0].mp >= cheapestUnit(G.S) ? 'You retreat. The computer wins the battle.' : 'You can\'t recruit any more, so you retreat. The computer wins the battle.';
-      end = `<div class="msg big">${w}</div>
-        ${G.returned ? `<div class="sub center">${G.winner === 0 ? 'Your' : 'The computer\'s'} surviving units bring back ${G.returned} MP.</div>` : ''}
-        <div class="sub center">Armies: you ${G.sides[0].startArmies} → ${armiesLeft(G, 0)} · computer ${G.sides[1].startArmies} → ${armiesLeft(G, 1)}</div>
+      const you = G.winner === 0, why = {
+        retreat: you ? 'The computer retreats. You win the battle!' : 'You retreat. The computer wins the battle.',
+        morale: you ? 'The computer\'s morale breaks. You win the battle!' : 'Your morale breaks. The computer wins the battle.',
+        blitz: you ? 'You win the Blitzkrieg and the battle!' : 'The computer wins the Blitzkrieg and the battle.',
+      }[G.endReason];
+      const back = s => G.endReason === 'blitz' ? `${G.home[s]} MP (reserve${s === G.winner ? ' + 1 to hold the ground' : ''})`
+        : `${G.home[s]} MP (${G.sides[s].mp} reserve + ${fieldWorthOf(G, s)} on the field × ${Math.round(moralePct(G, s) * 100)}% morale)`;
+      end = `<div class="msg big">${why}</div>
+        <div class="sub center">Back to the map: you ${back(0)} · computer ${back(1)}</div>
+        <div class="sub center">Armies: you ${G.sides[0].startArmies}${G.sides[0].reinforced ? ' + ' + G.sides[0].reinforced + ' MP' : ''} → ${armiesLeft(G, 0)} · computer ${G.sides[1].startArmies}${G.sides[1].reinforced ? ' + ' + G.sides[1].reinforced + ' MP' : ''} → ${armiesLeft(G, 1)}</div>
         <div class="row"><button class="primary" onclick="startGame()">Play again</button><button onclick="openSetup()">New setup</button></div>`;
     }
-    P.innerHTML = `<div class="msg">Round ${G.round}: ${head}</div>
-      <table class="res"><tr><th></th><th>Units lost this round</th><th>Lost round</th><th>MP spent so far</th><th>MP left</th></tr>${rows}</table>
-      ${end || (G.loser === 0
-        ? `<div class="sub">You lost the round and ${L.stake} MP. Next round ${stakeFor(G.S, G.round + 1)} MP is at stake. Recruit more to try again, or retreat and keep your ${G.sides[0].mp} MP (${armiesLeft(G, 0)} armies).</div>
-           <div class="row"><button class="primary" onclick="nextRound()">Recruit and fight ▶</button><button class="danger" onclick="youRetreat()">Retreat</button></div>`
-        : `<div class="row"><button class="primary" onclick="nextRound()">Next round ▶</button></div>`)}`;
+    const keep = G.sides[0].mp + Math.round(fieldWorthOf(G, 0) * moralePct(G, 0));
+    P.innerHTML = `<div class="msg">Round ${G.round}${L.blitz ? ' (Blitzkrieg)' : ''}: ${head}</div>
+      <table class="res"><tr><th></th><th>Units lost</th><th>Share lost</th><th>Morale</th><th>Morale left</th><th>MP reserve</th></tr>${rows}</table>
+      ${end || (G.blitzNext
+        ? `<div class="sub">Both sides' morale has broken. One final Blitzkrieg round decides the battle: no minimum, no morale at stake, the winner takes it. Retreating now keeps only your ${G.sides[0].mp} MP reserve.</div>
+           <div class="row"><button class="primary" onclick="nextRound()">Blitzkrieg ▶</button><button class="danger" onclick="youRetreat()">Retreat</button></div>`
+        : `<div class="sub">Next round ${stakeFor(G.S, G.round + 1)} morale is at stake, and you must place at least ${Math.min(G.sides[0].mp, Math.ceil(G.S.minPlacePct * G.sides[0].armyMp / 100 - 1e-9))} MP. Retreating now takes ${keep} MP home (${G.sides[0].mp} reserve + ${fieldWorthOf(G, 0)} on the field × ${Math.round(moralePct(G, 0) * 100)}% morale).</div>
+           <div class="row"><button class="primary" onclick="nextRound()">Next round ▶</button><button class="danger" onclick="youRetreat()">Retreat</button></div>`)}`;
   }
 }
 function updateClock() {
@@ -1129,7 +1193,7 @@ function tap(ev) {
   if (ck && !(ck.side === 1 && ck.round === G.round)) { UI.cell = [c, row]; UI.sel = null; render(); return; }
   if (UI.sel && canPlace(G, 0, UI.sel, c, row)) {
     place(G, 0, UI.sel, c, row);
-    if (slotsLeft(G, 0) <= 0 || G.sides[0].mp < price(G.S, UI.sel)) UI.sel = null;
+    if (G.sides[0].mp < price(G.S, UI.sel)) UI.sel = null;
     UI.cell = null; render(); return;
   }
   UI.cell = null; render();
@@ -1164,7 +1228,7 @@ function openSetup() {
     ${G ? `<div class="row"><button onclick="closeOv()">Back to the battle</button></div>` : ''}
   </div>`;
 }
-function setAi(v) { S.aiLevel = v; LS.set('wct11.settings', S); openSetup(); }
+function setAi(v) { S.aiLevel = v; LS.set('wct12.settings', S); openSetup(); }
 function adj(s, d) { ARMIES[s] = Math.max(1, Math.min(60, ARMIES[s] + d)); $('a' + s).textContent = ARMIES[s]; }
 function openSettings() {
   $('ov').className = 'show';
@@ -1179,7 +1243,7 @@ function saveSettings() {
     const def = SETTINGS.find(x => x[1] === inp.dataset.k), v = Number(inp.value);
     if (Number.isFinite(v)) S[inp.dataset.k] = Math.max(def[2], Math.min(def[3], v));
   });
-  LS.set('wct11.settings', S); openSetup();
+  LS.set('wct12.settings', S); openSetup();
 }
 function openSheet(msg) {
   const cell = (t, i) => {
@@ -1207,7 +1271,7 @@ function storeSheet(values) {   // values: {unit: {column heading: number}}
     if (i === 0) S['price_' + t] = Math.max(1, Math.round(v));
     else { ed[t] = ed[t] || {}; ed[t][h] = v; }
   }
-  LS.set('wct11.units', ed); LS.set('wct11.settings', S);
+  LS.set('wct11.units', ed); LS.set('wct12.settings', S);
   applyUnitEdits();
 }
 function saveSheet() {
@@ -1222,7 +1286,7 @@ function saveSheet() {
 function resetSheet() {
   LS.set('wct11.units', {});
   UNIT_ORDER.forEach(t => { S['price_' + t] = DEFAULTS['price_' + t]; });
-  LS.set('wct11.settings', S); applyUnitEdits(); openSheet('Back to the built-in numbers.');
+  LS.set('wct12.settings', S); applyUnitEdits(); openSheet('Back to the built-in numbers.');
 }
 // tab-separated text pastes straight into Excel or Google Sheets as cells
 function sheetText() {
@@ -1252,18 +1316,22 @@ function usePaste() {
   if (!n) return openSheet('No numbers matched. Keep the first row (unit names) and first column (stat names) as copied from here.');
   storeSheet(vals); openSheet(`Used ${n} numbers from your spreadsheet. The next fight uses them.`);
 }
-function resetSettings() { S = {...DEFAULTS}; LS.set('wct11.settings', S); openSettings(); }
+function resetSettings() { S = {...DEFAULTS}; LS.set('wct12.settings', S); openSettings(); }
 function openHelp() {
   const pr = t => `${S['price_' + t]} MP`;
   $('ov').className = 'show';
   $('ov').innerHTML = `<div class="card help"><h2>How it works</h2>
-    <p><b>Manpower (MP).</b> Each side brings its armies × ${S.mpPerArmy} MP. Recruiting units spends MP for good; that's what a battle costs you. When the battle ends, every ${S.mpPerArmy} MP you didn't spend goes back to the map as an army. The winner also gets back ${S.returnPct}% of the MP of its units still alive at the end of the last round. While you place units, the computer's MP shows where it stood at the start of the round, so you can't see what it's spending.</p>
-    <p><b>Slots.</b> Each round you can place ${S.freeSlots} cards. Starting a round with ${S.slotMpStart} MP or more gives 1 more slot, plus 1 for every further ${S.slotMpStep} MP.</p>
-    <p><b>Upgrades.</b> Tap one of your cards to buy upgrades for that card only, in any round. Each unit has 3; a card's second upgrade costs ${S.upMult2}× its price and the third ${S.upMult3}×. Upgrades don't use a slot. Surviving upgraded units count their upgrades in the MP returned to the winner.</p>
+    <p><b>Manpower (MP).</b> Each side brings its armies × ${S.mpPerArmy} MP. Placing units and buying upgrades commits MP to the battle; what you haven't placed is your reserve. While you place units, the computer's reserve and field show where they stood at the start of the round, so you can't see what it's placing.</p>
+    <p><b>Placing.</b> Place as much as you like each round, but at least ${S.minPlacePct}% of your army's MP (or everything you have left). Reinforcements count towards your army's MP. Upgrades count towards the minimum too.</p>
+    <p><b>Upgrades.</b> Tap one of your cards to buy upgrades for that card only, in any round. Each unit has 3; a card's second upgrade costs ${S.upMult2}× its price and the third ${S.upMult3}×.</p>
     <p><b>Units stay.</b> Units come back at full strength every round, where you put them. You can't move them. You can withdraw one for a ${S.feePct}% fee, with nothing refunded.</p>
     <p><b>The fight.</b> Both sides place at the same time; you only see the computer's new units when the fight starts. Then it plays out by itself, for up to ${S.roundTime} seconds. Shells already fired still land after the last unit falls.</p>
-    <p><b>Losing a round.</b> The loser of a round loses ${S.roundLossMP} MP at first, rising by ${S.lossRiseBy} MP every ${S.lossRiseEvery} rounds (the amount at stake is shown each round), then chooses: recruit more units and fight again, or retreat. If the loser can't afford any unit, it has to retreat. The winner can sit tight, but risks losing the next round if the other side recruits. A round that times out, or where both sides are wiped out, has no loser.</p>
-    <p><b>The computer.</b> Smart (the default): before each round it tries out a few dozen plans in its head against what it can see of your army, plus a guess at what you might add, and picks the cheapest one that wins clearly. It retreats when no plan it can afford would win. It only knows what you could know: your cards from earlier rounds and your MP at the start of the round. Simple is the older, weaker computer.</p>
+    <p><b>Morale.</b> Each side starts with ${S.moraleStart} morale. Each round ${S.stakeBase ? S.stakeBase + ' + ' : ''}${S.stakePerRound} × the round number is at stake (${[1, 2, 3].map(r => (S.stakeBase || 0) + S.stakePerRound * r).join(', ')}...). Both sides lose part of it, split by the share of their own units (by MP) each lost: a side that lost 100% while the other lost 90% takes about 53% of the stake; 100% against 20% takes about 83%. A side with nothing on the field counts as losing 100%. A side at 0 morale loses the battle.</p>
+    <p><b>Blitzkrieg.</b> If both sides reach 0 morale in the same round, one final round decides it: no minimum, no morale at stake, and whoever wins the round wins the battle. If nobody wins it, the side that lost the smaller share wins.</p>
+    <p><b>Retreating.</b> Either side can retreat after any round. The other side holds the ground.</p>
+    <p><b>After the battle.</b> Each side takes its reserve home, plus the MP of everything it placed (upgrades included) × its remaining morale. The side whose morale broke takes home only its reserve. After a Blitzkrieg both sides are at 0 morale: the winner takes home its reserve + 1 MP to hold the ground, the loser its reserve.</p>
+    <p><b>Reinforcements.</b> In Settings you can give either side extra MP arriving before a chosen round.</p>
+    <p><b>The computer.</b> Smart (the default): before each round it tries out a few dozen plans in its head against what it can see of your army, plus a guess at what you might add, and picks the cheapest one that wins clearly, never less than the minimum. Once its morale is down to ${S.aiRetreatMorale} or less, after a round where it did worse, it retreats if no plan it can afford would win, unless its morale is well ahead of yours. It only knows what you could know: your cards from earlier rounds and your reserve at the start of the round. Simple is an older, weaker computer.</p>
     <p><b>Moving and setting up.</b> Riflemen run standing up and take ${Math.round(UNITS.rif.moveHit * 100)}% damage, then drop prone to shoot and take only ${Math.round(UNITS.rif.readyHit * 100)}%. Machine guns, mortars and AT guns can't fire while moving: they need a moment to set up (a yellow ring fills) and to pack up again (a grey ring). Vehicles fire on the move. A tank shell's direct hit kills a rifleman outright; gun crews (machine guns, mortars, AT guns) take normal damage. Riflemen with the Satchel charges upgrade who reach a vehicle can destroy it.</p>
     <table class="res"><tr><th></th><th>Unit</th><th>Price</th><th>Good against</th><th>Weak against</th></tr>
       ${UNIT_ORDER.map(t => { const U = UNITS[t]; return `<tr><td>${U.sym}</td><td>${U.name}${U.count > 1 ? ' ×' + U.count : ''}<br><small style="color:var(--muted)">${ARMOR_NAME[U.armor]} armor${U.setup > 0.5 ? ', sets up ' + U.setup + ' s' : ''}</small></td><td>${pr(t)}</td><td>${U.good}</td><td>${U.weak}</td></tr>`; }).join('')}</table>
