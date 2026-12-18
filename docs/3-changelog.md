@@ -1,35 +1,23 @@
 # Warsea Conquest — Changelog
 
-*Last updated: November 25, 2026 (v0.7.0 released)*
+*Last updated: December 18, 2026 (v0.8.0 released)*
 
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
 
-### Strategic map: Earth map with regions and cities (agreed Dec 18, 2026)
-To be built in three stages, each one playable: (1) map, regions, movement and MP display; (2) cities, production and rally points; (3) the 100MP and auto-retreat rules, once the battle-round redesign is settled.
+### Strategic map, stage 3 (agreed Dec 18, 2026; to build once the battle-round redesign is settled)
+Stages 1 and 2 of the Earth map were built in v0.8.0.
 
-- **Earth map replaces the hex maps** (the three named maps and 🎲 Random all go). Our own provinces drawn from real geography, not a copy of the Risk board: about 36–40 provinces, each split into 2–4 sub-regions (about 100–120 regions), with Europe stretched so it's readable on a phone. Pinch to zoom and pan.
-- **Sea links** between continents (like Alaska to Siberia) work like today's sea lanes.
-- **Three home areas** chosen for balance and tuned with computer-vs-computer games. Each faction starts with 3 provinces: its ★ capital, a large city and a small city. Check in the test games how many turns pass before first contact; move the starts closer or add turns if it drags.
-- **Everything shown in MP** (old 1 army = 10MP). Production and splits can be any number, not just tens.
-- **Starting armies:** 300MP to place.
-- **Movement:** 1 region per turn, even through your own land. Faster movement can come later as an upgrade.
-- **Cities:** at least one per province. Cities produce MP automatically each turn: small city 10, large city 20, ★ capital 30. Money and recruiting go away until upgrades are designed (upgrades to city production to be discussed).
-- **Province bonus:** hold every sub-region of a province and its cities produce 50% more.
-- **Neutral provinces:** cities have a computer-run garrison (50–100MP) that must be beaten in a battle. Neutral land without a city is empty.
-- **Rally points:** tap a city and choose Rally. The game suggests the shortest route through your land; tap regions to change it. Each turn's new MP walks the path and merges with whatever is at the rally point. Rallying never attacks: if an enemy cuts the path, the stacks wait in the last safe region and the city shows a warning. A captured city loses its rally point.
 - **Attacking needs 100MP:** an army needs at least 100MP to start a battle or to enter **any** region you don't own, empty or not (so small raiders can't slip behind your lines). Stacks arriving together count together.
 - **Auto-retreat:** the smaller side retreats automatically, without a battle, if it has under 10MP **or** under a fifth of the attacker's MP (the fraction is a setting). With nowhere to retreat to, it's destroyed.
-- **Winning:** most cities at turn 50 (or the last faction left).
-- **Kept:** 3 factions, 50 turns, simultaneous turns, fog of war (by region), supply (armies trace a route to any city you hold), losing your ★ capital knocks you out.
-- **Dropped:** encirclement.
 
 ## Versions
 Newest first. "GitHub" is the saved version on GitHub; the live game always shows the newest one there.
 
 | Version | Date | What changed | GitHub |
 |---|---|---|---|
-| **v0.7.0** | Nov 25, 2026 | **Supply.** Armies that can't trace a path through their own land or sea lanes (no enemy armies in the way) to a capital they hold lose armies each turn: −1 if joined only to a capital cut off from the ★ capital, −2 if joined to no capital. This makes sieges work. No recruiting at capitals in battle. Orange 🍂 marks warn of armies out of supply. New games only. See details below | `06b826d` ← **live now** |
+| **v0.8.0** | Dec 18, 2026 | **The Earth map.** One map of the world replaces the hex maps: 41 provinces split into 128 regions, 72 cities, sea links. Armies counted in MP (1 old army = 10 MP); 300 MP to start; 1 region per turn. Cities make MP each turn (small 10, large 20, ★ capital 30; +50% for holding a whole province) instead of money and recruiting. Rally points with a path you draw. Neutral cities have garrisons. Most cities wins. Encirclement dropped. Old games can't be opened. See details below | *(saving)* |
+| **v0.7.0** | Nov 25, 2026 | **Supply.** Armies that can't trace a path through their own land or sea lanes (no enemy armies in the way) to a capital they hold lose armies each turn: −1 if joined only to a capital cut off from the ★ capital, −2 if joined to no capital. This makes sieges work. No recruiting at capitals in battle. Orange 🍂 marks warn of armies out of supply. New games only. See details below | `06b826d` |
 | v0.6.0 | Nov 18, 2026 | **Fog of war.** You see your land, the hexes next to it, and 2 hexes round your armies; the rest is shaded and enemy armies there are hidden. Faded ~ markers show armies you lost sight of, for one turn. Others' money, recruits and army totals are secret; replays and the log show only what you saw. Computer players see only what they would see. Display-only. See details below | `174feed` |
 | v0.5.0 | Nov 18, 2026 | **Map-making.** Sea lanes (cross freely, never owned, meeting battles at sea). Three named maps chosen for balance from 179 candidates × 200 computer games: **Symmetric**, **Archipelago** and **Continental**; plus 🎲 Random maps in seven styles. Computer player v2. See details below | `34acfd1` |
 | **v0.4.0** ✓ | Nov 12, 2026 | **Milestone: first confirmed playable version** (played Nov 14). **Simplified, Risk-style rules.** One army type with Risk dice battles (3 rounds per turn; defended, meeting, border and three-way battles; retreats). No terrain. Money only ($1 per hex, $2 per capital, $5 own capital; armies $10, recruited at any capital). No supply lines, no ports, no order limit (every army can move; up to 3 hexes through own land, entering new land ends the move). 10 starting armies placed in the home country. New maps: inland lakes, mountain clumps, equal starting land, small countries as a buffer. New order screen (army counters, gold outlines, Next ▶, splitting). See details below | `5a73f91` |
@@ -40,6 +28,38 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 | v0.1.1 | Nov 1, 2026 | Stage 1 update (exact changes not recorded) | `e34c7b6` |
 | v0.1.0 | Nov 1, 2026 | **Stage 1, map and movement:** random hex map, terrain, simultaneous orders, replay, hex control, encirclement, capital capture, 50 turns. Renamed to Warsea Conquest | `3cda967` |
 | v0.0 | Oct 31, 2026 | "Frontline", the original Risk-style prototype with online play | `27b0fa1` |
+
+## v0.8.0 details
+**Agreed design (Dec 18)** — stages 1 and 2 of the strategic map:
+- **Earth map replaces the hex maps** (the three named maps and 🎲 Random are gone). Our own provinces drawn from real geography, not a copy of the Risk board, each split into 2–4 regions, with Europe enlarged.
+- **Sea links** between continents work like a border.
+- **Three home areas**, 3 provinces each with a capital, a large city and a small city, tuned with computer games.
+- **Everything shown in MP;** production and splits can be any number. **300 MP** to place at the start.
+- **Movement: 1 region per turn,** even through your own land (my call; faster movement can come later as an upgrade).
+- **Cities make MP automatically:** small 10, large 20, ★ capital 30. **Province bonus:** hold every region of a province and its cities make 50% more. Money and recruiting are gone until upgrades are designed.
+- **Neutral cities have a garrison** (50 MP small, 100 MP large) that must be beaten. Neutral land without a city is empty.
+- **Rally points:** tap a city, draw a path through your own regions; each turn's new MP walk it and join whatever is at the rally point. They never attack: if an enemy is in the way they wait in the last safe region.
+- **Most cities at turn 50 wins** (my call). Kept: 3 factions, 50 turns, simultaneous turns, fog of war, supply (to any city you hold), ★ capital elimination. **Dropped:** encirclement.
+
+**Decisions Claude made while building** (tell me if any should change):
+- **41 provinces, 128 regions, 72 cities** (the plan said about 36–40 and 100–120). Regions without a city are named after the area (Quebec, Patagonia, Siberian Arctic…).
+- **Cities moved for balance.** The first try gave Red 0% of wins: the Americas had far fewer cities within reach than Europe or Asia. Monterrey, Guatemala City, La Paz, Brasília and Edmonton became cities; Krasnoyarsk, Yakutsk, Lhasa, Almaty, Ürümqi, Singapore, Reykjavík, Minsk, Tripoli, Casablanca, Osaka and Lahore became plain regions; Kolkata and Madrid became small cities.
+- **Balance now** (600 computer-only games): **Red 33%, Blue 41%, Green 26%.** Blue (Europe) is eliminated in about 1 game in 9. The first battle between two factions comes around turn 30 in those games; the computer spends the early game taking neutral land. That's later than I'd like: if it drags with people too, the options are starts closer together, more turns, or faster movement.
+- **Starting production is 90 MP a turn, not 60:** each faction starts holding its three home provinces whole, so the province bonus applies from turn 1.
+- **Dice in MP:** each die stands for up to 10 MP (one die per 10 MP, rounded up, up to 3 or 2 as before), and each lost roll costs 10 MP. This keeps the old dice battles working until the battle-round redesign replaces them.
+- **Attrition is one level now:** −20 MP a turn for armies that can't reach any city you hold (the old −2 armies). The "cut off from the ★ capital" level went, since supply now runs to any city.
+- **Fog:** armies see the regions next to them (was 2 hexes), since regions are much bigger than hexes.
+- **Placing:** each tap adds 50 MP.
+- **A city in a battle makes nothing that turn** (the old "no recruiting at a capital in battle" rule).
+- **Rally changes take effect with your orders.** MP walking a path don't count as waiting for orders; if you order MP out of a region, the ones not on the move go first.
+- **Neutral garrisons** are always visible, always defend (2 dice, win ties) and never grow back.
+- **Score bar shows cities** (🏙) instead of land. The menu lists every province with its cities' owners.
+- **Opening view:** the map opens on your own land; ⤢ switches between the whole world and your land. Province names show at middle zoom, region names when zoomed in.
+- **The computer player** plans in steps of 10 MP, doesn't use rally points (it moves new MP itself) and still doesn't plan around supply.
+- **Old games can't be opened:** saved games from v0.7.0 and before show a message asking you to start a new game.
+- **The map is made by a tool** in `tools/earthmap/` from Natural Earth country shapes (public domain), so provinces, cities and sea links can be changed and the map rebuilt.
+
+**Testing:** 600 computer-only games with no errors; 60 more where Red sets rally paths from every city each turn, checking that MP on the move never exceed their stack; and a phone-sized browser run (placing, moving, setting a rally point, replay, menu, cities list, and a full game finished by the computer).
 
 ## v0.7.0 details
 **Agreed design (Nov 18):**

@@ -1,9 +1,9 @@
 # Warsea Conquest — Project Outline
 
-*Last updated: November 25, 2026 · Current version: **v0.7.0** (live)*
+*Last updated: December 18, 2026 · Current version: **v0.8.0** (live)*
 
 ## What this is
-A WWII-era hex strategy wargame for me and 2 friends to play on our **Android phones**, from different places. Everyone submits orders, then the turn plays out for all three at once. Turns happen whenever we're all ready.
+A WWII-era strategy wargame on a map of the world, for me and 2 friends to play on our **Android phones**, from different places. Everyone submits orders, then the turn plays out for all three at once. Turns happen whenever we're all ready.
 
 - I have essentially no coding experience. **Claude writes the code and is responsible for version control and keeping everything organized**, in Claude and on GitHub.
 - The game is a single `index.html` web page. No app store, no player accounts.
@@ -47,16 +47,17 @@ Each version's GitHub code is recorded in the changelog, and the version number 
 | 2b. Map-making | Sea lanes, new map styles, balanced named maps, a stronger computer player | **Done** (v0.5.0, Nov 18) |
 | 2c. Fog of war | Hide enemy armies you can't see; last-seen markers; computer player limited to its own sight | **Done** (v0.6.0, Nov 18) |
 | 2d. Supply | Attrition for armies cut off from their capitals (sieges); no recruiting at capitals in battle | **Done** (v0.7.0, Nov 25) |
+| 2e. Earth map | One Risk-style map of the world with provinces, regions and cities; MP; city production and rally points | **Done** (v0.8.0, Dec 18). Stage 3 (100 MP to attack, auto-retreat) waits for the battle-round redesign |
 | 3. Tune → v1.0 | Adjust the numbers (battle rounds, starting armies, costs, income) after real games | Not started |
 | 4. Add-ons, one at a time | Each one played before the next starts. Likely order: "your turn" notifications, ships, aircraft, technology | Not started |
 
 Fog of war is built as display-only fog (v0.6.0). True secrecy would need code on a server (Firebase Cloud Functions, which need the paid Blaze plan); that's parked. Guerrillas and other hidden units are parked too.
 
-## Status (Nov 25, 2026)
-- **v0.7.0 is live:** supply and attrition, and no recruiting at capitals in battle, on top of fog of war (v0.6.0), sea lanes, three named maps (Symmetric, Archipelago, Continental) plus random maps, and computer player v2.
-- v0.4.0 was confirmed playable on Nov 14. v0.6.0 was played against the computer on a phone (Nov 18). v0.7.0 hasn't been played on real phones yet, and no version since v0.4.0 has been played by three friends.
-- **Named-map balance has shifted:** in computer games with v0.7.0 rules, Continental favours Red (62%) and Archipelago is bad for Red (15%). The computer player doesn't plan around supply yet. See open questions.
-- **Next:** play v0.7.0, then the open questions below.
+## Status (Dec 18, 2026)
+- **v0.8.0 is live:** the Earth map (41 provinces, 128 regions, 72 cities), armies in MP, cities that make MP every turn, rally points, neutral garrisons, most cities wins. Fog of war and supply carry over; the hex maps, money and encirclement are gone.
+- Not played on real phones yet. v0.7.0 was never played by all three of us either.
+- **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
+- **Next:** play v0.8.0. Stage 3 of the map (100 MP to attack, auto-retreat) is on the waiting list until the battle-round redesign is settled.
 
 ## Progress so far
 | Date | What happened |
@@ -68,6 +69,7 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 | Nov 16, 2026 | Map-making: sea lanes, new map styles, computer player v2, and 36,000 simulated games to find balanced maps |
 | Nov 18, 2026 | Picked three named maps and released v0.5.0. Agreed and built fog of war (v0.6.0); played it against the computer. Agreed supply and attrition |
 | Nov 25, 2026 | Built supply and attrition, and no recruiting at capitals in battle (v0.7.0) |
+| Dec 18, 2026 | Replaced the hex maps with a map of the world: provinces, regions, cities that make MP, rally points (v0.8.0) |
 
 ## Key decisions so far, and why
 **How the project is run (Nov 12)**
@@ -113,26 +115,31 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 - **Attrition for cut-off armies, in two levels** (my design): cut off from every capital you hold, −2 a turn; joined only to a capital that is itself cut off from your ★ capital, −1 a turn. This makes **sieges** work: surround a capital and its garrison wears down. Enemy armies on your land block the path, sea lanes carry supply, and the ★ capital is always in supply.
 - **Only armies suffer;** income still comes from every hex you own.
 
+**The Earth map (Dec 18, built as v0.8.0)**
+- **One map of the world instead of hex maps** (my call), Risk-style but with our own provinces drawn from real geography rather than a copy of the Risk board, each split into 2–4 regions so there's room to manoeuvre inside a province. Keeping the hex maps as well would have doubled the work.
+- **Cities make the armies** (MP every turn, by city size) instead of money and recruiting, so the fight is over cities, and **most cities wins**. Holding a whole province gives its cities +50%, so the regions without a city still matter.
+- **Rally points** send each city's new MP along a path you draw, so you don't have to move every trickle by hand. They never attack, so a rally path can't blunder into an enemy.
+- **1 region a turn, even at home** (my call): it makes cities near the front worth more than ones at home. Faster movement can be an upgrade later.
+- **Neutral cities have garrisons**, so grabbing them takes a real attack, while empty neutral land is free to take.
+- **An Earth map can't be fair by shape**, so balance comes from where the cities are: the first version gave Red 0% of computer wins, and moving a dozen cities fixed most of it.
+
 **The order screen (Nov 12)**
 - Because every army can now move each turn, the screen shows what's left to do: gold outlines on armies waiting for orders, a **Next ▶** button, − / + / All for splitting, and a Submit button that says how many armies aren't moving.
 
 ## Open questions for future stages
 - **Battle rounds:** are 3 rounds per turn right? A big army still rolls only 3 dice, so taking a well-defended capital takes several turns, and eliminations are rare before turn 25 in computer-only games.
-- **Numbers:** are 10 starting armies, $10 per army and the income rates right?
-- **Supply lines for income:** armies need supply since v0.7.0; should income also depend on it?
+- **Numbers:** are 300 MP to start, the city production rates (10 / 20 / 30, +50% for a whole province) and the neutral garrisons right?
+- **Pace on the Earth map:** in computer games the first battle between two factions comes around turn 30. If it drags with people: starts closer together, more turns, or faster movement.
+- **What pays for city upgrades** (and faster movement as an upgrade), now that money is gone.
 - **Terrain and more unit types:** bring any back later?
 - **The ideas list** in the game rules doc (section 11): naval units, air power, guerrillas, true fog secrecy, recon, technology, "your turn" notifications.
-- **Named-map balance with v0.7.0 rules** (400 computer games each, Red · Blue · Green): Symmetric 34 · 34 · 32, Archipelago 15 · 45 · 40, Continental **62** · 14 · 24. Continental was 37 · 24 · 39 in v0.6.0. Part of the shift may be because the computer player doesn't plan around supply: its land gets split during the war and the cut-off part wears down (about 60 armies lost to attrition per game, all factions together). Options: teach the computer player about supply, then re-measure; re-run the map search with the new rules; or see how the maps play with people first.
-- **Archipelago with fog:** in 400 computer games with fog, Blue won 51% (Red 26%, Green 23%); Green is eliminated far more often. The version with long routes round the outside was no better (52% Blue). Options: keep it and see how it plays with people, or re-run the map search with fog on and pick a new Archipelago.
-- **Named-map balance shifts on re-testing:** fresh 400-game runs without fog gave Continental 41/22/37 and Archipelago 40/25/36, less even than the 200-game results they were picked on. Picking the best of 179 maps favours ones that were partly lucky. Future map searches should re-test the finalists with more games.
-- **Symmetric map:** fair, but in testing almost no one gets eliminated; games are decided by land at turn 50. Keep it, or look for a more decisive symmetrical map?
-- **More named maps:** the simulation tool on the `v0.5-dev` branch can test new candidates whenever we want more.
 - **Computer player:** v2 is much better than v1, but people may still find weaknesses (and map advantages it misses).
 
 ## Technical details
 - **Firebase:** free Spark plan, Firestore database plus anonymous sign-in. The web config (apiKey etc.) is inside `index.html`. These values aren't secret; the database rules control access.
 - **Firebase SDK:** loaded from `https://www.gstatic.com/firebasejs/13.1.0/`.
-- **Saved games:** one Firestore document per game at `games/{gameId}`, holding `{v:3, rev, state}`, where `state` is the whole game as JSON text. Every change is a transaction. The last human to submit plays out the turn on their own phone.
+- **Saved games:** one Firestore document per game at `games/{gameId}`, holding `{v:3, rev, state}`, where `state` is the whole game as JSON text (game format 4 since v0.8.0; the map isn't saved in it, it's rebuilt from the copy inside `index.html`). Every change is a transaction. The last human to submit plays out the turn on their own phone.
+- **The Earth map** is made by `tools/earthmap/make_map.py` from Natural Earth country shapes (public domain). `provinces.py` lists the provinces, their cities and named regions, and the sea links; after a change, the tool's output goes into `index.html`. `tools/earthmap/balance.js` plays computer games on the map in `index.html` to check balance.
 - **Testing:** adding `?mock` to the game address uses a test-only stand-in for Firebase, shared between tabs in one browser.
 - **Firestore rules** that should be published:
 

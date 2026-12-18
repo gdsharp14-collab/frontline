@@ -1,6 +1,6 @@
 # Warsea Conquest
 
-A WWII-era hex strategy wargame for three players on their phones, taking turns whenever they like.
+A WWII-era strategy wargame on a map of the world for three players on their phones, taking turns whenever they like.
 
 - **Play:** https://gdsharp14-collab.github.io/frontline/
 - **The game:** `index.html` (a single web page; games are saved in Firebase)
