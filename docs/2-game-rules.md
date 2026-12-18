@@ -1,6 +1,6 @@
 # Warsea Conquest — Game Rules
 
-*Last updated: November 18, 2026 · Matches game version **v0.7.0***
+*Last updated: December 18, 2026 · Matches game version **v0.8.0***
 
 This file describes the game as it's actually built, plus ideas that aren't built yet (section 12).
 
@@ -9,126 +9,111 @@ This file describes the game as it's actually built, plus ideas that aren't buil
 ## 1. The basics
 - **3 factions:** Red, Blue and Green. Any seat can be played by the computer.
 - **50 turns.** Everyone plans orders at the same time, then the turn plays out for everyone together.
-- **Winning:** most land hexes after turn 50, or the last faction left. Ties stay ties.
-- **Elimination:** lose your ★ faction capital and you're out. Your hexes become neutral, your armies disband and your money is lost.
+- **Armies are counted in MP** (manpower). One old "army" is 10 MP.
+- **Winning:** most **cities** held after turn 50, or the last faction left. Ties stay ties.
+- **Elimination:** lose your ★ capital and you're out. Your regions become neutral and your armies disband.
 
 ## 2. The map
-**Choosing a map:** when creating a game, pick one of three **named maps** or **🎲 Random**.
+One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own division of the world, not a copy of the Risk board, drawn from real country shapes with Europe a little enlarged so it's readable on a phone.
 
-| Named map | What it's like | Wins in 400 computer games with v0.7.0 rules (Red · Blue · Green) |
+- **41 provinces**, each split into **2–4 regions**: **128 regions** in all. Thick black lines are province borders, thin lines are region borders.
+- **72 cities**, at least one in every province: **★ capitals** (one per faction), **large cities** (●) and **small cities** (•). A region is named after its city if it has one.
+- **Sea links** (lines of white dots) join land across the water, like Alaska to Siberia, Iceland to Greenland, Brazil to West Africa or Australia to New Zealand. A sea link works exactly like a border between two regions. The Alaska–Siberia link runs off both edges of the map.
+- **Starting positions:**
+
+| Faction | Home provinces | Cities |
 |---|---|---|
-| **Symmetric** | Three identical positions (each faction's corner is the same map turned 120°) | 34% · 34% · 32%; games are usually decided by land after turn 50, not by eliminations |
-| **Archipelago** | Every country is an island, linked by short sea lanes | 15% · 45% · 40%: **Red does badly on this map** (see the v0.6.0 and v0.7.0 notes in the changelog) |
-| **Continental** | One big landmass with lakes and mountains, no sea lanes | **62%** · 14% · 24%: **favours Red since v0.7.0** (see the changelog) |
+| **Red** | Eastern US, Western US, Eastern Canada | ★ New York, Los Angeles (large), Toronto (small) |
+| **Blue** | Western Europe, British Isles, Central Europe | ★ Paris, London (large), Berlin (small) |
+| **Green** | Northern China, Southern China, Korea | ★ Beijing, Shanghai (large), Seoul (small) |
 
-These are computer-player results; people may find different advantages. The computer player doesn't plan around supply (section 10), which is part of why v0.7.0 shifted the numbers.
-
-**Random maps** come in several styles: Classic, Continents, Archipelago, Mixed, Inland Sea, Symmetric and Symmetric Isles, sometimes with long routes round the outside. **Random maps often favour one colour:** in testing, on a typical random map one position won about two thirds of the games.
-
-**On every map:**
-- **Each faction starts with** a home country (with its ★ capital) at the back of the map, and two small countries in front of it as a buffer.
-  - A home country never borders an enemy faction's country, by land or by a short sea lane. (The only exception is a *long* sea lane round the outside of the map, on some random maps.)
-  - Each faction's three countries form one connected territory (its own sea lanes may join it).
-  - **Every faction starts with exactly the same number of hexes** (34–40, chosen per map).
-- **6 neutral countries** (grey) fill the gaps between factions. Some random maps add small neutral islands out at sea.
-- Every country has a capital (●, or ★ for faction capitals).
-- **Lakes** (light blue) and **mountains** (black) are impassable and can't be owned.
-- **Sea lanes** (blue hexes with a dotted white route) link separate landmasses, from 1 hex long to about 15 hexes long. On Inland Sea maps, sea lanes from 6 points round the shore meet at a hub in the middle of the sea.
-- There's no other terrain: every land hex is the same.
+- Everything else starts **neutral** (grey). **Neutral cities have a garrison:** 50 MP in a small city, 100 MP in a large one. Garrisons defend but never move or grow. Neutral land without a city is empty.
+- **Balance** (600 computer-only games, v0.8.0): Red 33%, Blue 41%, Green 26% of wins. Blue is eliminated in about 1 game in 9 (Europe has neighbours on every side). In those games, the first battle between two factions came around turn 30; most of the early game is taking neutral land.
 
 ## 3. Setting up
-- Before turn 1, each faction places **10 armies** anywhere in its home country. Armies not placed go on the ★ capital.
+- Before turn 1, each faction places **300 MP** anywhere in its three home provinces. Each tap on a region adds 50 MP. MP not placed go on the ★ capital.
 - Everyone places at the same time; turn 1 starts when all have submitted.
-- Everyone starts with $0. The first income arrives at the end of turn 1.
 
 ## 4. Armies and orders
-- There's **one kind of army**. All of a faction's armies in one hex form one army, shown on the map as a token with a number.
-- **No order limit:** every army can move every turn. You can split an army and send any number of it somewhere else; the rest stay. Your armies that end up in the same hex merge.
-- **Moving:** up to **3 hexes through land you own**. **Entering a hex you don't own (neutral or enemy), or a hex with enemy armies, ends the move.** So each army takes at most one new hex per turn, while moving behind your own lines is fast.
-- **Sea lanes don't stop a move:** armies cross them freely within their 3 hexes, and can also end their move on one and wait there. A lane longer than 3 hexes takes more than one turn to cross. Sea-lane hexes are never owned and pay nothing.
+- There's **one kind of army**. All of a faction's MP in one region form one army, shown as a token with its MP.
+- **No order limit:** every army can move every turn. Send any amount of MP somewhere (− / + change it by 10, ½ sends half, All sends everything); the rest stay. Your armies that end up in the same region merge.
+- **Moving: 1 region per turn,** even through your own land. A sea link counts as a border.
 - Armies with no orders stay put.
 - Submit whenever you're ready. You can **Edit my orders** until everyone else has submitted.
 
-**On screen:** armies waiting for orders have a gold outline. Tap one (or use **Next ▶**), choose how many to send with − / + / All, then tap a highlighted hex. Planned moves show as arrows, with a dashed token where the armies will end up. Tap ✕ on an order to cancel it.
+**On screen:** armies waiting for orders have a gold outline. Tap one (or use **Next ▶**), choose how many MP to send, then tap a highlighted region. Planned moves show as arrows, with a dashed token where the armies will end up. Tap ✕ on an order to cancel it. Zoom in to see region names; the province names show at middle zoom. The ⤢ button switches between the whole world and your own land.
 
 ## 5. How a turn plays out
 1. **Retreats** happen first.
-2. **Movement:** every moving army takes its first step at the same time, then its second, then its third.
-   - **Crossing paths:** if armies of different factions try to move into each other's hexes on the same step, they collide. Both stop where they were and fight a **border battle** between the two hexes. Armies that later move into either of those hexes join it.
-   - A hex with armies of only one faction becomes that faction's.
+2. **Movement:** every moving army (and new MP on a rally path) takes its step at the same time.
+   - **Crossing paths:** if armies of different factions try to move into each other's regions at the same time, they collide. Both stop where they were and fight a **border battle** between the two regions. Armies that later move into either region join it.
+   - A region with armies of only one side becomes theirs.
 3. **Battles** (section 6).
-4. **End of turn:** encirclement, then attrition for armies out of supply (section 10), then new armies appear, then income is paid.
+4. **End of turn:** attrition for armies out of supply (section 10), then cities make new MP (section 9).
 5. Everyone gets a turn summary and a step-by-step replay.
 
 ## 6. Battles
-Battles use Risk dice: each side rolls, the highest dice are compared, then the next highest. The loser of each pair loses 1 army. **Nobody rolls more dice than they have armies.**
+Battles use Risk dice: each side rolls, the highest dice are compared, then the next highest. **Each die stands for up to 10 MP:** an army rolls one die per 10 MP it has (rounded up), up to the limit below, and **each lost comparison costs 10 MP.**
 
-- **Defended battles:** the faction that held the hex at the start of the turn, if it still has armies there, defends with **up to 2 dice and wins ties**. The attacker rolls **up to 3 dice**.
-- **Meeting battles** (no defender: neutral or empty land, a sea lane, or a border battle): both roll **up to 3 dice**, and **a tie costs both 1 army**.
-- **Three-way battles:** every pair of factions rolls against each other each round. The defender rolls up to 2 dice against each attacker; the two attackers roll up to 3 against the defender and against each other (a tie between them costs both). All losses in a round land at the same time.
+- **Defended battles:** the faction that held the region at the start of the turn, if it still has armies there, defends with **up to 2 dice and wins ties**. A **neutral garrison always defends** this way. The attacker rolls **up to 3 dice**.
+- **Meeting battles** (no defender: empty neutral land, or a border battle): both roll **up to 3 dice**, and **a tie costs both 10 MP**.
+- **Three-way battles:** every pair of sides rolls against each other each round. All losses in a round land at the same time.
 - **3 rounds per turn.** If both sides still have armies, the battle continues next turn.
-- **Armies in a battle at the start of a turn can:** hold (no order needed), be reinforced (other armies move in), or **retreat 1 hex** into a hex you own, or an empty sea-lane hex, with no enemy armies.
+- **Armies in a battle at the start of a turn can:** hold (no order needed), be reinforced (other armies move in), or **retreat 1 region** into a region you own with no enemy armies.
 
-## 7. Land and encirclement
-- A hex with only your armies in it becomes yours.
-- **Encirclement:** at the end of the turn, a group of hexes switches to an enemy if every **land** hex around it belongs to that one enemy. Ocean, lakes, mountains and sea lanes count as walls. It doesn't switch if any armies are inside, and capitals never switch this way. This applies to neutral land too.
+## 7. Land
+- A region with only your armies in it becomes yours. (Encirclement was dropped in v0.8.0.)
 
 ## 8. Fog of war
-*(Since v0.6.0. Games started before v0.6.0 have no fog.)*
-- **What you can see:** every hex you own, every hex next to your land, and every hex within **2 hexes of any of your armies** (including armies on sea lanes).
-- **Hexes out of sight are shaded darker.** The map and who owns each hex are always visible.
+- **What you can see:** every region you own, every region next to your land, and every region next to one of your armies.
+- **Regions out of sight are shaded darker.** The map and who owns each region are always visible, and so are neutral garrisons.
 - **Hidden in fog:** enemy armies, and battles between other factions. Your own battles are always shown.
-- **Secret:** other players' money, recruiting and army totals (the menu shows "?"). New enemy armies show only if they appear somewhere you can see.
-- **Replay and war log** only show what you saw. In the replay, what you can see changes step by step as armies move.
-- **Last-seen markers:** if enemy armies were on a hex and you lose sight of that hex, a faded token like **~6** stays there showing what you last saw, **for one turn**. There's no marker if you watched the armies move away. Tap the hex to see who it was.
-- **Moving into fog:** entering a hex with enemy armies still ends your move and starts a battle, whether you could see them or not. Highlighted hexes for a move only take account of armies you can see.
-- **Computer players** see only what a human in their seat would see, including last-seen markers.
+- **Secret:** other players' production and MP totals (the menu shows "?").
+- **Replay and war log** only show what you saw.
+- **Last-seen markers:** if enemy armies were in a region and you lose sight of it, a faded token like **~60** stays there showing what you last saw, **for one turn**.
+- **Moving into fog:** entering a region with enemy armies still starts a battle, whether you could see them or not.
+- **Computer players** see only what a human in their seat would see.
 - **Watchers** (on the game link without a seat) see no armies until the game ends. **When the game is over**, or once all your seats are out, you see everything.
 - **How hidden it is:** the game just doesn't draw what you shouldn't see. The whole game is still downloaded to every phone, so someone technical could dig it out.
 
-## 9. Money and recruiting
-**Income per turn:**
-
-| You own | You get |
-|---|---|
-| Each plain hex | $1 |
-| Each country capital (including a captured enemy ★ capital) | $2 |
-| Your own ★ faction capital | $5 |
-
-- There are no supply lines: every hex you own pays.
-- **Armies cost $10.** Recruit as many as you can afford, at **any capital you hold**, even if you don't hold the rest of that country. Spread them across capitals however you like.
-- **Not at a capital in battle** (since v0.7.0): a capital where your armies are in a battle (in the hex, or a border battle) at the start of the turn is greyed out in the Recruit screen. If a battle starts there during the turn, the queued armies aren't recruited and you keep the money.
-- New armies appear on their capital at the end of the turn, if you still hold it and there's no battle there. They're paid for before that turn's income arrives.
+## 9. Cities, production and rally points
+*(Since v0.8.0. Money and recruiting are gone until city upgrades are designed.)*
+- **Every city makes MP at the end of each turn,** in its own region: **small city 10, large city 20, ★ capital 30.**
+- **Province bonus:** hold every region of a province and its cities make **50% more** (15, 30, 45). Each faction starts holding all three of its home provinces, so it starts on **90 MP a turn**.
+- **A city in a battle makes nothing that turn** (a battle at the start of the turn, or one that starts during it).
+- A captured city makes MP for its new owner from the end of that turn.
+- **Rally points:** tap one of your cities and choose **🚩 Set rally point**, then tap your regions to draw the path; the game fills in the shortest route through your own land to each region you tap. Tap a region already on the path to cut it back there. **Save** keeps it; the change takes effect with your orders.
+  - From then on, each turn's new MP from that city walk the path, **one region a turn**, and join whatever is at the rally point.
+  - **They never attack.** If the next region on the path isn't yours, or has enemy armies in it, they wait where they are (the city shows a ⚠ warning) and carry on once the way is clear.
+  - MP walking a path don't count as waiting for orders, but you can still give them other orders: moving MP out of a region takes from the ones that aren't on the move first.
+  - If the city is captured, its rally point is gone and anything still walking stays where it is.
+- **🏙 Cities** (on the order screen) lists your cities with what each makes and where it rallies.
 
 ## 10. Supply and attrition
-*(Since v0.7.0. Games started before v0.7.0 have no attrition.)*
-At the end of every turn (after battles and encirclement, before new armies appear), each army checks whether it can trace a path through **its own territory** to a capital its faction holds:
-- **Own territory** means your own land and sea lanes, with **no enemy armies on them**. The army's own hex doesn't have to be yours, so an army that has just attacked into new land is supplied if the hex behind it is.
-- **Reaches the ★ faction capital** (directly or through your other capitals): **no attrition.** The ★ capital itself is always in supply, even under siege.
-- **Reaches only a country capital that is itself cut off from the ★ capital:** **−1 army per turn.** This is what a siege does: surround a capital (enemy armies on its land count as a block) and its garrison, and any armies in the pocket around it, wear down.
-- **Reaches no capital you hold:** **−2 armies per turn.**
-- Losses are per hex, so a group of 1 or 2 can be wiped out. If attrition removes the last defenders from a hex with enemy armies in it, the enemy takes the hex.
-- **On screen:** your armies that would suffer if the turn ended now show an orange **🍂−1** or **🍂−2** below their token. Tapping the hex says whether they're in supply. (With fog, this only takes account of enemy armies you can see.) Attrition shows in the replay and the war log; with fog, other players only see it where they have vision.
+At the end of every turn, each army checks whether it can trace a path through **its own regions** (with **no enemy armies in them**) to **any city its faction holds**. The army's own region doesn't have to be yours, so an army that has just attacked into new land is supplied if the region behind it is.
+- **Cut off from every city: −20 MP per turn.**
+- Losses are per region, so a small group can be wiped out. If attrition removes the last defenders from a region with enemy armies in it, the enemy takes it.
+- **On screen:** your armies that would suffer if the turn ended now show an orange **🍂−20** below their token.
 
 ## 11. Computer players
 - Pick **Opponents: 🤖 Computer** when creating a game, or use **☰ Menu → Computer plays open seats** in a friends game. A human can take a seat back with **Pick a seat → Take over**.
-- **Computer player v2** (since v0.5.0) plans each turn as a whole: it estimates where enemy armies could strike next turn, keeps enough armies on its capitals, pools armies from several stacks into attacks it expects to win, grabs land with single armies, crosses sea lanes, and marches spare armies toward the front over several turns. It varies its choices a little from game to game.
-- In testing it beat two copies of the old computer player 59% of the time. Games between three v2 players usually see one faction eliminated.
-- **With fog (since v0.6.0)** it plans only with the armies it can see, plus its last-seen markers.
-- **Supply (since v0.7.0):** it won't recruit at capitals in battle, but it doesn't yet plan around supply, so it often leaves armies cut off.
+- **Computer player v2** plans each turn as a whole: it estimates where enemy armies could strike next turn, keeps guards on its cities, pools armies from several stacks into attacks it expects to win, grabs land, and marches spare armies toward the front over several turns. It plans in steps of 10 MP and varies its choices a little from game to game.
+- It plans only with the armies it can see, plus its last-seen markers.
+- It doesn't use rally points (it moves new MP by hand each turn), and it doesn't plan around supply.
 
 ---
 
 ## 12. Ideas not built yet
 From my original design. To be reviewed; some may be dropped.
 
-- **Supply lines for income:** income only from land connected to your capital. *(Armies need supply since v0.7.0, but every hex you own still pays.)*
+- **City upgrades:** buy upgrades that raise a city's production (agreed in principle Dec 18; what pays for them is to be discussed).
+- **Faster movement** as an upgrade (movement is 1 region a turn for now).
 - **Naval units:** battleships (blockade ports), submarines (attack sea routes), aircraft carriers.
 - **Air power:** airfields; fighters, bombers and close air support.
 - **Guerrillas and secret police.**
 - **Fog of war, true secrecy:** fog is built (section 8) but only hides things on screen. Hiding them properly would need code on a server (Firebase Cloud Functions, which need the paid Blaze plan with a payment method on file).
 - **Recon:** different sight ranges for different units, or technology that improves sight.
-- **Technology:** research paid with money.
+- **Technology:** research.
 - **"Your turn" notifications.**
 
 ## 13. Open decisions
