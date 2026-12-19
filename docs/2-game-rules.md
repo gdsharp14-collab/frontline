@@ -108,7 +108,7 @@ Since v0.10.0, battles are fought on a battlefield in rounds, with **morale** de
 
 ## 11. Computer players
 - Pick **Opponents: 🤖 Computer** when creating a game, or use **☰ Menu → Computer plays open seats** in a friends game. A human can take a seat back with **Pick a seat → Take over**.
-- **The computer player** (rewritten for fronts in v0.12.0) each turn: works out how big a threat each front faces from the enemy pools it can see, keeps at least 100 MP on every front against a faction, attacks regions it expects to win (with about 1.3× the defenders), advances into empty land, splits its cities' production toward the fronts that need it most (taking the distance loss into account), and moves spare MP from quiet fronts to threatened ones.
+- **The computer player** (rewritten for fronts in v0.12.0) each turn: works out how big a threat each front faces from the enemy pools it can see, keeps at least 100 MP on every front against a faction, attacks regions it expects to win (with about 1.3× the defenders), advances into empty land, splits its cities' production toward the fronts that need it most (taking the distance loss into account), and moves spare MP from quiet fronts to threatened ones. It leans on a faction that is 2 or more cities ahead of everyone, goes easy on one that is 2 or more behind another rival, and keeps more MP on the front holding its own ★ capital.
 - It plans only with what it can see.
 - In battles it uses the battle tester's **simple** computer player (the smart one is too slow for whole games).
 
