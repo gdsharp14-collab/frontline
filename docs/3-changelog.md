@@ -1,6 +1,6 @@
 # Warsea Conquest — Changelog
 
-*Last updated: December 19, 2026 (v0.11.0 released)*
+*Last updated: December 19, 2026 (v0.12.0 built, waiting to be merged)*
 
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
@@ -12,7 +12,8 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 
 | Version | Date | What changed | GitHub |
 |---|---|---|---|
-| **v0.11.0** | Dec 19, 2026 | **A smaller Earth map.** 30 provinces (was 41), 80 regions (was 128) and exactly one city per province, so 30 cities (was 72). Provinces merged into bigger ones (e.g. Northern + Southern India → India; Greenland joins Scandinavia as Nordic; Siberia + Russian Far East → Siberia). Home areas unchanged. Games from v0.10.0 and before can't be opened. See details below | `56ae95d` (PR 4) ← **live now** |
+| **v0.12.0** | Dec 19, 2026 | **Fronts replace army movement** (Hearts of Iron style). Every border with a neighbour (a rival faction, or one neutral province) is a **front** with one pool of MP; there are no army tokens to move. Cities send their MP straight to the fronts you choose, and can split it in 10% steps; MP lose 10% for each region they cross on the way (at most 50%). Attack an enemy or neutral region next to a front (100 MP in the pool for each attack); the pool is that battle's reserve. Advance into empty neutral land, one region per front per turn. Transfer MP between fronts (arrives next turn, same loss). A defending front under 100 MP gives the region up. Rally points, movement, the 100 MP arrival rule, auto-retreat and army supply are gone; a front cut off from every city loses 20 MP a turn. New computer player. Games from v0.11.0 and before can't be opened. See details below | PR (not merged yet) |
+| **v0.11.0** | Dec 19, 2026 | **A smaller Earth map.** 30 provinces (was 41), 80 regions (was 128) and exactly one city per province, so 30 cities (was 72). Provinces merged into bigger ones (e.g. Northern + Southern India → India; Greenland joins Scandinavia as Nordic; Siberia + Russian Far East → Siberia). Home areas unchanged. Games from v0.10.0 and before can't be opened. See details below | `aa4d3df` (PR 4) ← **live now** |
 | v0.10.1 | Dec 19, 2026 | **Battles stage 2: replay and order screen.** In the turn replay, the battle step has a ▶ button for each battle you can see, which plays that round on the battlefield. On the order screen, armies in a battle that still need units get a gold outline, the "waiting" line counts battles that need units, **Next ▶** opens them once your armies have orders, and Submit says when the computer will place the rest. The battle screen has a **↩ Retreat** button and shows what a retreat would bring home. See details below | `ebf3680` (PR 6) |
 | **v0.10.0** | Dec 19, 2026 | **Morale battles replace the dice** (battle tester v0.12 rules, stage 1). Each turn a battle fights one round on a battlefield: you place units from your MP (at least 15% a round, no maximum), units stay for later rounds, and armies moving in join your reserve. Each side has 100 morale; each round puts 20 + 5 × round at stake, split by how much of its field each side lost. At 0 morale a side breaks and the winner holds the region. Both keep their reserve plus placed MP × morale left. Both at 0 together: one Blitzkrieg round. Retreat with the map retreat order. Only two sides per battle; crossing paths on a border no longer starts a border battle. Computer factions and neutral garrisons place their own units. Games started in v0.9.0 keep working. See details below | `f6ca161` (PR 5) |
 | **v0.9.0** | Dec 18, 2026 | **Attacking needs 100 MP, and auto-retreat** (Earth map stage 3). Moving into a region with another side's armies (a neutral garrison too) takes 100 MP arriving together; empty regions can be entered with any number. Neutral city garrisons are now 200–500 MP. When a battle starts, a side under 100 MP pulls back 1 region without a fight (lost if it can't); once a battle is going, no automatic retreats. Neutral garrisons and ★ capital defenders always fight. Games started in v0.8.0 keep working. See details below | `978bf4b` (PR 3) |
@@ -28,6 +29,32 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 | v0.1.1 | Nov 1, 2026 | Stage 1 update (exact changes not recorded) | `e34c7b6` |
 | v0.1.0 | Nov 1, 2026 | **Stage 1, map and movement:** random hex map, terrain, simultaneous orders, replay, hex control, encirclement, capital capture, 50 turns. Renamed to Warsea Conquest | `3cda967` |
 | v0.0 | Oct 31, 2026 | "Frontline", the original Risk-style prototype with online play | `27b0fa1` |
+
+## v0.12.0 details
+**Agreed design (Dec 19):** Greg found moving armies around tedious and asked for a Hearts of Iron style front system: each border with a neighbouring faction is a front, cities send their MP production straight to a front (less the more regions the path crosses), and cities can split their production between fronts. The design doc "Frontlines: replacing army movement" set out the rules and six open questions; Greg accepted all of Claude's recommendations ("These sound good as a starting point, please build it"):
+- **A front** is one stretch of border with one neighbour: a rival faction, or one neutral province. Two separate stretches against the same neighbour are two fronts. Each front has **one pool of MP**; there are no army tokens.
+- **Production:** each city sends its MP to the fronts you pick, in 10% steps. MP lose **10% for each region they cross** through your land (at most 50%); a city on the front itself loses nothing.
+- **Attacking:** tap an enemy or neutral-garrison region next to a front. Each new attack needs **100 MP in the pool** (two attacks from one front need 200). The pool is the battle's reserve; the morale battle rules are unchanged. A defending front with **under 100 MP gives the region up** without a fight.
+- **Advancing** into empty neutral land: one region per front per turn, no fight.
+- **Transfers** between your fronts leave at once and arrive at the end of the turn, losing 10% per region crossed like production.
+- **When fronts change shape:** fronts that join add their pools; a front that splits shares its pool by number of regions; a front that disappears hands its pool to the front that took over most of its regions. The log says when this happens.
+- **Removed:** army tokens, movement, rally points, crossing paths, the 100 MP arrival rule, auto-retreat, last-seen markers, and supply for armies.
+- **Kept, in a new form:** a front that can't be reached from any of your cities through your land loses 20 MP a turn.
+
+**Decisions Claude made while building** (tell me if any should change):
+- **What you can see:** fronts you can see are your own, fronts facing you, and any front that touches a region you can see. The design only said "fronts facing you"; without the extra part you couldn't see a big enemy front about to reach you after a neutral province between you falls.
+- **Placing units in a battle:** the minimum each round is 15% of your field plus your front's pool shared between its battles, so a big front can't keep a battle going with a handful of MP.
+- **Retreating** from a battle sends your reserve plus your field × your morale back to the front.
+- **A ★ capital with any MP at all fights** instead of falling for being under 100 MP, so nobody is knocked out without a battle.
+- **Two factions attacking the same region, or advancing into the same empty region:** the bigger front gets it; the other is told why.
+- **Starting MP:** each faction places its 300 MP on its starting fronts in taps of 50; anything not placed is split evenly between them.
+- **No production from a city in a battle** (as before).
+- **Computer player rewritten** for fronts. It defends fronts by how big the enemy pool facing them is, keeps at least 100 MP on every front against a faction, attacks targets it expects to win (about 1.3× the defenders), and moves spare MP from quiet fronts to threatened ones.
+- **Old games can't be opened:** games from v0.11.0 and before show a message asking you to start a new game. Game format 6.
+
+**Balance** (200 computer-only games): **Red 58%, Blue 24%, Green 18%.** Blue is eliminated in about 1 game in 7 and Green in about 1 in 8; Red never is. Each faction ends with about 8 (Red), 5 (Blue) and 5–6 (Green) of the 30 cities, and the first battle between two factions comes around turn 21–26 (about turn 30 before). So Red is still too strong, about as much as in v0.11.0 (55%): its home is reached only across sea links, so it has the fewest fronts to hold and is rarely attacked. Earlier 40-game runs while tuning the computer player looked much more even (Red 37%), so small batches mislead here. My suggestion: fix Red after Greg has played the fronts, since the rules may change first.
+
+**Testing:** computer-only games through the whole 50 turns with no errors, and a phone-sized browser run against the computer: placing the starting MP, attack and advance buttons, the city split screen, transfers, the order list, submitting, the turn replay, placing units in a battle, and a game played to the end.
 
 ## v0.11.0 details
 **Agreed design (Dec 19):** Greg asked for a map about 30% smaller because battles are long, chose to merge whole provinces rather than regions (no wasteland: every province becomes part of a bigger one), then set it at **about 80 regions with exactly one city per province**.
