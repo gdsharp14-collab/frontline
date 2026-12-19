@@ -1522,6 +1522,9 @@ function eliminate(g,f,fr){
 // where its front clearly outnumbers the defenders (a neutral garrison, or the enemy front's pool); sends each
 // city's MP to the front that wants it most (defence first when an enemy front facing it is bigger, else the
 // front closest to affording a good target); and moves MP off quiet fronts.
+const AI_LEAD=1.6,AI_TRAIL=0.5;   // how much the computer values attacking the leader / a faction that's behind
+const AI_ODDS=1.25,AI_HOLD=0.6;   // attack a faction's front with this × its MP (+20); keep this × other threats back
+const AI_CAPDEF=1.2;              // the front holding its ★ capital keeps this × the enemy MP facing it (others 0.9)
 function aiPlan(g,f){
   const M=g.map,T=g.turn,R=Math.random,mine=frontsOf(g,f);
   const gar=h=>armiesAt(g,h,-1);
@@ -1530,16 +1533,21 @@ function aiPlan(g,f){
   const threatOf=F=>(g.fr||[]).reduce((s,E)=>E.f===f||E.k!==f||!E.regs.some(r=>F.foe.includes(r))?s:s+E.n,0);
   const pressOf=F=>(g.fr||[]).reduce((s,E)=>E.f===f||E.f<0||E.k>=0||!E.foe.some(r=>F.foe.includes(r))?s:s+E.n,0);
   const myB=Object.values(g.bt||{}).filter(b=>b.fs.includes(f));
+  // balance of power: city counts are public, so it leans on a faction that's 2+ cities ahead of everyone and goes easy
+  // on one that's 2+ behind someone else (two rivals wearing each other down hands the game to the third)
+  const cc=g.players.map((p,k)=>p.alive?cityCount(g,k):-1),bop=o=>{
+    const top=Math.max(...cc.filter((c,k)=>k!==f&&k!==o));
+    return cc[o]>=Math.max(top,cc[f])+2?AI_LEAD:top>=cc[o]+2?AI_TRAIL:1};
   const onF=F=>myB.filter(b=>btFront(g,b,b.fs.indexOf(f))===F).length;
   return mine.map(F=>{
     const th=threatOf(F),pth=pressOf(F),floor=pth>300?Math.min(200,pth*0.25):0;
     const tg=F.foe.filter(h=>!btOf(g,h)&&(g.owner[h]>=0||gar(h)>0)).map(h=>{
       const o=g.owner[h],D=o>=0?defFront(g,o,h,f):null,d=o>=0?(D?D.n:0):gar(h),c=M.cells[h].city,cp=capOf(h);
-      const val=(c?(c.size==='c'?14:c.size==='l'?9:6):1.5)+(cp>=0&&cp!==f?60:0)+(o>=0?1:0);
       const free=o>=0&&d<MIN_ATTACK&&!(cp>=0&&d>=1);
-      return{h,d,val,fac:o>=0,need:free?MIN_ATTACK:Math.max(MIN_ATTACK,d*(o>=0?1.25:1.35)+20)}});
+      const val=((c?(c.size==='c'?14:c.size==='l'?9:6):1.5)+(cp>=0&&cp!==f?60:0)+(o>=0?1:0))*(o>=0&&!free?bop(o):1);
+      return{h,d,val,fac:o>=0,free,need:free?MIN_ATTACK:Math.max(MIN_ATTACK,d*(o>=0?AI_ODDS:1.35)+20)}});
     const empt=F.foe.filter(h=>g.owner[h]<0&&!gar(h)&&!btOf(g,h));
-    return{F,th,tg,empt,nb:onF(F),floor};
+    return{F,th,tg,empt,nb:onF(F),floor,cap:F.regs.includes(M.factions[f].cap)};
   });
 }
 function aiOrdersF(g,f){
@@ -1552,14 +1560,17 @@ function aiOrdersF(g,f){
   const advScore=h=>M.cells[h].nb.filter(j=>g.owner[j]===f).length*0.3+M.cells[h].nb.filter(j=>M.cells[j].city&&g.owner[j]!==f).length*0.4+R()*0.6;
   for(const I of info){const F=I.F;
     if(I.empt.length)orders.push({k:'adv',fr:F.id,h:I.empt.slice().sort((a,b)=>advScore(b)-advScore(a))[0]});
-    let budget=F.n-I.nb*80-I.th*0.6,n=0;const maxN=Math.floor(F.n/MIN_ATTACK);
+    let budget=F.n-I.nb*80,n=0;const maxN=Math.floor(F.n/MIN_ATTACK);
     const tg=I.tg.slice().sort((a,b)=>b.val/(b.need+50)-a.val/(a.need+50));
-    for(const t of tg){if(n>=maxN||I.nb+n>=3)break;if(budget<t.need)continue;orders.push({k:'atk',fr:F.id,h:t.h});budget-=t.need;n++}
+    for(const t of tg){if(n>=maxN||I.nb+n>=3)break;
+      // keep enough back for every threat on this front (more at the ★ capital)
+      const hold=I.th*(AI_HOLD+(I.cap?0.5:0));
+      if(budget-hold<t.need)continue;orders.push({k:'atk',fr:F.id,h:t.h});budget-=t.need;n++}
   }
   // 3. where the cities' MP go
   const want=new Map();
   for(const I of info){const F=I.F;let w=0.05+(I.empt.length?0.1:0);
-    if(I.th>0)w=Math.max(w,(I.th*0.9-F.n)/40);   // defence: enough that the enemy can't attack with a clear advantage
+    if(I.th>0)w=Math.max(w,(I.th*(I.cap?AI_CAPDEF:0.9)-F.n)/(I.cap?25:40));   // defence: enough that the enemy can't attack with a clear advantage (more at the ★ capital)
     if(F.k>=0&&F.n<MIN_ATTACK)w=Math.max(w,1.5);   // never leave a front against a faction where it can walk in
     if(F.n<I.floor)w=Math.max(w,(I.floor-F.n)/50); // a rival is about to break through the neutral land next door: have something there
     // a faction's front grows too, so saving up against one is worth less than against a garrison, which never grows
@@ -1576,7 +1587,7 @@ function aiOrdersF(g,f){
   for(const I of info){const F=I.F;let sp=0;
     if(!I.nb){if(I.th>0)sp=F.n-I.th*1.1;else{const ch=I.tg.reduce((a,t)=>Math.min(a,t.need),1e9);sp=ch<=F.n*1.5?F.n-ch-30:F.n-50}}
     spare.set(I,Math.max(0,Math.floor(sp)))}
-  const gapOf=I=>Math.max(I.th*0.9,I.floor)-I.F.n;
+  const gapOf=I=>Math.max(I.th*(I.cap?AI_CAPDEF:0.9),I.floor)-I.F.n;
   const gaps=info.filter(I=>gapOf(I)>100).sort((a,b)=>gapOf(b)-gapOf(a));
   for(const J of gaps){let need=gapOf(J);
     // a big gap against a nation: quiet fronts give up the MP they were saving for neutral targets too
