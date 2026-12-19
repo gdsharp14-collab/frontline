@@ -30,7 +30,7 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 
 - Everything else starts **neutral** (grey). **Neutral cities have a garrison** (since v0.9.0): **200–350 MP in a small city, 300–500 MP in a large one**, bigger the further the city is from every faction's ★ capital (in steps of 50), so each faction's nearest cities are the easiest. Garrisons defend but never move or grow. Neutral land without a city is empty.
 - **Garrisons now** (v0.11.0): Madrid, Novosibirsk and Ulaanbaatar 200; Bogotá 250; São Paulo, Buenos Aires and Nairobi 300; Vancouver, Mexico City, Rome, Stockholm, Moscow, Tokyo and Delhi 350; Cairo, Lagos, Johannesburg, Istanbul, Tehran and Jakarta 400; Sydney 450.
-- **Balance:** (200 computer-only games, v0.12.0 with fronts): Red 58%, Blue 24%, Green 18% of wins. Blue is eliminated in about 1 game in 7, Green about 1 in 8. Each faction ends with about 5–8 of the 30 cities, and the first battle between two factions comes around turn 21–26.
+- **Balance** (120 computer-only games, v0.12.0 with fronts and the updated computer player): Red 47%, Blue 32%, Green 21% of wins. Green is knocked out in about 1 game in 4, Blue about 1 in 8. Red's edge comes from the New York start: the Americas connect to the rest of the world only through Greenland, Alaska and Brazil.
 
 ## 3. Setting up
 - Before turn 1, each faction places **300 MP** on its starting fronts (section 4), 50 MP a tap (− / + on the Fronts row). MP not placed are split evenly between your fronts.

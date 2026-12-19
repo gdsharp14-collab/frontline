@@ -1,6 +1,6 @@
 # Warsea Conquest — Project Outline
 
-*Last updated: December 19, 2026 · Current version: **v0.11.0** (live); v0.12.0 built, waiting to be merged*
+*Last updated: December 19, 2026 · Current version: **v0.12.0** (live)*
 
 ## What this is
 A WWII-era strategy wargame on a map of the world, for me and 2 friends to play on our **Android phones**, from different places. Everyone submits orders, then the turn plays out for all three at once. Turns happen whenever we're all ready.
@@ -48,7 +48,7 @@ Each version's GitHub code is recorded in the changelog, and the version number 
 | 2c. Fog of war | Hide enemy armies you can't see; last-seen markers; computer player limited to its own sight | **Done** (v0.6.0, Nov 18) |
 | 2d. Supply | Attrition for armies cut off from their capitals (sieges); no recruiting at capitals in battle | **Done** (v0.7.0, Nov 25) |
 | 2e. Earth map | One Risk-style map of the world with provinces, regions and cities; MP; city production and rally points | **Done** (v0.8.0, Dec 18). Stage 3 (100 MP to attack, auto-retreat) built as v0.9.0 (Dec 18) |
-| 2f. Fronts | Fronts instead of moving armies: cities send MP straight to the fronts you pick | **Built** (v0.12.0, Dec 19), waiting to be merged |
+| 2f. Fronts | Fronts instead of moving armies: cities send MP straight to the fronts you pick | **Done** (v0.12.0, Dec 19) |
 | 3. Tune → v1.0 | Adjust the numbers (battle rounds, starting armies, costs, income) after real games | Not started |
 | 4. Add-ons, one at a time | Each one played before the next starts. Likely order: "your turn" notifications, ships, aircraft, technology | Not started |
 
@@ -62,8 +62,8 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 - **v0.10.0 is live** (Dec 19): morale battles replace the dice, one round per turn on a battlefield. In 70 computer games Red won 65%, Blue 30%, Green 6%, and armies grow to about 3,000 MP each by turn 30. The smaller map (PR 4) merges after it, then balance is re-checked.
 - **v0.10.1 is live** (Dec 19): stage 2 of the battles (rounds in the turn replay, battles in the order screen).
 - **v0.11.0 is live** (Dec 19): a smaller Earth map, 30 provinces and 80 regions with one city per province (30 cities). In 200 computer-only games with the morale battles: Red 55%, Blue 20%, Green 25%, and Blue is eliminated in about 1 game in 4, almost always by Red. (With the old dice it was Red 32%, Blue 33%, Green 35%.)
-- **v0.12.0 is built, waiting to be merged** (Dec 19): fronts replace army movement (Hearts of Iron style). Cities send MP straight to the fronts you choose, losing 10% a region on the way; attacks come from a front's pool. In 200 computer games: Red 58%, Blue 24%, Green 18%; the first battle between two factions comes around turn 21–26.
-- **Next:** play v0.12.0 against the computer and see whether fronts feel better than moving armies. Red is still too strong in computer games (about 58%).
+- **v0.12.0 is live** (Dec 19): fronts replace army movement (Hearts of Iron style). Cities send MP straight to the fronts you choose, losing 10% a region on the way; attacks come from a front's pool. With the updated computer player, in 120 computer games: Red 47%, Blue 32%, Green 21%; the first battle between two factions comes around turn 21–26.
+- **Next:** play v0.12.0 against the computer and see whether fronts feel better than moving armies. Red still has an edge in computer games (about 47%), from the New York start; the likely fix is the map, after a game with friends.
 
 ## Progress so far
 | Date | What happened |
