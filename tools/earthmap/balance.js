@@ -1,7 +1,7 @@
 // Plays computer-only games on the Earth map in index.html and prints win rates.
-// Usage: node tools/earthmap/balance.js [games]
+// Usage: node tools/earthmap/balance.js [games]   (HTML=path/to/other.html to test another copy of the game)
 const fs=require('fs'),path=require('path'),vm=require('vm');
-const html=fs.readFileSync(path.join(__dirname,'..','..','index.html'),'utf8');
+const html=fs.readFileSync(process.env.HTML||path.join(__dirname,'..','..','index.html'),'utf8');
 const a=html.indexOf("'use strict';"),b=html.indexOf('// ================= drawing');
 const ctx={module:{exports:{}},console,Math,Map,Set,Uint8Array,Float64Array,JSON,Object,Array,Number,String};
 vm.createContext(ctx);vm.runInContext(html.slice(a,b),ctx);

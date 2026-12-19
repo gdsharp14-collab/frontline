@@ -1,6 +1,6 @@
 # Warsea Conquest — Project Outline
 
-*Last updated: December 18, 2026 · Current version: **v0.9.0** (live); **v0.10.0** built, waiting to be merged*
+*Last updated: December 19, 2026 · Current version: **v0.10.0** (live); **v0.11.0** built, waiting to be merged*
 
 ## What this is
 A WWII-era strategy wargame on a map of the world, for me and 2 friends to play on our **Android phones**, from different places. Everyone submits orders, then the turn plays out for all three at once. Turns happen whenever we're all ready.
@@ -53,13 +53,14 @@ Each version's GitHub code is recorded in the changelog, and the version number 
 
 Fog of war is built as display-only fog (v0.6.0). True secrecy would need code on a server (Firebase Cloud Functions, which need the paid Blaze plan); that's parked. Guerrillas and other hidden units are parked too.
 
-## Status (Dec 18, 2026)
+## Status (Dec 19, 2026)
 - **v0.8.0 is live:** the Earth map (41 provinces, 128 regions, 72 cities), armies in MP, cities that make MP every turn, rally points, neutral garrisons, most cities wins. Fog of war and supply carry over; the hex maps, money and encirclement are gone.
 - Not played on real phones yet. v0.7.0 was never played by all three of us either.
 - **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
 - **v0.9.0 is live** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Neutral city garrisons 200–500 MP. Balanced in computer games (Red 35%, Blue 31%, Green 34%), but slow: a neutral city takes about 8 turns of dice to fall.
-- **v0.10.0 built** (Dec 19): a smaller Earth map, 30 provinces and 80 regions with one city per province (30 cities). Balance Red 32%, Blue 33%, Green 35%; first battle between factions around turn 31.
-- **Next:** merge and play v0.10.0. Dice battles stay as they are until the morale battle rounds replace them (Greg's call, Dec 18).
+- **v0.10.0 is live** (Dec 19): morale battles replace the dice, one round per turn on a battlefield. In 70 computer games Red won 65%, Blue 30%, Green 6%, and armies grow to about 3,000 MP each by turn 30. The smaller map (PR 4) merges after it, then balance is re-checked.
+- **v0.11.0 built** (Dec 19, waiting to be merged): a smaller Earth map, 30 provinces and 80 regions with one city per province (30 cities). In 200 computer-only games with the morale battles: Red 55%, Blue 20%, Green 25%, and Blue is eliminated in about 1 game in 4, almost always by Red. (With the old dice it was Red 32%, Blue 33%, Green 35%.)
+- **Next:** merge and play v0.11.0. Stage 2 of the battles: round replays inside the turn replay and a better order screen.
 
 ## Progress so far
 | Date | What happened |
@@ -73,7 +74,8 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 | Nov 25, 2026 | Built supply and attrition, and no recruiting at capitals in battle (v0.7.0) |
 | Dec 18, 2026 | Replaced the hex maps with a map of the world: provinces, regions, cities that make MP, rally points (v0.8.0) |
 | Dec 18, 2026 | Starting a battle needs 100 MP; a side under 100 MP when a battle starts pulls back without a fight (v0.9.0) |
-| Dec 19, 2026 | A smaller Earth map: 30 provinces, 80 regions, one city per province (v0.10.0) |
+| Dec 19, 2026 | Morale battles replace the dice: one round per turn, placed on a battlefield, morale decides the winner (v0.10.0) |
+| Dec 19, 2026 | A smaller Earth map: 30 provinces, 80 regions, one city per province (v0.11.0) |
 
 ## Key decisions so far, and why
 **How the project is run (Nov 12)**
@@ -132,7 +134,7 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 - Because every army can now move each turn, the screen shows what's left to do: gold outlines on armies waiting for orders, a **Next ▶** button, − / + / All for splitting, and a Submit button that says how many armies aren't moving.
 
 ## Open questions for future stages
-- **Battle rounds:** are 3 rounds per turn right? A big army still rolls only 3 dice, so taking a well-defended capital takes several turns, and eliminations are rare before turn 25 in computer-only games.
+- **Battle pace:** a morale battle lasts about 4 rounds, so about 4 turns. Is that too slow? And with armies of thousands of MP, is the 15% minimum too much to fit on the field?
 - **Numbers:** are 300 MP to start, the city production rates (10 / 20 / 30, +50% for a whole province) and the neutral garrisons right?
 - **Pace on the Earth map:** with 200–500 MP garrisons (v0.9.0), a neutral city takes about 8 turns of dice to fall and the first battle between two factions comes around turn 38 in computer games, because a round compares at most 2 dice however big the armies. If it drags with people: starts closer together, more turns, or faster movement.
 - **What pays for city upgrades** (and faster movement as an upgrade), now that money is gone.
@@ -143,7 +145,7 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 ## Technical details
 - **Firebase:** free Spark plan, Firestore database plus anonymous sign-in. The web config (apiKey etc.) is inside `index.html`. These values aren't secret; the database rules control access.
 - **Firebase SDK:** loaded from `https://www.gstatic.com/firebasejs/13.1.0/`.
-- **Saved games:** one Firestore document per game at `games/{gameId}`, holding `{v:3, rev, state}`, where `state` is the whole game as JSON text (game format 5 since v0.10.0; the map isn't saved in it, it's rebuilt from the copy inside `index.html`). Every change is a transaction. The last human to submit plays out the turn on their own phone.
+- **Saved games:** one Firestore document per game at `games/{gameId}`, holding `{v:3, rev, state}`, where `state` is the whole game as JSON text (game format 5 since v0.11.0; the map isn't saved in it, it's rebuilt from the copy inside `index.html`). Every change is a transaction. The last human to submit plays out the turn on their own phone.
 - **The Earth map** is made by `tools/earthmap/make_map.py` from Natural Earth country shapes (public domain). `provinces.py` lists the provinces, their cities and named regions, and the sea links; after a change, the tool's output goes into `index.html`. `tools/earthmap/balance.js` plays computer games on the map in `index.html` to check balance.
 - **Testing:** adding `?mock` to the game address uses a test-only stand-in for Firebase, shared between tabs in one browser.
 - **Firestore rules** that should be published:
