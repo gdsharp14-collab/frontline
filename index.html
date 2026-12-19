@@ -1523,7 +1523,7 @@ function eliminate(g,f,fr){
 // city's MP to the front that wants it most (defence first when an enemy front facing it is bigger, else the
 // front closest to affording a good target); and moves MP off quiet fronts.
 const AI_LEAD=1.6,AI_TRAIL=0.5;   // how much the computer values attacking the leader / a faction that's behind
-const AI_ODDS=1.25,AI_HOLD=0.6;   // attack a faction's front with this × its MP (+20); keep this × other threats back
+const AI_ODDS=1.25,AI_HOLD=0.6;   // attack a faction's front with this × its MP (+20); keep this × the threats facing it back
 const AI_CAPDEF=1.2;              // the front holding its ★ capital keeps this × the enemy MP facing it (others 0.9)
 function aiPlan(g,f){
   const M=g.map,T=g.turn,R=Math.random,mine=frontsOf(g,f);
