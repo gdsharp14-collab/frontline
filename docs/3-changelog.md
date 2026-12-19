@@ -1,6 +1,6 @@
 # Warsea Conquest — Changelog
 
-*Last updated: December 18, 2026 (v0.9.0 built)*
+*Last updated: December 18, 2026 (v0.9.0 released)*
 
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
@@ -12,7 +12,7 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 
 | Version | Date | What changed | GitHub |
 |---|---|---|---|
-| **v0.9.0** | Dec 18, 2026 | **Attacking needs 100 MP, and auto-retreat** (Earth map stage 3). Moving into a region with another side's armies (a neutral garrison too) takes 100 MP arriving together; empty regions can be entered with any number. Neutral city garrisons are now 200–500 MP. When a battle starts, a side under 100 MP pulls back 1 region without a fight (lost if it can't); once a battle is going, no automatic retreats. Neutral garrisons and ★ capital defenders always fight. Games started in v0.8.0 keep working. See details below | PR 3 ← **live once merged** |
+| **v0.9.0** | Dec 18, 2026 | **Attacking needs 100 MP, and auto-retreat** (Earth map stage 3). Moving into a region with another side's armies (a neutral garrison too) takes 100 MP arriving together; empty regions can be entered with any number. Neutral city garrisons are now 200–500 MP. When a battle starts, a side under 100 MP pulls back 1 region without a fight (lost if it can't); once a battle is going, no automatic retreats. Neutral garrisons and ★ capital defenders always fight. Games started in v0.8.0 keep working. See details below | `978bf4b` (PR 3) ← **live now** |
 | v0.8.0 | Dec 18, 2026 | **The Earth map.** One map of the world replaces the hex maps: 41 provinces split into 128 regions, 72 cities, sea links. Armies counted in MP (1 old army = 10 MP); 300 MP to start; 1 region per turn. Cities make MP each turn (small 10, large 20, ★ capital 30; +50% for holding a whole province) instead of money and recruiting. Rally points with a path you draw. Neutral cities have garrisons. Most cities wins. Encirclement dropped. Old games can't be opened. See details below | `e7eede9` (merged as `45cb44b`) |
 | **v0.7.0** | Nov 25, 2026 | **Supply.** Armies that can't trace a path through their own land or sea lanes (no enemy armies in the way) to a capital they hold lose armies each turn: −1 if joined only to a capital cut off from the ★ capital, −2 if joined to no capital. This makes sieges work. No recruiting at capitals in battle. Orange 🍂 marks warn of armies out of supply. New games only. See details below | `06b826d` |
 | v0.6.0 | Nov 18, 2026 | **Fog of war.** You see your land, the hexes next to it, and 2 hexes round your armies; the rest is shaded and enemy armies there are hidden. Faded ~ markers show armies you lost sight of, for one turn. Others' money, recruits and army totals are secret; replays and the log show only what you saw. Computer players see only what they would see. Display-only. See details below | `174feed` |

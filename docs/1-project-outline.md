@@ -1,6 +1,6 @@
 # Warsea Conquest — Project Outline
 
-*Last updated: December 18, 2026 · Current version: **v0.8.0** (live); **v0.9.0** built, waiting to be merged*
+*Last updated: December 18, 2026 · Current version: **v0.9.0** (live)*
 
 ## What this is
 A WWII-era strategy wargame on a map of the world, for me and 2 friends to play on our **Android phones**, from different places. Everyone submits orders, then the turn plays out for all three at once. Turns happen whenever we're all ready.
@@ -57,8 +57,8 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 - **v0.8.0 is live:** the Earth map (41 provinces, 128 regions, 72 cities), armies in MP, cities that make MP every turn, rally points, neutral garrisons, most cities wins. Fog of war and supply carry over; the hex maps, money and encirclement are gone.
 - Not played on real phones yet. v0.7.0 was never played by all three of us either.
 - **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
-- **v0.9.0 built** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Neutral city garrisons 200–500 MP. Balanced in computer games (Red 35%, Blue 31%, Green 34%), but slow: a neutral city takes about 8 turns of dice to fall.
-- **Next:** merge and play v0.9.0.
+- **v0.9.0 is live** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Neutral city garrisons 200–500 MP. Balanced in computer games (Red 35%, Blue 31%, Green 34%), but slow: a neutral city takes about 8 turns of dice to fall.
+- **Next:** play v0.9.0. Dice battles stay as they are until the morale battle rounds replace them (Greg's call, Dec 18).
 
 ## Progress so far
 | Date | What happened |
