@@ -60,6 +60,14 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 - **Supply lines:** pick a front or one of your cities and moving dashed lines show the route from each city to the front through your land, with "share → +MP" over the city. Shown on selection only, so the map stays readable.
 - **Battle badge:** the ⚔ is now a badge over the region with, for each side (attacker on top), the MP on the battlefield and a morale bar with the number. Tap it to open the battle. A battle that has just started shows "new".
 
+**Computer player and balance after Greg played the preview (Dec 19):** Greg asked for balance or computer-player work while the display changes were made.
+- **Why Red wins:** it's the New York start, not the colour. With the starts swapped round, whoever starts in New York wins about half the games. The Americas only touch the rest of the world through Greenland, Alaska and Brazil–West Africa, so Blue and Green fight each other over their long shared border and Red collects the pieces later.
+- **Balance of power:** city counts are public, so the computer now values attacking a faction that is 2+ cities ahead of everyone at 1.6× and one that is 2+ cities behind another rival at 0.5×, so it stops finishing off a weak neighbour while someone else runs away with the game.
+- **Guards its ★ capital:** the front holding its capital keeps 1.2× the enemy MP it can see facing it (other fronts 0.9×), and spends less of that pool on attacks.
+- **Balance now** (120 computer-only games): **Red 47%, Blue 32%, Green 21%** (was 63 / 25 / 12 in the same test). Green is knocked out more often (about 1 game in 4, was 1 in 8), Blue about 1 in 8, Red never. Head to head (one new computer against two old ones, in each seat) it wins as often as the old one, so it is a balance change, not a stronger opponent.
+- **Tried and dropped:** a bolder computer that attacks at 1.25× a faction's front instead of about 2×. It won more head to head (about 43% against two old ones) but knocked a faction out in most games: China's capital is only 4 regions from Alaska, and the side with more MP wins about 85–99% of battles, so attacks snowball.
+- **Battle computer unchanged:** in these games almost every faction battle starts at 1.6× or more and the attacker wins 90–99%, so the battle computer's choices don't decide games; the strategic map does. The smarter battle computer is still too slow to run in whole games on a phone.
+
 **Testing:** computer-only games through the whole 50 turns with no errors, and a phone-sized browser run against the computer: placing the starting MP, attack and advance buttons, the city split screen, transfers, the order list, submitting, the turn replay, placing units in a battle, and a game played to the end.
 
 ## v0.11.0 details
