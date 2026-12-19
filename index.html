@@ -55,6 +55,15 @@ button.chip.on{background:#fff;color:#111;font-weight:700;border-color:#fff}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #overlay{position:fixed;inset:0;background:rgba(5,8,12,.72);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 #overlay.hidden{display:none}
+.bsheet{max-width:720px}
+#bf{width:100%;display:block;margin:6px 0;border-radius:6px;touch-action:manipulation}
+.mrow{display:flex;align-items:center;gap:6px;font-size:12.5px;margin-top:3px}
+.mrow>span:first-child{min-width:60px;font-weight:700}
+.mbar{flex:0 0 70px;height:7px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden}
+.mbar div{height:100%}
+.urow{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:12.5px;margin-top:4px}
+.urow button{flex:0 0 auto}
+.bwarn{color:#ffb03a}
 #overlay.full{background:var(--bg);align-items:stretch}
 .sheet{background:var(--panel);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
 #overlay.full .sheet{max-height:none;border-radius:0;height:100%;background:var(--bg)}
@@ -207,6 +216,783 @@ window.dispatchEvent(new Event("fbready"));
 <script>
 'use strict';
 const EARTH={"unit":3,"w":720,"h":272,"provinces":[{"n":"Alaska","s":-1},{"n":"Western Canada","s":-1},{"n":"Eastern Canada","s":0},{"n":"Greenland","s":-1},{"n":"Western US","s":0},{"n":"Eastern US","s":0},{"n":"Mexico & Caribbean","s":-1},{"n":"Gran Colombia","s":-1},{"n":"Andes","s":-1},{"n":"Brazil","s":-1},{"n":"Southern Cone","s":-1},{"n":"British Isles","s":1},{"n":"Iberia","s":-1},{"n":"Western Europe","s":1},{"n":"Central Europe","s":1},{"n":"Italy","s":-1},{"n":"Balkans","s":-1},{"n":"Scandinavia","s":-1},{"n":"Eastern Europe","s":-1},{"n":"Russia","s":-1},{"n":"North Africa","s":-1},{"n":"West Africa","s":-1},{"n":"Central Africa","s":-1},{"n":"East Africa","s":-1},{"n":"Southern Africa","s":-1},{"n":"Anatolia","s":-1},{"n":"Arabia & Levant","s":-1},{"n":"Persia & Indus","s":-1},{"n":"Central Asia","s":-1},{"n":"Siberia","s":-1},{"n":"Russian Far East","s":-1},{"n":"Inner Asia","s":-1},{"n":"Northern China","s":2},{"n":"Southern China","s":2},{"n":"Korea","s":2},{"n":"Japan","s":-1},{"n":"Northern India","s":-1},{"n":"Southern India","s":-1},{"n":"Indochina","s":-1},{"n":"East Indies","s":-1},{"n":"Australasia","s":-1}],"regions":[{"n":"Anchorage","p":0,"x":27.5,"y":38.5,"c":["Anchorage","s"]},{"n":"North Slope","p":0,"x":28.5,"y":25.5},{"n":"Vancouver","p":1,"x":85.5,"y":50.5,"c":["Vancouver","l"]},{"n":"Edmonton","p":1,"x":124.5,"y":48.5,"c":["Edmonton","s"]},{"n":"Northwest Territories","p":1,"x":98.5,"y":33.5},{"n":"Toronto","p":2,"x":171.5,"y":61.5,"c":["Toronto","s"]},{"n":"Quebec","p":2,"x":195.5,"y":53.5},{"n":"Nunavut","p":2,"x":150.5,"y":50.5},{"n":"Nuuk","p":3,"x":237.5,"y":12.5,"c":["Nuuk","s"]},{"n":"East Greenland","p":3,"x":269.5,"y":12.5},{"n":"Los Angeles","p":4,"x":106.5,"y":87.5,"c":["Los Angeles","l"]},{"n":"Pacific Northwest","p":4,"x":101.5,"y":70.5},{"n":"Rockies","p":4,"x":128.5,"y":78.5},{"n":"New York","p":5,"x":186.5,"y":77.5,"c":["New York","c"]},{"n":"Deep South","p":5,"x":167.5,"y":93.5},{"n":"Midwest","p":5,"x":157.5,"y":76.5},{"n":"Mexico City","p":6,"x":138.5,"y":121.5,"c":["Mexico City","l"]},{"n":"Havana","p":6,"x":179.5,"y":116.5,"c":["Havana","s"]},{"n":"Monterrey","p":6,"x":125.5,"y":105.5,"c":["Monterrey","s"]},{"n":"Guatemala City","p":6,"x":164.5,"y":131.5,"c":["Guatemala City","s"]},{"n":"Bogotá","p":7,"x":191.5,"y":153.5,"c":["Bogotá","l"]},{"n":"Caracas","p":7,"x":205.5,"y":145.5,"c":["Caracas","s"]},{"n":"Guianas","p":7,"x":221.5,"y":150.5},{"n":"Lima","p":8,"x":184.5,"y":173.5,"c":["Lima","l"]},{"n":"La Paz","p":8,"x":206.5,"y":192.5,"c":["La Paz","s"]},{"n":"São Paulo","p":9,"x":237.5,"y":208.5,"c":["São Paulo","l"]},{"n":"Recife","p":9,"x":257.5,"y":174.5,"c":["Recife","s"]},{"n":"Manaus","p":9,"x":216.5,"y":170.5,"c":["Manaus","s"]},{"n":"Brasília","p":9,"x":239.5,"y":186.5,"c":["Brasília","s"]},{"n":"Buenos Aires","p":10,"x":218.5,"y":216.5,"c":["Buenos Aires","l"]},{"n":"Santiago","p":10,"x":202.5,"y":220.5,"c":["Santiago","s"]},{"n":"Patagonia","p":10,"x":197.5,"y":253.5},{"n":"London","p":11,"x":331.5,"y":53.5,"c":["London","l"]},{"n":"Ireland","p":11,"x":321.5,"y":52.5},{"n":"Madrid","p":12,"x":330.5,"y":79.5,"c":["Madrid","s"]},{"n":"Lisbon","p":12,"x":322.5,"y":80.5,"c":["Lisbon","s"]},{"n":"Paris","p":13,"x":338.5,"y":64.5,"c":["Paris","c"]},{"n":"Low Countries","p":13,"x":343.5,"y":57.5},{"n":"Southern France","p":13,"x":342.5,"y":71.5},{"n":"Berlin","p":14,"x":359.5,"y":56.5,"c":["Berlin","s"]},{"n":"Poland","p":14,"x":382.5,"y":55.5},{"n":"Danube","p":14,"x":373.5,"y":64.5},{"n":"Rome","p":15,"x":365.5,"y":81.5,"c":["Rome","l"]},{"n":"Northern Italy","p":15,"x":358.5,"y":72.5},{"n":"Athens","p":16,"x":384.5,"y":83.5,"c":["Athens","s"]},{"n":"Bucharest","p":16,"x":391.5,"y":71.5,"c":["Bucharest","s"]},{"n":"Western Balkans","p":16,"x":378.5,"y":75.5},{"n":"Stockholm","p":17,"x":370.5,"y":30.5,"c":["Stockholm","l"]},{"n":"Norway","p":17,"x":358.5,"y":32.5},{"n":"Finland","p":17,"x":391.5,"y":25.5},{"n":"Iceland","p":17,"x":301.5,"y":29.5},{"n":"Kyiv","p":18,"x":403.5,"y":61.5,"c":["Kyiv","s"]},{"n":"Baltics","p":18,"x":390.5,"y":44.5},{"n":"Belarus","p":18,"x":396.5,"y":52.5},{"n":"Moscow","p":19,"x":416.5,"y":44.5,"c":["Moscow","l"]},{"n":"St Petersburg","p":19,"x":406.5,"y":34.5,"c":["St Petersburg","s"]},{"n":"Volga","p":19,"x":434.5,"y":50.5},{"n":"Urals","p":19,"x":451.5,"y":37.5},{"n":"Cairo","p":20,"x":394.5,"y":107.5,"c":["Cairo","l"]},{"n":"Algiers","p":20,"x":342.5,"y":100.5,"c":["Algiers","l"]},{"n":"Libya","p":20,"x":364.5,"y":105.5},{"n":"Morocco","p":20,"x":315.5,"y":112.5},{"n":"Lagos","p":21,"x":348.5,"y":142.5,"c":["Lagos","l"]},{"n":"Dakar","p":21,"x":315.5,"y":136.5,"c":["Dakar","s"]},{"n":"Sahel","p":21,"x":339.5,"y":127.5},{"n":"Kinshasa","p":22,"x":377.5,"y":164.5,"c":["Kinshasa","l"]},{"n":"Luanda","p":22,"x":375.5,"y":184.5,"c":["Luanda","s"]},{"n":"Chad","p":22,"x":375.5,"y":139.5},{"n":"Nairobi","p":23,"x":408.5,"y":164.5,"c":["Nairobi","l"]},{"n":"Addis Ababa","p":23,"x":413.5,"y":142.5,"c":["Addis Ababa","s"]},{"n":"Khartoum","p":23,"x":398.5,"y":129.5,"c":["Khartoum","s"]},{"n":"Horn of Africa","p":23,"x":430.5,"y":146.5},{"n":"Johannesburg","p":24,"x":390.5,"y":211.5,"c":["Johannesburg","l"]},{"n":"Cape Town","p":24,"x":375.5,"y":214.5,"c":["Cape Town","s"]},{"n":"Madagascar","p":24,"x":431.5,"y":198.5},{"n":"Zambezi","p":24,"x":401.5,"y":192.5},{"n":"Istanbul","p":25,"x":397.5,"y":83.5,"c":["Istanbul","l"]},{"n":"Ankara","p":25,"x":408.5,"y":82.5,"c":["Ankara","s"]},{"n":"Caucasus","p":25,"x":424.5,"y":79.5},{"n":"Baghdad","p":26,"x":425.5,"y":95.5,"c":["Baghdad","l"]},{"n":"Riyadh","p":26,"x":433.5,"y":113.5,"c":["Riyadh","l"]},{"n":"Damascus","p":26,"x":413.5,"y":97.5,"c":["Damascus","s"]},{"n":"Aden","p":26,"x":431.5,"y":127.5,"c":["Aden","s"]},{"n":"Tehran","p":27,"x":438.5,"y":91.5,"c":["Tehran","l"]},{"n":"Karachi","p":27,"x":471.5,"y":105.5,"c":["Karachi","l"]},{"n":"Khorasan","p":27,"x":453.5,"y":98.5},{"n":"Punjab","p":27,"x":482.5,"y":94.5},{"n":"Tashkent","p":28,"x":470.5,"y":77.5,"c":["Tashkent","l"]},{"n":"Kabul","p":28,"x":469.5,"y":91.5,"c":["Kabul","s"]},{"n":"Kazakh Steppe","p":28,"x":464.5,"y":63.5},{"n":"Tian Shan","p":28,"x":493.5,"y":65.5},{"n":"Novosibirsk","p":29,"x":486.5,"y":42.5,"c":["Novosibirsk","l"]},{"n":"Arctic Siberia","p":29,"x":511.5,"y":24.5},{"n":"Krasnoyarsk","p":29,"x":538.5,"y":41.5},{"n":"Vladivostok","p":30,"x":610.5,"y":61.5,"c":["Vladivostok","s"]},{"n":"Kamchatka","p":30,"x":649.5,"y":28.5},{"n":"Yakutia","p":30,"x":590.5,"y":34.5},{"n":"Ulaanbaatar","p":31,"x":550.5,"y":67.5,"c":["Ulaanbaatar","s"]},{"n":"Qinghai","p":31,"x":530.5,"y":84.5},{"n":"Tibet","p":31,"x":513.5,"y":96.5},{"n":"Xinjiang","p":31,"x":511.5,"y":75.5},{"n":"Beijing","p":32,"x":569.5,"y":78.5,"c":["Beijing","c"]},{"n":"Manchuria","p":32,"x":588.5,"y":66.5},{"n":"Central China","p":32,"x":556.5,"y":81.5},{"n":"Shanghai","p":33,"x":571.5,"y":99.5,"c":["Shanghai","l"]},{"n":"Sichuan","p":33,"x":547.5,"y":98.5},{"n":"Canton","p":33,"x":562.5,"y":108.5},{"n":"Seoul","p":34,"x":593.5,"y":86.5,"c":["Seoul","s"]},{"n":"North Korea","p":34,"x":592.5,"y":79.5},{"n":"Tokyo","p":35,"x":617.5,"y":84.5,"c":["Tokyo","l"]},{"n":"Kansai","p":35,"x":607.5,"y":89.5},{"n":"Delhi","p":36,"x":491.5,"y":102.5,"c":["Delhi","l"]},{"n":"Kolkata","p":36,"x":516.5,"y":110.5,"c":["Kolkata","s"]},{"n":"Central India","p":36,"x":498.5,"y":113.5},{"n":"Mumbai","p":37,"x":485.5,"y":117.5,"c":["Mumbai","l"]},{"n":"Chennai","p":37,"x":493.5,"y":136.5,"c":["Chennai","s"]},{"n":"Deccan","p":37,"x":493.5,"y":126.5},{"n":"Bangkok","p":38,"x":544.5,"y":132.5,"c":["Bangkok","l"]},{"n":"Hanoi","p":38,"x":546.5,"y":121.5,"c":["Hanoi","s"]},{"n":"Burma","p":38,"x":531.5,"y":117.5},{"n":"Jakarta","p":39,"x":541.5,"y":160.5,"c":["Jakarta","l"]},{"n":"Manila","p":39,"x":572.5,"y":150.5,"c":["Manila","s"]},{"n":"New Guinea","p":39,"x":620.5,"y":171.5},{"n":"Malaya","p":39,"x":563.5,"y":156.5},{"n":"Sydney","p":40,"x":631.5,"y":221.5,"c":["Sydney","l"]},{"n":"Perth","p":40,"x":577.5,"y":215.5,"c":["Perth","s"]},{"n":"Auckland","p":40,"x":683.5,"y":243.5,"c":["Auckland","s"]},{"n":"Northern Australia","p":40,"x":606.5,"y":205.5}],"adj":[[0,1],[0,2],[1,2],[1,4],[2,3],[2,4],[2,11],[3,4],[3,7],[3,11],[3,12],[5,6],[5,7],[5,13],[5,15],[6,7],[6,13],[7,12],[7,15],[8,9],[10,11],[10,12],[10,18],[11,12],[12,14],[12,15],[12,18],[13,14],[13,15],[14,15],[14,18],[16,18],[16,19],[19,20],[20,21],[20,23],[20,27],[21,22],[21,27],[22,27],[23,24],[23,27],[24,27],[24,28],[24,29],[24,30],[25,28],[25,29],[26,27],[26,28],[27,28],[28,29],[29,30],[29,31],[30,31],[32,33],[34,35],[34,38],[35,61],[36,37],[36,38],[36,39],[37,39],[38,39],[38,41],[38,43],[39,40],[39,41],[40,41],[40,45],[40,51],[40,52],[40,53],[40,55],[41,43],[41,45],[41,46],[42,43],[43,46],[44,45],[44,46],[45,46],[45,51],[45,76],[47,48],[47,49],[49,55],[51,53],[51,54],[52,53],[52,55],[53,54],[53,55],[54,55],[54,56],[54,57],[56,57],[56,78],[56,89],[57,89],[57,91],[57,92],[58,60],[58,67],[58,70],[58,81],[59,60],[59,61],[59,64],[60,64],[60,67],[61,63],[61,64],[62,63],[62,64],[62,65],[62,67],[63,64],[64,67],[65,66],[65,67],[65,68],[65,75],[66,73],[66,75],[67,68],[67,70],[68,69],[68,70],[68,71],[68,75],[69,70],[69,71],[72,73],[72,75],[73,75],[76,77],[77,78],[77,81],[78,79],[78,81],[78,83],[79,80],[79,81],[79,83],[80,81],[80,82],[83,85],[83,87],[84,85],[84,86],[84,88],[84,111],[84,114],[85,87],[85,88],[86,88],[86,100],[86,111],[87,88],[87,89],[87,90],[87,100],[88,100],[89,90],[89,91],[90,91],[90,100],[91,92],[91,93],[91,100],[92,93],[92,96],[93,96],[93,97],[93,100],[94,96],[94,102],[95,96],[96,97],[96,102],[97,98],[97,100],[97,101],[97,102],[97,103],[98,99],[98,100],[98,103],[98,105],[99,100],[99,105],[99,111],[99,112],[100,111],[101,102],[101,103],[101,104],[102,108],[103,104],[103,105],[104,105],[104,106],[105,106],[105,112],[105,118],[105,119],[106,118],[107,108],[109,110],[111,112],[111,113],[111,114],[112,113],[112,119],[113,114],[113,116],[114,116],[115,116],[117,118],[117,119],[117,123],[118,119],[120,121],[120,123],[121,123],[124,127],[125,127]],"links":[[4,7,146.5,4.5,147.5,6.5,0],[14,17,176.5,109.5,176.5,114.5,0],[32,36,335.5,57.5,335.5,60.5,0],[34,59,335.5,84.5,335.5,89.5,0],[34,61,327.5,86.5,326.5,88.5,0],[39,47,364.5,48.5,364.5,44.5,0],[39,48,361.5,43.5,362.5,42.5,0],[42,46,375.5,83.5,379.5,83.5,0],[42,59,354.5,85.5,354.5,89.5,0],[44,76,388.5,85.5,393.5,85.5,0],[49,52,389.5,36.5,389.5,38.5,0],[69,82,422.5,133.5,424.5,133.5,0],[70,80,411.5,116.5,416.5,116.5,0],[80,83,434.5,102.5,435.5,99.5,0],[80,85,450.5,108.5,450.5,105.5,0],[94,108,599.5,74.5,598.5,75.5,0],[94,109,622.5,67.5,622.5,69.5,0],[107,110,596.5,89.5,597.5,92.5,0],[122,127,623.5,178.5,623.5,182.5,0],[1,95,6.5,29.5,710.5,27.5,1],[7,8,214.5,26.5,234.5,19.5,0],[9,50,277.5,23.5,294.5,30.5,0],[33,50,326.5,43.5,308.5,30.5,0],[26,63,267.5,174.5,304.5,130.5,0],[74,75,426.5,194.5,418.5,191.5,0],[106,121,579.5,115.5,580.5,123.5,0],[120,122,578.5,167.5,602.5,163.5,0],[124,126,644.5,216.5,687.5,232.5,0]],"chains":[[-1,8,242,0,",ONQAPOPVPNPPQXOONPPPNQOOPVOOPSPRRNPPRROMSUOONQP"],[-1,9,242,0,"!QWOOPQOOPKONPOPSOOQKOOPSPORMQIOOPROPTJONMMOOQQOQQLOMQAPMRHP"],[8,9,242,0,"OQPOOQQQORQQORQQORQQORPOOQQQORPO"],[-1,7,163,3,"MOOPNNNPNNKPONLOQMJOONaOOPQOONWOOPQOON_OOPKOOPQOMQEPOPTOOPIP"],[-1,7,163,3,"PNNP"],[-1,7,163,3,"NQQOOPIONNOQJO"],[-1,4,106,7,"BPONSOQMWONQ"],[-1,4,106,7,"ROONQOOP"],[-1,4,106,7,"LRVOOPaNPNONJONMLPQQJOONKN"],[-1,4,111,7,"NPPN"],[-1,7,152,7,"JOONTOOP"],[-1,7,152,7,"OPQONPPQbOONPPUOPMLOON"],[-1,92,557,7,">NOPLOOPGNOPIOOPGOOPLOLRNNNPGOOQROPQ"],[-1,96,557,7,"UOOQPOOMQPNQHPPQPNQOOPQOONPPYOOPeNQQORTOPMPPXOPPONRONMSOONWQ"],[92,96,557,7,"OP"],[-1,7,176,8,"?POMaOOP"],[-1,57,463,8,"LNOPGPOPIQNQMOOQMOQQQNQQUOONKNOLSNQMROQMRO"],[-1,92,463,8,"PNUOONUOMQDP"],[57,92,463,8,"OP"],[92,93,557,8,"LQOR"],[93,96,557,8,"OS"],[-1,9,297,10,"NPPN"],[-1,9,297,10,"PNNP"],[-1,93,557,12,"MOOPQO"],[-1,96,557,12,"OP"],[-1,7,168,13,"LPOQQP"],[-1,7,168,13,"WOPP"],[-1,7,168,13,"ONJOOPLOMQOQRONQVPPRMOMRLMPMLNMQNMLOQMJMOLSPRLFONPPRLPORQOQQQNOQMOMQMN"],[-1,7,168,13,"NS"],[-1,9,287,13,"MOOQQM"],[-1,9,287,13,"PNNP"],[-1,92,554,13,"KOOP"],[-1,93,554,13,"OPKO"],[93,96,557,13,"Q!QP"],[-1,7,177,14,"WOONGOOP"],[-1,7,177,14,"NQQOONSOOPPNTOOQQOONPPTOOQSNNQRNOQPNQPOPKOOPROOPQNOPXQKSLONMKNNQQOPQQNOQQONRKN"],[92,93,550,14,"GXJPOPMOMQLOMQLOJTMOOPMOOPMOMQ"],[-1,96,630,15,"MOOP"],[-1,95,630,15,"UOOQTOOPaOPRaOONROMQTONM[OOPUOOPROOPROOPSOPRQOONWPNQKONQLOONLOONJOMMORKPOQQQKONNMQHPOPMOMQNNBPLROPQOPSLOORKOORLOOQMQMOOLNOOKNOPJQOOMRORLWLOLMOOQLOMQNOPLIOOPMONQLPPQ>N"],[95,96,630,15,"OP"],[-1,4,122,16,"MMMOOPLOONIPPMJPPMLOONMOOPCNPQLRQOQQROONROONTMOQMOOPSOMQTOOPLOOPUOPQ]N"],[-1,4,122,16,"PPNN"],[-1,4,122,16,"OLSPOMQOPQMOOPQPPRTOPQMO"],[-1,96,628,16,"QO"],[-1,96,628,16,"OPQOON"],[95,96,630,16,"POOj"],[-1,7,167,17,"QOOPMOON"],[-1,92,490,17,"NOOLNOOQLOOQPONRQPORLPOPLOPMQONDMOONLOOPLPOQLOPPNRQOQQCM"],[-1,92,490,17,"SOOPKOON"],[-1,92,490,17,"ONSOQMQQTP"],[-1,92,503,17,"PO"],[-1,92,503,17,"PP"],[-1,92,504,17,"PNNP"],[-1,92,504,17,"OP"],[-1,8,232,18,"NOOMPOOQ"],[-1,8,232,18,"ROOPLO"],[-1,8,232,18,"OP"],[-1,92,504,18,"PONP"],[-1,92,504,18,"OP"],[-1,8,232,19,"NPPN"],[-1,47,378,19,"LOOPGR"],[-1,49,378,19,"UOONPPPNROOPPNPPRNPPONQOOPROOQ"],[47,49,378,19,"QWQP"],[-1,92,504,19,"NPPN"],[-1,1,56,21,"NN8NONHOONIPOPMNOPIPNQJOOQROPQUPOPIOONHPOPQOOQXOONQOORGPOP"],[-1,4,56,21,"TOOP[NPPOMSPONTOPNPQYNOPTOOPXONPPQTOONWP"],[1,4,56,21,"OS"],[-1,4,134,21,"NNPP"],[-1,4,134,21,"OPHOPQTOOPUNOP"],[-1,8,236,21,"PNNP"],[-1,8,236,21,"NR"],[-1,55,397,21,"PO"],[-1,49,397,21,"ONPP"],[49,55,397,21,"MQRPNRPOORRROQMOMQ"],[49,55,398,21,"QO"],[-1,55,400,21,"SNOPROOPQNOPSOOPUPPRMOOPCN"],[-1,57,464,21,"NNIOOPQOOQMOONFPOPMN"],[57,92,464,21,"OX"],[-1,4,124,22,"PNNP"],[-1,4,124,22,"PQKNPQ"],[-1,7,187,23,"MNOQMOPQRN"],[-1,6,187,23,"POOQNO"],[6,7,187,23,"OQ"],[-1,48,367,23,"MOOP"],[47,48,367,23,"OQNO"],[-1,57,446,23,"NPPN"],[-1,57,446,23,"ONMOOPGPMQKO"],[-1,92,493,23,"NNPP"],[-1,92,493,23,"PPNN"],[-1,3,145,24,"OLKNOSMP"],[3,7,145,24,"NP"],[-1,8,235,24,"NPMOONMPOPQONQSR"],[-1,8,235,24,"PPNN"],[-1,48,365,24,"KPOQMOOP"],[-1,48,365,24,"PP"],[-1,48,365,24,"PP"],[2,4,56,25,"YYTPQQROOPQOQQROQQROOPQOQQROOPSP"],[1,2,56,25,"OP"],[-1,4,122,25,"POOQNOOM"],[3,4,139,25,"EYLOOPJPOPMOMQLOLRGQNQLP"],[-1,3,144,25,"MOONQOOP"],[3,7,144,25,"OWNOOWNOOWNON]"],[47,48,366,25,"OYNOOXNP"],[0,1,56,26,"GOOPMOMQHPOPJOOPJPMQ>O"],[0,2,56,26,"O]SOPQSP"],[-1,54,430,26,"NOPLKOORPONQKNOPLONRMO"],[54,57,430,26,"PR"],[-1,55,406,27,"MOONQOOP"],[-1,55,406,27,"OPQONPPQUP"],[-1,7,166,28,"LPNRKONQKOKSOQNOOQPPQNQQOQWOPQ"],[-1,7,166,28,"QOONMOOP"],[-1,7,166,28,"MTROOPRNONVPONGLOLPPSOPNMMONQOOMJOONVOOPQOQMOPUPOPQOOPTQMQLOQQGONQRPONSNOPROPQQOPQRNQQTOMM"],[-1,9,263,28,"NNPP"],[-1,9,263,28,"OPJONSNO"],[-1,48,359,28,"JPOPMOMQLONS"],[-1,48,359,28,"PPNN"],[-1,49,382,28,"QMUQOPGQQTQOOPZO"],[-1,47,382,28,"MQKOOPLPPQRPNRLOORPONQIOOQLO"],[56,57,431,29,"SRQV__PS"],[54,56,431,29,"OSNOOQMQORMQORNOOTNOORNONWMQNTLR"],[91,92,464,30,"eOOPQOQQROQQZOOPQOQQSO"],[57,91,464,30,"PePP"],[-1,8,235,31,"ROONLOOP"],[-1,8,235,31,"OQQQQOOQQOPQSNPQQOONRPPNOKRNON"],[-1,9,255,31,"PONP"],[-1,8,255,31,"OP"],[54,55,416,31,"MP"],[-1,55,416,31,"ONJOOPROOP"],[8,9,255,32,"PP"],[54,55,414,32,"NRNONTKROQKROQ"],[-1,7,204,34,"LOONROOP"],[-1,0,8,35,"MQRQ"],[-1,48,346,36,"NOORPO"],[-1,48,346,36,"PPNN"],[-1,55,397,37,"PQMOOP"],[91,93,512,38,"PPOZPOOXPOOQ"],[-1,0,9,39,"QOONMOOP"],[-1,0,9,39,"OPTOORPNWP"],[-1,48,346,39,"PNNP"],[-1,48,346,39,"OPUOONQOPMRNPRRQOQ"],[-1,52,396,40,"HMNQQPOQJMNPOSPP"],[52,55,396,40,"OT"],[-1,96,631,41,"OPNNHONQLONQMOMRIQOPSOPQ"],[-1,0,65,42,"POOSQO"],[0,2,65,42,"ONRORR"],[-1,0,65,42,"OPLOLLLPONHOONKOONKOOPROOPIOOPKPOMPOOMNOMRMOPPNQ"],[-1,6,199,42,"NPPN"],[-1,6,199,42,"UPSKRROQQOPSQOOQQNOPRONQSOPPPRMOPPNR"],[-1,6,199,42,"OKKOLLLOOPNNIOPUMQQOQQORLPOPLOPTPONQ"],[-1,0,23,43,"PNNP"],[-1,0,23,43,"OQMONQIPQQQMROONUMONRO"],[-1,39,362,43,"KPORQOQK"],[-1,48,362,43,"QQ"],[-1,0,30,44,"SNMRLOPM"],[-1,0,71,44,"NONSNOOM"],[-1,2,71,44,"QQ"],[52,53,396,45,"IT"],[53,55,396,45,"RRQNPRPO"],[-1,0,68,46,"POOLMPPQ"],[0,2,73,46,"SPPR"],[-1,0,73,46,"OQ"],[32,33,330,47,"NOOQ"],[-1,32,330,47,"QOORQOOQRPOQMPPQJOOPMNOPMOPNOMNOPMNNRNNM"],[-1,33,330,47,"QLLOPMLONSNOPQ"],[-1,39,374,47,"NPEOONMOOPKPONLNOMQNOLPOONMONQLOPVKPOP"],[-1,40,374,47,"WP"],[39,40,374,47,"NZ"],[-1,55,385,47,"LOOP"],[52,55,385,47,"QOPQ"],[-1,0,73,48,"MNPSPNTO"],[-1,0,73,48,"QOOPMOON"],[2,3,99,48,"PVPOOQQQOR"],[-1,5,162,48,"[QNPPPOSROPQQN"],[5,7,162,48,"B^"],[-1,33,326,48,"JPNRMNOQQOOPLPOPPPTNQMNMQNNNPM"],[-1,33,326,48,"QQ"],[40,55,382,48,"UP"],[32,33,329,49,"NP"],[-1,32,329,49,"PONP"],[-1,32,329,49,"OP"],[40,52,388,49,"QP"],[-1,2,78,50,"NRQOOQQMOQQONPPQ"],[-1,32,328,50,"PO"],[40,53,390,50,"OVPOOQ"],[53,54,403,50,"QQOPMO"],[-1,37,348,51,"JPMTMO"],[37,39,348,51,"NSMOOTPOOQRPOR"],[89,91,466,51,"UOONROONROOPQNORRNOPSP"],[57,89,466,51,"OPIOPPNRNOOPQONQHN"],[89,91,488,52,"NP"],[90,91,488,52,"RNPQQOQQPRQOONRPOPSNQRSOOP"],[89,90,488,52,"NP"],[51,53,403,53,"MQKPNQJP"],[51,54,403,53,"PRRNPRTPOPSOPSMOOP"],[89,90,487,53,"ORNONSKROQ"],[-1,94,613,53,"QOOMPPQNSSOMQMORPONQPOPTMONSQQLPOCMOMWFXMOMQLMNQMO"],[94,96,613,53,"OPFPOPKPLS"],[5,6,180,57,"[]"],[-1,36,339,57,"JTLNPQJOOQROPRQO"],[36,37,339,57,"STQOSS"],[-1,2,83,58,"MOPQQOOPTQ"],[-1,2,83,58,"QOOPMOON"],[39,41,373,58,"MQLOLSFRNQ"],[40,41,373,58,"QOQRROQRTQ"],[56,89,453,58,"JPONLOONHOLRMNMSRPQR"],[40,53,391,59,"NP"],[51,53,391,59,"NP"],[-1,6,225,60,"NPPN"],[-1,6,225,60,"QQSNNPPQ"],[40,53,390,60,"NP"],[51,53,390,60,"NP"],[93,100,531,60,"KOONKONNOPLOOPKP"],[93,97,531,60,"QPPKSNOPSOQRWNQQTP"],[97,100,531,60,"PX"],[96,97,571,60,"KONNMQKONP"],[96,102,571,60,"PPTNOMQNNLQOONVOOPSPOQQPORSO"],[97,102,571,60,"NSQOOPSNQQOPMO"],[-1,2,90,61,"MOONQOOP"],[-1,2,90,61,"RP"],[-1,2,90,61,"PPNP"],[40,53,389,61,"NP"],[51,53,389,61,"NP"],[91,100,515,61,"LP"],[94,102,597,61,"OPRPOQROONSNNTMQLNMU"],[2,11,93,62,"YO"],[-1,11,93,62,"OSLL"],[3,11,103,62,"]O"],[3,12,116,62,"iO"],[11,12,116,62,"NVNONTNOMT"],[7,12,140,62,"UO"],[7,15,146,62,"RO"],[12,15,146,62,"MbNOOUNOOU"],[5,15,149,62,"OPTOOPVOPNQQROPQTQPSNONSRN"],[-1,6,202,62,"MOOP"],[-1,6,202,62,"VONTPPSNNQROPLQPOQMNOQHPNQMOOMSNONKOMQ"],[-1,6,202,62,"ONQOQMTONQQOOMUPRLROOQMPOQLRWOPPPMQO"],[-1,6,202,62,"OPMO"],[40,51,388,62,"NPPQ"],[90,100,512,62,"LPORJONSNNLPOSNOPQLONQGPMQ"],[2,11,89,63,"PO"],[-1,11,89,63,"OQQQNPOTNOORPONSPP"],[-1,6,200,63,"NP"],[-1,6,200,63,"NP"],[-1,6,199,64,"NOPP"],[-1,6,199,64,"OP"],[-1,6,231,64,"QONRMNPM"],[6,13,199,65,"PPQNOSQQ"],[6,13,199,65,"MSJP"],[45,51,388,65,"SOPPQMSOPRPOOPLPOQPO"],[40,45,388,65,"NP"],[-1,51,416,65,"NP"],[-1,54,416,65,"NP"],[87,89,481,65,"KPLRJPNQLOOPJPOPMOMQLOHV"],[87,90,481,65,"OQQQOTPOORPOOS"],[36,39,349,66,"OPRNPQ"],[41,45,387,66,"NRMP"],[-1,51,415,66,"LOOPLOOP"],[-1,54,415,66,"OQLPOPSP"],[-1,89,436,67,"WNORLOMRQQQOORPNRPOQMOONMPOPQOPS"],[-1,56,436,67,"OPMOMQPTQQ"],[97,101,576,67,"JONQLOOPIOPRMOOP"],[101,102,576,67,"PRRRPT"],[36,38,333,68,"eO"],[-1,38,333,68,"OUNO"],[38,39,353,68,"QP"],[-1,51,406,68,"KNOQMONQ"],[51,54,406,68,"RO"],[-1,54,406,68,"NPPQTNMM"],[38,41,355,69,"PO"],[41,43,356,69,"TOOPTOOPUNONPP"],[38,43,356,69,"OPLOOPMOONLPOSQOOP"],[97,98,532,69,"VVTQ"],[98,100,532,69,"MQOQA^"],[5,13,189,70,"MOMRJOOQKONP"],[-1,13,189,70,"PO"],[-1,5,189,70,"ONPP"],[5,13,190,70,"QO"],[41,46,373,70,"RPOPWM"],[43,46,373,70,"LRMO"],[45,46,384,70,"QW"],[-1,13,204,71,"IPMQPRJOOQMOOQMP"],[-1,45,399,71,"MTNOPQ"],[-1,56,416,71,"PQSOOP"],[-1,35,322,73,"MOOTPPNONSPOORTOPP"],[-1,34,322,73,"YP"],[34,35,322,73,"OQQQOSPOPU"],[-1,43,368,73,"JNOPMOPPNP"],[-1,46,368,73,"RTQNPQUPOQNOOQPO"],[34,38,332,74,"QQVP"],[56,78,421,74,"TOOPUPPQQN"],[-1,78,421,74,"NSJO"],[97,103,560,74,"NPGOOPLOOPKNOQ"],[101,103,560,74,"OQQQORUUPT"],[42,43,361,75,"KR"],[-1,42,361,75,"PQROPRTPQQROOPLOPRLPOLMOONMOMMLOONKNNM"],[102,108,599,75,"GQOPMOMQ"],[-1,108,599,75,"MQOQKPPR"],[13,15,175,76,"NPOU"],[-1,38,350,76,"MOOPHNOP"],[-1,43,350,76,"SNRR"],[-1,34,341,77,"OQMOOPMOMQPPNRGP"],[-1,78,435,77,"QPOSNP"],[44,46,386,78,"IU"],[44,45,386,78,"RR"],[45,76,397,78,"LONQ"],[-1,76,397,78,"MRROPMRO"],[-1,77,415,78,"LOONLOONKOLR"],[77,78,415,78,"PPOW"],[98,103,544,78,"OQ"],[-1,101,581,78,"MQMONQLOPQQOOQQOPMSPOPKPLROPROORRQNR"],[-1,102,581,78,"PONSUM"],[10,11,110,79,"FOMQFO"],[10,12,110,79,"RQQWRQQU"],[76,77,402,79,"NW"],[-1,45,393,80,"KP"],[-1,76,393,80,"ORPONRQQTOPN"],[98,105,544,80,"NOOQNOOQNOOQNOOQNOOQNOOQNOOQNOOQNOOQMQ"],[103,105,544,80,"QOOPQOOPQOOPQOOPQOOPQOOPQOPQRP"],[-1,108,587,80,"OPQOOQ"],[-1,10,90,81,"QRQONPPRRRTPPRPO"],[-1,44,389,81,"NOPQLNORROOPKSLMPLLOON"],[87,100,485,81,"OQROOP"],[-1,13,188,82,"NNPP"],[-1,13,188,82,"NRNOOKMQRUMOOQJP"],[14,15,174,83,"LPOPLOOP@POPJPMQKO"],[13,14,174,83,"QQORSS"],[78,83,436,83,"MOOMMOOPINQT"],[-1,83,436,83,"OQROPQSOQM"],[-1,107,589,83,"NPSPOPMOPPOSPNTOOJLM"],[107,108,589,83,"TO"],[-1,87,446,84,"OP"],[85,87,452,84,"QO"],[83,87,452,84,"NNOPJP"],[83,85,452,84,"NSLQNTLQORNONS"],[87,88,454,84,"sO"],[85,88,454,84,"OPROPQRPNRNOOSPOOQQOMQOQTO"],[88,100,488,84,"NQ"],[78,81,419,86,"LP"],[78,79,419,86,"ROONUP"],[79,81,419,86,"Od"],[79,83,428,86,"PQQOMQORTRNQQQ"],[86,88,487,86,"IPNTMONSNPMNOP"],[86,100,487,86,"QOQRQO"],[-1,110,613,86,"MONRHOLR"],[-1,109,613,86,"QOQMPIRNOQPOORMPORNOPRNPLNMQ"],[109,110,613,86,"OS"],[34,35,326,87,"PO"],[-1,35,326,87,"OP"],[-1,35,327,87,"OP"],[-1,77,401,87,"TPPMPPQNOQ"],[77,81,416,87,"NNMOOPMNOQNO"],[99,100,516,87,"NPGOOPLOOPJPOPLP"],[98,99,516,87,"PQSPSTQOSTQO"],[35,61,326,88,"PO"],[-1,61,326,88,"NSMOOPMOMQOQNOPRKSLONRMONSMPOQMQOQQPNPOQPOOSNP"],[-1,61,327,88,"PQTO"],[-1,81,410,88,"ORNONTMQ"],[100,111,493,89,"POOQQOOQ"],[86,111,493,89,"MQJOORRPOPMONSKSMO"],[103,104,562,89,"TQOPQO"],[104,105,562,89,"OW"],[-1,59,333,90,"UNONPPQOONQOOPWOOPSNOP"],[59,61,333,90,"OQPOOVPOPTQQOY"],[59,60,356,90,"MPOQMQORNONTMQORNOOQMQMW"],[-1,60,356,90,"RONPPRMOOPQOQQVOPQSOOPROOPRNNMRM"],[-1,110,613,90,"MONRLNOPKPOM"],[109,110,613,90,"PP"],[-1,110,613,90,"PP"],[12,14,142,91,"NOOVNOOUNP"],[-1,14,180,92,"JTORPOPTPOOSNPJJPLMMKPNMKOOPLNNRINONMOOPMNNRKPOS"],[101,103,569,92,"PP"],[103,104,569,92,"PP"],[-1,110,600,92,"NPMNOQQPMQSOPKMOON"],[-1,110,600,92,"RO"],[-1,110,603,92,"QOONMOOP"],[99,111,496,93,"OQNOPRQOQQQNOPQORR"],[101,104,570,93,"RPPQUQOP"],[10,18,104,95,"UOOPROOPVO"],[-1,18,104,95,"QTSRNRROQQPSQOPQPOOMKLOLLMOLMONLNOONSOORQPOQRPQTQOUUOQPO"],[-1,58,381,96,"SOOPSOOPPNQOOPVOONVP"],[58,60,381,96,"OSPOObNP"],[12,18,120,97,"TNPQRPPRTMRROQPO"],[84,88,474,97,"LPNRJO"],[84,86,474,97,"OQTT"],[104,106,562,97,"]]"],[105,106,562,97,"NRNOORKRNSKS"],[58,81,406,98,"POPR"],[-1,104,580,99,"NPPN"],[101,104,580,99,"PO"],[-1,104,581,99,"PRLQOQMOOSMO"],[-1,83,435,100,"SOOQRQ"],[-1,79,435,100,"NP"],[99,105,533,100,"NR"],[-1,58,408,101,"NOOQ"],[-1,81,408,101,"OQNO"],[79,80,434,101,"KOMQJOOPKP"],[-1,80,434,101,"PRRQORQPOMPOPSTOOMQOQMORVSJTPQMONQJQ"],[84,85,465,101,"NRJT"],[58,81,407,103,"OP"],[111,112,507,103,"NP"],[99,112,507,103,"QOOPXOONPPTOONTNONRQ"],[105,112,532,103,"PO"],[105,119,533,103,"QQOSMPOQROOQPONQQOQQ"],[112,119,533,103,"NQMOMQNTMONSMP"],[-1,58,405,104,"NNPP"],[-1,58,405,104,"QO"],[-1,58,405,104,"PSQPPTQQ"],[-1,81,407,104,"RPOQQPORPO"],[-1,85,442,104,"RRVNPRUO"],[84,111,479,104,"MPOQPOOQQOOR"],[84,86,479,104,"PO"],[84,111,479,104,"OPPN"],[111,113,506,104,"JQOPLOOPCRMQ"],[112,113,506,104,"Od"],[14,18,139,105,"QRQO"],[80,81,419,105,"IU"],[-1,18,143,108,"PPNONU"],[-1,84,459,109,"PPZNRR"],[-1,106,575,110,"KSCROQNOOMJO"],[-1,80,413,111,"RROSQQQOOP"],[84,114,474,112,"PNQOOPQNPP"],[-1,114,474,112,"PQSOOPLORSRNOLQONPOQPONRPOPV"],[111,114,480,112,"SP"],[113,114,484,113,"OPQOOPQOOPQOQQ"],[104,106,578,113,"QP"],[-1,104,578,113,"QLQONSNO"],[-1,106,578,113,"PRPOOM"],[60,64,368,114,"MPMMLOOPMONQKPNQMOLRKOOMNO"],[60,67,368,114,"RNOPYS"],[64,67,368,114,"ORPOPRNOOVKRPS"],[105,118,551,114,"LNMQJOPRMO"],[106,118,551,114,"PONQQP"],[16,18,142,115,"FOMQLO"],[-1,16,142,115,"QTQPOQROOP"],[-1,112,520,115,"NNPP"],[-1,112,520,115,"QOOQ"],[-1,112,520,115,"OPLOOPJOOQKPOQMP"],[61,64,338,116,"LNNMMOLLKOQdKO"],[59,64,338,116,"OPQOOQRP"],[58,70,411,116,"7OOSMOOP"],[-1,70,411,116,"POPVQOOQPOPT"],[-1,16,128,117,"NPPSQOQQROPQROOPTPOPQOQM"],[-1,119,522,117,"RROQQPOSNPSOOMPPQN"],[-1,118,553,117,"LRNRVUOR"],[58,67,381,118,"OPTQ"],[113,116,492,118,"QOOPQOOPQOOPQOOPTQ"],[114,116,492,118,"NRMPOQKS"],[118,119,540,118,"OS"],[67,70,386,121,"OWLPNTPOOQQQOSQOUU"],[80,82,420,121,"XOQQYOOPROQQ"],[-1,82,420,121,"OQSSNPOQQQNQ"],[117,119,540,122,"LRKP"],[117,118,540,122,"SSQOQRROOPTQ"],[-1,113,506,123,"NP"],[-1,19,149,124,"PNTOQMPKUONUMQOSPNWOOQQPNPOTNOPRQQXNPQ"],[16,19,149,124,"NR"],[-1,116,505,124,"OPMOOQLOMQ"],[-1,82,446,126,"LPMRKONQHPOPKP"],[-1,117,533,126,"PVPOOTNOPSNPSS"],[-1,19,148,127,"RPRSSOOPROOPQNOQSRNQPPQNQRROQRQNNMQOONQOORPO"],[61,63,305,127,"TOQRQOONXO"],[-1,63,305,127,"OQMPQQNRRPNQROOQQOPSWU"],[-1,116,485,128,"RV"],[63,64,323,129,"PPOX"],[115,116,498,129,"LPMRLOMQ"],[-1,115,498,129,"OSPONPOTMPPQLOOQLNNIMM"],[69,70,417,130,"MOC[LOJU"],[-1,69,417,130,"ROSS"],[-1,117,556,132,"PPNTJPNRMONLLONKLOOMMOOSNONSQOOQPONQRPPQ"],[62,64,366,134,"EOMQEOOPEOOPLOOPHO"],[62,67,366,134,"PRMPNSMPORNPLNMQOQ"],[-1,82,424,134,"PP"],[-1,69,424,134,"PP"],[-1,69,425,135,"NPPQ"],[-1,20,192,137,"JPORMQMO"],[-1,21,192,137,"QMQOMRVNOQTOOPVNOPRPOQ"],[20,21,192,137,"OQQP"],[-1,71,425,138,"SPONUOONSOPNOTNONSMPORMPOQLRMONQLP"],[69,71,425,138,"OTNOORNONW"],[62,63,324,139,"NRNOMW"],[-1,21,194,140,"ONQPOQNO"],[-1,20,194,140,"OQPO"],[20,21,195,142,"QQOQTSQU"],[19,20,183,143,"OQNO"],[21,22,216,143,"NOOQNOOQMQOR"],[-1,22,216,143,"ROSTVOOP"],[-1,20,182,145,"QWKROQMOOQMQORQOOQ"],[117,123,538,147,"SP"],[-1,123,538,147,"PPOSTTQONHLM"],[68,70,395,148,"MOOP"],[68,69,395,148,"SOOPQOQQROOPVOOPWOPP"],[22,27,230,149,"NOPUKOOPLOMQLMOLPONKLRLO"],[-1,27,230,149,"RORRORQPNS"],[67,68,393,149,"OQTOQQOSLR"],[-1,62,320,150,"PPYNONPPSOQMXNQQOQUO"],[62,65,356,150,"NP"],[65,67,356,150,"QOOPZOOPTPOPZOOPTPQQROQQ"],[-1,123,568,150,"KSLONRLNNPOSPO"],[-1,121,568,150,"QNOMQMPOORSPOPMOMQPT"],[121,123,568,150,"SU"],[-1,65,355,151,"RQMYUUORPO"],[-1,21,209,152,"NNPP"],[21,27,209,152,"RO"],[21,27,209,152,"PRPONQIPOM"],[68,71,422,154,"OQRQ"],[20,27,204,156,"IPOPQOOPMOOQPOOTNO"],[120,123,572,156,"@T"],[120,121,572,156,"QP"],[-1,120,574,157,"PPMPORMPORMQMOMMNPINOKNN"],[-1,68,425,158,"LROQMQMOORMPPZPP"],[-1,27,237,160,"MOOPQOON"],[-1,27,237,160,"QNOPQOOQ"],[65,68,397,160,"NWPOOTQPOQ"],[-1,27,241,162,"NP"],[-1,27,241,162,"PNRP"],[-1,27,241,162,"NP"],[-1,26,245,162,"SPOQYPSSSOPPOVMPOQMOMTMOOT"],[26,27,245,162,"OS"],[-1,120,582,162,"LPNLNOOSNOPVQOOIPOPTRNNLNOOL"],[-1,121,582,162,"PONP"],[120,121,582,162,"OP"],[-1,27,240,163,"NPPN"],[-1,122,604,165,"MMMOONPNTOORMOOP"],[-1,122,604,165,"ROQQQMNMQOOPRNQQSOQQROTTQONRSSQOQQHNJJMOMSNNKONMJPPMQOOMLLMOONLOMMMPNNPM"],[-1,23,198,166,"NOOQ"],[20,23,198,166,"ONLOONLPNLMOMMNTKPMSLNPM"],[-1,27,198,166,"ORNN"],[27,28,245,166,"LP6i"],[26,28,245,166,"QTPOPTTSQWSR"],[-1,23,178,167,"MOOQNOPSRPRWQPOQQQORTQ"],[23,27,197,168,"KPNSMQRTSNOR"],[65,66,363,172,"ROQQUPQQeO"],[-1,66,363,172,"OQQQNSPOPSLQNW"],[-1,120,550,172,"KNNMMOMMOMMNOMLLOMGGUPTUSPORQNORQOPRRONPOU"],[-1,120,550,172,"SOPQUNQQUPOQNNGOONLOONLPONJNPM"],[68,75,399,176,"QQQOOPSOOSXOQM"],[65,75,399,176,"OPLO"],[66,75,396,177,"NPOUPPQNORMOLLKOOMNPMNOSKOOVQPOQ=N"],[-1,75,418,181,"POOWPPNOOQMQLOOPMONRKPQT"],[24,27,197,182,"TOQMROORQQWQOSPO"],[23,24,197,182,"NRMPMUNO"],[24,28,218,191,"OQROOQQONT"],[-1,28,260,191,"OTNP"],[-1,24,191,192,"OPSPQR"],[-1,74,438,192,"NNPP"],[-1,74,438,192,"POOMNONINOORMOOQLRKOOQNOPVMPOVQQROONRNOLPOOLPOOLPOQG"],[-1,73,362,194,"NOOQQPQUQPPYSSOQPOOQQQNRRRPNSOONWOON"],[66,73,362,194,"SP"],[73,75,366,195,"QQ"],[24,30,197,197,"POOMQPPUPOOSQOPMSOOPSN"],[-1,30,197,197,"PWNOOWNOOSNOOYNOORNOOQMQOSPP"],[25,28,259,197,"JOMQ?POPLOOPDO"],[-1,25,259,197,"OQMPOQNOOQMQJOMQLOLROULQOQLNORNONSMO"],[72,75,368,197,"]OOPQOQQROOPbPOPSP"],[72,73,368,197,"WWQVUTPTTT"],[-1,125,580,199,"KPOPJONQJQPPNPORPONSPOOQQQOSPONVVPQMWORLVN"],[-1,127,580,199,"POQIPPPOOMQPPKTNPRPOONQOPKQMQPPMVPPSMQQQSPPQSOOMPOOHPONMPOOMQOPVSPOSPOPSQQQOOP"],[125,127,580,199,"ORUTS[TT"],[24,29,222,200,"NNHONT"],[28,29,222,200,"OQ"],[-1,124,635,201,"POPSROOQRQPUPONXLQNSMPOSNPKOOPJOONNPIOONLNOMLMOMMPOL"],[124,127,635,201,"EYLWGV"],[25,29,222,202,"OQTPORQOORQPNRMOKT"],[29,30,213,204,"OVNONTNOOZMQOX"],[-1,72,409,204,"OTJQOSKSOQKSMONQLO"],[-1,29,224,220,"NPPN"],[25,29,224,220,"QQQOPQQOPPNQ"],[-1,127,595,224,"PNXPSSOQSL"],[-1,127,614,226,"NP"],[-1,124,614,226,"NP"],[-1,29,231,227,"OQMOOPHN"],[-1,29,222,229,"NNPP"],[-1,29,222,229,"RTLRFPPQMQ"],[30,31,208,238,"?P"],[29,31,208,238,"SS"],[-1,31,192,239,"MQOQQP"],[-1,31,212,242,"KOOQROOQLNNTKPOQRPOQITOR"],[-1,31,192,244,"PNNP"],[-1,31,192,244,"OTMPPRLNOQPONTNOOQPO"],[-1,31,188,261,"PNNP"],[-1,31,188,261,"OQQNORQP"],[-1,31,200,264,"NPPN"],[-1,31,200,264,"POORQOPQSOOPKOOPLNNPNLMNOMNOOSMM"],[-1,31,192,266,"PNNP"],[-1,31,192,266,"NQRN"],[-1,31,194,267,"PNNP"],[-1,4,127,1,"ZPPQIPQMKOONKOON"],[-1,7,168,1,"PPNN"],[-1,4,141,2,"UPOQNNKONM"],[-1,4,112,4,"UOOPIOON"],[-1,7,166,4,"PPNN"],[-1,7,174,5,"PPNN"],[-1,9,293,6,"PPNN"],[-1,4,134,7,"QOOPPNUOOPNOOQKOONJOPM"],[-1,96,613,8,"UOOPPNVOPQKONNOPGPONLOPM"],[-1,7,146,9,"TOOQLOMM"],[-1,95,630,9,"TOOPJOON"],[-1,4,136,12,"WOMQQOPQNPGNPNNL"],[-1,92,512,12,"PPNN"],[-1,96,620,12,"SOPQJNON"],[-1,92,510,13,"PPNN"],[-1,8,228,14,"PPNN"],[-1,96,564,14,"PPNN"],[-1,9,290,15,"QOOPMOON"],[-1,96,594,15,"PPNN"],[-1,95,696,17,"VOOPHOON"],[-1,9,282,18,"PPNN"],[-1,4,112,19,"PPNN"],[-1,9,284,19,"QOOPMOON"],[-1,95,660,22,"PPNN"],[-1,92,476,26,"QOOPMOON"],[-1,50,292,27,"QOPQ]MRRKPOPKOOPIOONLONLMOPM"],[-1,7,158,28,"QOOPMOON"],[-1,8,235,28,"PPNN"],[-1,95,688,30,"PPNN"],[-1,95,691,30,"PPNN"],[-1,7,153,32,"PPNN"],[-1,48,347,34,"PPNN"],[-1,0,36,37,"QOOPMOON"],[-1,6,218,52,"QOOPMOON"],[-1,6,192,67,"PPNN"],[-1,109,621,69,"QOQRROPQLONQINOQNOOLROOLPONM"],[-1,42,352,82,"ROPRLPNK"],[-1,44,384,86,"QOOPMOON"],[-1,42,362,88,"ROOPSNORJNMM"],[-1,110,607,90,"PPNN"],[-1,14,157,99,"PPNN"],[-1,58,403,101,"PPNN"],[-1,17,170,114,"XOOPUQPQSOOPHOMLHNONJPPM"],[-1,17,191,120,"XPPRNNMOOPNNNPIOONROML"],[-1,106,557,120,"RONRKOOMQOON"],[-1,121,579,123,"SONPPRMPOWMMPKMOPH"],[-1,121,587,135,"QOORMOPNNM"],[-1,115,498,140,"QPOQQQNRLOOG"],[-1,121,589,141,"QPOSMNOSNOONMOOKMPOMSOPM"],[-1,122,593,156,"QPOQNOPRLOPNOJ"],[-1,121,580,157,"PPUOOPFOQM"],[-1,122,641,168,"QPMRMOOPKNONTOPL"],[-1,122,588,177,"SOOPLONQLPOMRNON"],[-1,126,687,232,"POOQQNPRSNOQLPMTLOMRMOPQLOLTJONLQMUMQKQOOPSNOMMNPLPONK"],[-1,124,627,241,"PPVONSKPNLMNOM"],[-1,31,190,255,"PPNN"]],"rings":[[[103,131,136,137,149,150,-146,-105],[143,-155,-145],[153],[158],[159,-170,-161],[170],[618]],[[64,-104,-98,-67]],[[96,171,-225,-219,217,219,-240,-201,-182,-160,-156,-145,-105,-98],[201]],[[89,99,171,226,227,-102,-91],[100]],[[6],[7,-9],[9],[40,78,79,-66,66,96,-100,-69,-43],[41],[67],[98],[586],[588],[589],[593],[597],[607]],[[172,197,-277,-276,273,-233,-174]],[[81,-83],[146],[147,207,208,-236,233,-237,234,-247,-244,-242,242,244,247,-198,-149],[245],[619],[620]],[[3,-12,-6],[4],[10],[15],[25,-29],[26,34,35,-112,109,173,-231,-230,-102,-91,-28],[46],[80,-83],[110],[130],[587],[590],[591],[595],[612],[616]],[[0,69,70,91,122,123,-129,-126,-3],[54],[55,-57],[59],[92],[601],[613]],[[1,112,113,-129,-125,-3],[21],[22],[29],[30],[592],[603],[606],[608]],[[311,319,377,-313]],[[224,226,228,311,-241,239,-226]],[[227,229,231,368,-382,-313,-229]],[[246,280,322,323,-326,-298,-274,274,276,-248]],[[324,368,414,-370,-326],[626]],[[230,232,297,324,-232]],[[432,441,-456,-434]],[[628],[629]],[[377,381,414,416,432,-379]],[[454,483,-460,-456]],[[474,483,486,-526,-506,-483,-482,-477]],[[475,484,-503,501,503,-483,-481,-477]],[[484,-492,-486]],[[524,530,540,-530,-526]],[[539,541,558,-550,-544,-541]],[[551,562,566,-553]],[[516,-529,-518]],[[491,-503,503,505,526,530,539,-528,-518,-515,-512,-493],[510],[513,-516],[521]],[[527,541,559,-552,-543,-529]],[[558,563,574,-573,-571,-567,-563,-560],[565],[571]],[[549,563,573,-551]],[[573,575,577,578,579,580,583,584,-583,-577,-575],[581],[585],[641]],[[161,177,182,-163],[178,-180]],[[161,177,-176,-164],[174]],[[284,288,300,-347,-286]],[[283,-286],[346,348,-354,-348]],[[198,262,-255,-200]],[[185,199,-187]],[[262,264,268,270,298,-289,-264]],[[151],[164,186,254,264,-203,-167]],[[165,176,180,183,205,209,220,237,249,-204,-167]],[[202,268,269,277,-256,-204]],[[293,-295],[622],[624]],[[269,278,286,293,-300,-271]],[[302,-321,-304],[623]],[[248,281,304,314,-304,-280,-256,-250]],[[277,279,302,-288,-279]],[[60,84,102,-118,-63]],[[83,93,114,132,138,139,152,-103,-85],[94,-96],[115],[133],[617]],[[61,-75,-73,73,-117,-63]],[[611]],[[192,206,210,221,237,248,-266,266,-257,-251,-194]],[[140,168,180,-157,-142]],[[156,183,-193,-185,-158],[205,-207],[209,-211],[220,-222]],[[105,126,129,184,193,251,257,-120,-107],[266,-268]],[[71,74,75,107,108,-127,127,129,-158,-142,-135,-74],[167,176,-169]],[[118,204,259,-290,-283,-120]],[[16,-19],[76,85,86,106,118,-189,-122,-78]],[[379,386,393,398,-406,404,406,439,-445,-381],[627]],[[361,363,-439,-363]],[[363,-428,428,-381,-365]],[[353,355,362,437,-461,-355]],[[469,479,494,-496,-471]],[[460,463,479,-462]],[[427,-439,437,463,-470,-430]],[[495,500,531,-537,-513,-497]],[[531,537,-548,-533]],[[428,444,448,493,-497,-471,-430]],[[489,493,512,535,-510,-505,-491]],[[466,490,-479,-474,-473,-468]],[[439,448,-490,-467,-441]],[[477,-505,-479]],[[553,564,-555]],[[546,-555,-549,-548]],[[544],[545]],[[535,538,-554,-549,-538,-537]],[[304,315,-314,-306]],[[306,313,349,-351,-308]],[[289,301,326,-339,337,-308,-291]],[[338,340,391,395,-340]],[[395,415,419,449,-397]],[[337,350,356,386,394,398,407,-416,-340]],[[449,457,-472,-451]],[[326,340,390,-334,332,-328]],[[382,397,417,420,-410,-384],[410,-412]],[[331,335,397,-409,-334]],[[341,383,410,-359,-343]],[[252,330,-333,331,334,-322,-254]],[[334,336,341,382,-336]],[[187,-190,191,194,252,-259,-205,-189]],[[190,238,-254,-195,-192]],[[120,135,222,-191,189,-188,-122]],[[12,-50,47,77,120,-37,-32,-20,-15],[17,-19],[48],[50,52,53,-52],[57,-59],[63],[87],[88],[598],[600],[610]],[[19,32,36,135,-212,212,-34,-24,-21]],[[195,-224,-197]],[[38,-46,-40],[596],[605],[609],[614],[615]],[[13,-38,39,-44,44,45,142,196,-216,214,-34,-25,-21,-15],[594],[599],[602],[604]],[[212,-215,216,260,291,-272,-214]],[[271,308,316,-353,-273]],[[351,375,400,-393,-353]],[[211,222,238,321,336,342,357,-352,-273,-214]],[[260,292,370,376,388,-310,-262]],[[215,223,295,-311,-262,-217]],[[291,308,317,359,-293],[370,-372]],[[359,371,376,387,388,389,-385,-361],[424,-426]],[[316,392,401,402,-431,-386,-361,-318]],[[384,418,-432,-386],[424,-427],[630]],[[328,-330]],[[295,318,329,-297]],[[344,-367,-346],[621]],[[343,372,373,-366,-346],[366,-368],[374],[625]],[[357,375,399,412,-423,-410,411,-359]],[[399,413,-437,434,435,-404,-402,-401]],[[412,423,445,-454,-414]],[[420,422,423,446,-422]],[[464,-466],[633]],[[445,456,464,-463,-447]],[[451,458,487,-469,-453]],[[430,447,452,-444,-432]],[[402,447,451,-443,-404]],[[506,-509,-508],[518,-521],[533],[534]],[[498,-508,-500],[519,-521],[631],[632],[634],[636]],[[522],[523],[635],[637],[638]],[[487,-489],[497,-507,-500]],[[560,-570,-562],[640]],[[555,-558]],[[639]],[[556,561,568,-568,-558]]]};
+// ================= the auto-battler (battle engine, from the battle tester v0.12) =================
+// Kept in its own box (AB) so its names don't clash with the map game's. tester/index.html on the
+// battle-tester branch is where it's tuned; this is a copy of its engine and computer player.
+const AB=(()=>{
+// ================= Warsea Conquest battle tester: engine =================
+// Everything that decides results lives here. No drawing, no screen code.
+// The same inputs always give the same battle (no randomness during a fight).
+// Fairness: every unit decides and moves from the same picture of the field, and all
+// damage in a tick lands at the same moment, so neither side gets the first shot.
+
+const FIELD = {W: 20, H: 14, ZONE: 5};  // 20 columns, 14 rows; each side sets up in 5 rows
+
+// armor levels: 0 = none (soldiers, guns), 1 = light (armored car), 2 = heavy (tanks)
+const ARMOR_NAME = ['None', 'Light', 'Heavy'];
+// dmg: damage per shot against [no armor, light armor, heavy armor]
+// setup / pack: seconds to start firing after moving, and to start moving after firing (0 = fires on the move)
+// moveHit: damage taken while moving (×); readyHit: damage taken once set up or prone (×)
+// move: how it moves (foot / wheels / tracks); fire: direct or lobbed; size: small / large. Saved for terrain later.
+const UNITS = {
+  rif:  {name:'Riflemen',         short:'Riflemen', sym:'●', count:6, hp:80,   armor:0, dmg:[5.5, 1.1, 0.3],  rng:3.5, cd:1.0, spd:1.1,  r:0.10,
+         setup:0.5, pack:0.5, moveHit:1.5, readyHit:0.6, prefer:{mort:1.5, at:1.5, mg:0.5},
+         move:'foot', fire:'direct', size:'small', role:'Cheap screen that soaks fire',
+         good:'AT guns; tanks, with satchel charges', weak:'Most units head-on; best as a cheap screen in front',
+         tip:'Squad of 6. Runs standing up, then drops prone to fight (harder to hit). With the Satchel charges upgrade, a swarm that reaches a tank can destroy it.'},
+  mg:   {name:'Machine-gun team', crew:true, short:'MG team',  sym:'✚', count:2, hp:240,  armor:0, dmg:[12, 1, 0.3],     rng:5.5, cd:0.25, spd:0.8,  r:0.14, splash:0.25,
+         setup:2.0, pack:1.5, moveHit:1.5, readyHit:1.0, prefer:{rif:2, mg:0.5, mort:0.5, at:0.5}, avoidArmor:true,
+         move:'foot', fire:'direct', size:'small', role:'Shreds infantry once set up',
+         good:'Riflemen, AT guns', weak:'Mortars, vehicles',
+         tip:'Pair of guns. Needs 2 seconds to set up before firing. Shreds riflemen; barely scratches armor.'},
+  mort: {name:'Mortar team', crew:true,      short:'Mortar',   sym:'◆', count:2, hp:110,  armor:0, dmg:[45, 12, 5],      rng:8,   cd:3.0, spd:0.7,  r:0.14,
+         setup:2.0, pack:1.5, moveHit:1.5, readyHit:1.0, minRng:2, shell:true, splash:0.8, prefer:{mg:2, at:2, mort:1, rif:0.5}, avoidArmor:true,
+         close:{rng:2, dmg:[4, 0.5, 0.2], cd:1.0},
+         move:'foot', fire:'lobbed', size:'small', role:'Lobs shells over the front onto groups',
+         good:'Riflemen, MG teams, AT guns', weak:'Vehicles',
+         tip:'Pair of mortars. Long range, hits groups, can\'t fire up close. Needs 2 seconds to set up.'},
+  at:   {name:'Anti-tank gun', crew:true,    short:'AT gun',   sym:'▲', count:2, hp:70,   armor:0, dmg:[85, 130, 95],   rng:6.5, cd:2.4, spd:0.45, r:0.17,
+         setup:2.0, pack:2.0, moveHit:1.3, readyHit:1.0, prefer:{hvy:3, med:3, car:2},
+         move:'foot', fire:'direct', size:'small', role:'Kills armor once set up',
+         good:'Medium and heavy tanks', weak:'Soldiers, armored cars',
+         tip:'Pair of guns. Needs 2 seconds to set up. Kills tanks, and each shot kills one soldier, but it fires slowly.'},
+  car:  {name:'Armored car',      short:'Arm. car', sym:'⬟', count:1, hp:360,  armor:1, dmg:[15, 9, 1.5],    rng:4.5,   cd:0.5, spd:1.8,  r:0.22,
+         setup:0, pack:0, moveHit:1, readyHit:1, prefer:{mg:3, mort:3, at:1.5},
+         move:'wheels', fire:'direct', size:'large', role:'Fast raider that hunts guns',
+         good:'Soldiers and guns', weak:'AT guns, tanks',
+         tip:'Fast. Fires on the move and hunts guns before they set up. Beaten by AT guns and tanks.'},
+  med:  {name:'Medium tank',      short:'Med. tank',sym:'■', count:1, hp:500,  armor:2, dmg:[34, 38, 38],    rng:4.5, cd:1.6, spd:0.8,  r:0.30, splash:0.35, direct:85,
+         setup:0, pack:0, moveHit:1, readyHit:1, prefer:{car:1.5, rif:1},
+         move:'tracks', fire:'direct', size:'large', role:'All-round front line',
+         good:'Soldiers, guns (not AT), armored cars', weak:'AT guns, heavy tanks',
+         tip:'Tough all-rounder that fires on the move. Beaten by AT guns and heavy tanks.'},
+  hvy:  {name:'Heavy tank',       short:'Hvy. tank',sym:'▣', count:1, hp:760, armor:2, dmg:[40, 60, 70],    rng:5,   cd:2.0, spd:0.5,  r:0.34, splash:0.35, direct:85,
+         setup:0, pack:0, moveHit:1, readyHit:1, prefer:{med:3, hvy:2, car:1.5},
+         move:'tracks', fire:'direct', size:'large', role:'Expensive wall that beats other tanks',
+         good:'Everything except AT guns', weak:'AT guns; costly',
+         tip:'Slow, very tough, beats other tanks. AT guns are its weakness.'},
+};
+const UNIT_ORDER = ['rif', 'mg', 'mort', 'at', 'car', 'med', 'hvy'];
+
+// Upgrades are bought for one card at a time, in any round, and stay on that card for the battle.
+// cost: MP for the card's first upgrade; a second and third upgrade on the same card cost more (see settings).
+const UPGRADES = {
+  rif: [
+    {id: 'satchel', name: 'Satchel charges', cost: 5, desc: 'Within 1 square of a vehicle, use charges: big damage to armor',
+     apply: U => { U.close = {rng: 1.0, dmg: [U.dmg[0], 10, 6], cd: 1.2}; }},
+    {id: 'marks', name: 'Marksmen', cost: 5, desc: 'Range +1 and 25% more damage to soldiers',
+     apply: U => { U.rng += 1; U.dmg[0] *= 1.25; }},
+    {id: 'dig', name: 'Entrenching tools', cost: 5, desc: 'Take 30% damage when prone (not 60%) and drop prone twice as fast',
+     apply: U => { U.readyHit = 0.3; U.setup /= 2; }},
+  ],
+  mg: [
+    {id: 'tripod', name: 'Quick-mount tripod', cost: 5, desc: 'Set up and pack up in 1 second',
+     apply: U => { U.setup = 1; U.pack = 1; }},
+    {id: 'ap', name: 'Armor-piercing rounds', cost: 5, desc: '4× damage to armored cars, 3× to tanks',
+     apply: U => { U.dmg[1] *= 4; U.dmg[2] *= 3; U.avoidArmor = false; }},
+    {id: 'shield', name: 'Gun shields', cost: 5, desc: 'Take 30% less damage while set up',
+     apply: U => { U.readyHit *= 0.7; }},
+  ],
+  mort: [
+    {id: 'heavy', name: 'Heavy shells', cost: 5, desc: '25% more damage and a wider blast (1.1 squares)',
+     apply: U => { U.dmg = U.dmg.map(v => v * 1.25); U.splash = 1.1; }},
+    {id: 'fo', name: 'Forward observer', cost: 5, desc: 'Range 11 squares',
+     apply: U => { U.rng = Math.max(U.rng, 11); }},
+    {id: 'rapid', name: 'Rapid-fire drill', cost: 5, desc: 'A shell every 2 seconds instead of 3',
+     apply: U => { U.cd *= 2 / 3; }},
+  ],
+  at: [
+    {id: 'tungsten', name: 'Tungsten shot', cost: 5, desc: '30% more damage to armor',
+     apply: U => { U.dmg[1] *= 1.3; U.dmg[2] *= 1.3; }},
+    {id: 'shield', name: 'Gun shields', cost: 5, desc: 'Take 30% less damage',
+     apply: U => { U.readyHit *= 0.7; U.moveHit *= 0.7; }},
+    {id: 'carriage', name: 'Light carriage', cost: 10, desc: 'Moves twice as fast, sets up in 1 second',
+     apply: U => { U.spd *= 2; U.setup = 1; }},
+  ],
+  car: [
+    {id: 'autocannon', name: 'Autocannon', cost: 5, desc: '2× damage to armored cars, 3× to tanks',
+     apply: U => { U.dmg[1] *= 2; U.dmg[2] *= 3; }},
+    {id: 'plating', name: 'Extra plating', cost: 5, desc: '30% more health, 10% slower',
+     apply: U => { U.hp *= 1.3; U.spd *= 0.9; }},
+    {id: 'sloped', name: 'Sloped armor', cost: 5, desc: 'Take 15% less damage',
+     apply: U => { U.moveHit *= 0.85; U.readyHit *= 0.85; }},
+  ],
+  med: [
+    {id: 'longgun', name: 'Long-barrel gun', cost: 10, desc: '30% more damage to armor, range +0.5',
+     apply: U => { U.dmg[1] *= 1.3; U.dmg[2] *= 1.3; U.rng += 0.5; }},
+    {id: 'skirts', name: 'Armor skirts', cost: 5, desc: '20% more health',
+     apply: U => { U.hp *= 1.2; }},
+    {id: 'he', name: 'HE shells', cost: 5, desc: 'Wider blast around each shot (0.9 squares)',
+     apply: U => { U.splash = 0.9; }},
+  ],
+  hvy: [
+    {id: 'thick', name: 'Thicker armor', cost: 10, desc: '25% more health',
+     apply: U => { U.hp *= 1.25; }},
+    {id: 'engine', name: 'Improved engine', cost: 5, desc: 'Speed 0.8 squares a second',
+     apply: U => { U.spd = Math.max(U.spd, 0.8); }},
+    {id: 'hvgun', name: 'High-velocity gun', cost: 25, desc: 'Range +1.5, 20% more damage to armor',
+     apply: U => { U.rng += 1.5; U.dmg[1] *= 1.2; U.dmg[2] *= 1.2; }},
+  ],
+};
+const upgradeOf = (t, id) => UPGRADES[t].find(u => u.id === id);
+// a card's own stats: the unit's stats with that card's upgrades applied
+function cardStats(card) {
+  const U = JSON.parse(JSON.stringify(UNITS[card.t]));
+  U.prefer = UNITS[card.t].prefer;
+  (card.ups || []).forEach(u => upgradeOf(card.t, u.id).apply(U));
+  return U;
+}
+
+const DEFAULTS = {
+  mpPerArmy: 10,       // manpower (MP) per army on the map
+  moraleStart: 100,    // each side's morale at the start of a battle
+  stakeBase: 20,       // morale at stake each round = stakeBase + stakePerRound × the round number (25, 30, 35...)
+  stakePerRound: 5,
+  minPlacePct: 15,     // each round a side must place at least this % of its army's MP (or all it has left)
+  feePct: 25,          // withdraw fee, % of the card's price
+  reinfMp0: 0, reinfRound0: 3,   // reinforcements for you: this much MP arrives before this round (0 MP = none)
+  reinfMp1: 0, reinfRound1: 3,   // ...and for the computer
+  upMult2: 1.5,        // a card's second upgrade costs this × its listed price
+  upMult3: 2,          // a card's third upgrade costs this × its listed price
+  roundTime: 180,      // seconds of battle per round before time runs out (a safety cap; battles rarely get near it)
+  aiLevel: 1,
+  aiRetreatMorale: 40, // the computer only thinks about retreating once its morale is this low (or both have broken)          // computer player: 1 = thinks ahead (tries plans out), 0 = simple
+  price_rif: 10, price_mg: 15, price_mort: 15, price_at: 40, price_car: 20, price_med: 40, price_hvy: 60,
+};
+
+const price = (S, t) => S['price_' + t];
+const perUnitWorth = (S, t) => price(S, t) / UNITS[t].count;
+
+// where each soldier/gun of a card starts, inside its square
+function spawnOffsets(t) {
+  if (t === 'rif') return [[-0.27,-0.18],[0,-0.18],[0.27,-0.18],[-0.27,0.18],[0,0.18],[0.27,0.18]];
+  if (UNITS[t].count === 2) return [[-0.22,0],[0.22,0]];
+  return [[0,0]];
+}
+// side 0 (you) is at the bottom, side 1 (computer) at the top
+const zoneRows = side => side === 0 ? [FIELD.H - FIELD.ZONE, FIELD.H - 1] : [0, FIELD.ZONE - 1];
+const inZone = (side, c, r) => c >= 0 && c < FIELD.W && r >= zoneRows(side)[0] && r <= zoneRows(side)[1];
+
+function cardEntities(card) {
+  return spawnOffsets(card.t).map(([dx, dy], i) => ({
+    side: card.side, t: card.t, card: card.id, slot: i,
+    x: card.c + 0.5 + dx, y: card.r + 0.5 + (card.side === 0 ? dy : -dy),
+  }));
+}
+
+// ---------- the fight ----------
+// unit states: 'move' (standing, running), 'setup' (dropping prone / setting up the gun),
+// 'ready' (prone or set up, firing), 'pack' (getting up / packing the gun to move again)
+function newBattle(cards, S) {
+  const B = {S, time: 0, ents: [], shells: [], fx: [], over: false, result: null, nextId: 1};
+  cards.forEach(cd => { const U = cardStats(cd), worth = (price(S, cd.t) + (cd.upSpent || 0)) / UNITS[cd.t].count; cardEntities(cd).forEach(e => {
+    // first-shot delay depends only on the unit's place in its card, so mirrored armies are identical
+    B.ents.push({id: B.nextId++, ...e, U, worth, hp: U.hp, maxHp: U.hp, cd: 0.3 + e.slot * 0.07, tgt: null, retarget: 0,
+      face: e.side === 0 ? -Math.PI / 2 : Math.PI / 2, alive: true, state: U.setup ? 'move' : 'ready', timer: 0});
+  }); });
+  return B;
+}
+
+const DT = 0.1;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const armorOf = o => o.U.armor;
+const hitMult = o => { const U = o.U; return o.state === 'ready' || o.state === 'setup' && o.timer < U.setup / 2 ? U.readyHit : U.moveHit; };
+const canFireAt = (U, d) => d <= U.rng && !(U.minRng && d < U.minRng);
+// some units carry a second, close-range weapon (riflemen's grenades and charges against vehicles,
+// mortar crews' rifles against anyone who gets too close). It is used when it does clearly more damage,
+// or when the main weapon can't fire.
+const prefersClose = (U, T) => U.close && U.close.dmg[armorOf(T)] > U.dmg[armorOf(T)] * 1.5;
+function weaponAt(U, T, d) {
+  if (prefersClose(U, T)) return d <= U.close.rng ? 'close' : null;
+  if (canFireAt(U, d)) return 'main';
+  if (U.close && d <= U.close.rng) return 'close';
+  return null;
+}
+const wantRng = (U, T) => prefersClose(U, T) ? U.close.rng : U.rng;
+
+function pickTarget(B, e) {
+  const U = e.U;
+  const settled = e.state === 'ready' || e.state === 'setup';
+  let best = null, bs = Infinity;
+  for (const o of B.ents) {
+    if (!o.alive || o.side === e.side) continue;
+    const d = dist(e, o);
+    let s = d;
+    s -= (U.prefer[o.t] || 0);                                   // role: what this unit is built to hunt
+    const eff = Math.max(U.dmg[armorOf(o)], U.close ? U.close.dmg[armorOf(o)] : 0) / Math.max(...U.dmg);
+    if (eff < 0.1) s += U.avoidArmor ? 50 : 4;                   // pointless targets last
+    if (U.minRng && d < U.minRng) s += 100;                      // mortars can't hit things too close
+    if (settled && !weaponAt(U, o, d)) s += 3;                     // a set-up gun keeps firing at what it can reach
+    s = Math.round(s * 1000) / 1000;                             // ignore rounding noise so ties break the same way for both sides
+    const dx = best ? Math.round((o.x - best.x) * 1000) : 0;
+    if (s < bs || (s === bs && (dx < 0 || dx === 0 && o.slot < best.slot))) { bs = s; best = o; }
+  }
+  return best;
+}
+
+function hit(B, target, amount) {
+  if (amount > 0) B.pending.push([target, amount]);
+}
+
+function splashAt(B, x, y, U, fromSide, radius, primary) {
+  for (const o of B.ents) {
+    if (!o.alive || o.side === fromSide) continue;
+    const d = Math.hypot(o.x - x, o.y - y);
+    const dm = U.dmg[armorOf(o)];
+    if (o === primary) hit(B, o, U.direct && armorOf(o) === 0 && !o.U.crew ? Math.max(dm, U.direct) : dm);   // a shell's direct hit kills a rifleman outright (gun crews are sheltered by their gun)
+    else if (d <= radius) hit(B, o, dm * (d < 0.35 ? 1 : 0.6));
+  }
+}
+
+function step(B) {
+  if (B.over) return;
+  const S = B.S;
+  B.pending = [];
+  B.time = Math.round((B.time + DT) * 1000) / 1000;
+  // landing shells
+  for (const sh of B.shells) {
+    if (!sh.done && B.time >= sh.land) {
+      sh.done = true;
+      const U = sh.U;
+      splashAt(B, sh.x, sh.y, U, sh.side, U.splash, null);
+      B.fx.push({k: 'boom', x: sh.x, y: sh.y, r: U.splash, t0: B.time});
+    }
+  }
+  B.shells = B.shells.filter(s => !s.done);
+  // everyone decides from the same picture: positions are applied after all decisions
+  const moves = [];
+  for (const e of B.ents) {
+    if (!e.alive) continue;
+    const U = e.U;
+    e.cd -= DT; e.retarget -= DT;
+    if (!e.tgt || !e.tgt.alive || e.retarget <= 0) { e.tgt = pickTarget(B, e); e.retarget = 0.6; }
+    const T = e.tgt;
+    if (e.state === 'setup' || e.state === 'pack') {
+      e.timer -= DT;
+      if (e.timer <= 1e-9) e.state = e.state === 'setup' ? 'ready' : 'move';
+      continue;
+    }
+    if (!T) continue;
+    const d = dist(e, T);
+    const wpn = weaponAt(U, T, d), inRange = !!wpn;
+    if (U.setup) {
+      if (e.state === 'move' && inRange) { e.state = 'setup'; e.timer = U.setup; continue; }
+      if (e.state === 'ready' && !inRange) { e.state = 'pack'; e.timer = U.pack; continue; }
+    }
+    e.face = Math.atan2(T.y - e.y, T.x - e.x);
+    if (inRange && e.state === 'ready') {
+      if (e.cd <= 0 && wpn === 'close') {
+        e.cd = U.close.cd;
+        hit(B, T, U.close.dmg[armorOf(T)]);
+        B.fx.push({k: 'shot', x: e.x, y: e.y, tx: T.x, ty: T.y, t: e.t, close: true, side: e.side, t0: B.time});
+      } else if (e.cd <= 0) {
+        e.cd = U.cd;
+        if (U.shell) {
+          B.shells.push({x: T.x, y: T.y, fx: e.x, fy: e.y, side: e.side, t: e.t, U, t0: B.time, land: B.time + 1.2});
+        } else {
+          if (U.splash && armorOf(T) === 0) splashAt(B, T.x, T.y, U, e.side, U.splash, T); else hit(B, T, U.dmg[armorOf(T)]);
+          B.fx.push({k: 'shot', x: e.x, y: e.y, tx: T.x, ty: T.y, t: e.t, side: e.side, t0: B.time});
+        }
+      }
+    }
+    if (!inRange && (e.state === 'move' || !U.setup)) {
+      const m = Math.min(U.spd * DT, d - wantRng(U, T) + 0.05);
+      moves.push([e, Math.cos(e.face) * m, Math.sin(e.face) * m]);
+    }
+  }
+  for (const [e, dx, dy] of moves) { e.x += dx; e.y += dy; }
+  // all damage this tick lands together
+  for (const [o, amt] of B.pending) {
+    if (!o.alive) continue;
+    o.hp -= amt * hitMult(o);   // standing/moving units take more, prone or dug-in ones less
+  }
+  for (const o of B.ents) if (o.alive && o.hp <= 0) { o.alive = false; o.hp = 0; B.fx.push({k: 'dead', x: o.x, y: o.y, side: o.side, t0: B.time}); }
+  // keep units from piling onto each other (each pair pushed apart equally)
+  const live = B.ents.filter(e => e.alive);
+  const push = live.map(() => [0, 0]);
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    const a = live[i], b = live[j];
+    const min = a.U.r + b.U.r;
+    let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d < min) {
+      if (d < 1e-6) { dx = 0.01; dy = 0; d = 0.01; }
+      const p = (min - d) / 2;
+      // set-up guns and prone soldiers hold their ground; moving units give way
+      const wa = live[i].state === 'move' ? 1 : 0.2, wb = live[j].state === 'move' ? 1 : 0.2;
+      push[i][0] -= dx / d * p * wa; push[i][1] -= dy / d * p * wa;
+      push[j][0] += dx / d * p * wb; push[j][1] += dy / d * p * wb;
+    }
+  }
+  live.forEach((e, i) => {
+    e.x = Math.max(0.1, Math.min(FIELD.W - 0.1, e.x + push[i][0]));
+    e.y = Math.max(0.1, Math.min(FIELD.H - 0.1, e.y + push[i][1]));
+  });
+  B.fx = B.fx.filter(f => B.time - f.t0 < 1.2);
+  // finished?
+  const alive = [0, 1].map(s => B.ents.some(e => e.alive && e.side === s));
+  if ((!alive[0] || !alive[1]) && !B.shells.length) finish(B, !alive[0] && !alive[1] ? 'both' : alive[0] ? 0 : 1);
+  else if (alive[0] && alive[1] && B.time >= S.roundTime - 1e-9 && !B.shells.length) finish(B, 'time');
+}
+
+function runToEnd(B) { let n = 0; while (!B.over && n++ < 100000) step(B); return B.result; }
+// result: who won the round and what each side lost on the field (for the round report only)
+function finish(B, winner) {
+  B.over = true;
+  const R = {winner, lost: [{}, {}], survivorsWorth: [0, 0], time: B.time};
+  for (const e of B.ents) {
+    if (!e.alive) R.lost[e.side][e.t] = (R.lost[e.side][e.t] || 0) + 1;
+    else R.survivorsWorth[e.side] += e.worth;   // includes the card's upgrades
+  }
+  B.result = R;
+}
+
+// ---------- the round-by-round economy (manpower and morale) ----------
+// Each side brings its armies × mpPerArmy manpower (MP). Placing units and buying upgrades commits MP
+// to the battle; unplaced MP is the reserve. Every unit comes back at full strength each round.
+// Each side has a morale bar. Each round, stakePerRound × the round number of morale is at stake,
+// split between the two sides by the share of its own units each lost. A side at 0 morale loses the
+// battle; if both reach 0 in the same round, one last Blitzkrieg round (no morale at stake) decides it.
+// Every round each side must place at least minPlacePct of its army's MP (or all it has left).
+// After the battle each side gets back its reserve plus its placed units' MP × its remaining morale.
+function newGame(armies, S) {
+  const G = {S, round: 0, phase: 'deploy', nextCard: 1, cards: [], log: [], over: false, winner: null,
+    blitz: false, blitzNext: false, endReason: null, home: null, retreater: null,
+    sides: armies.map(a => ({startArmies: a, startMp: a * S.mpPerArmy, armyMp: a * S.mpPerArmy, mp: a * S.mpPerArmy,
+      spent: 0, morale: S.moraleStart, placedNow: 0, committedNow: 0, reinforced: 0, reinfNow: 0}))};
+  startRound(G);
+  return G;
+}
+const cheapestUnit = S => Math.min(...UNIT_ORDER.map(t => price(S, t)));
+// morale at stake this round (none in a Blitzkrieg round)
+const stakeFor = (S, round) => (S.stakeBase || 0) + S.stakePerRound * round;
+const stake = G => G.blitz ? 0 : stakeFor(G.S, G.round);
+const moralePct = (G, s) => G.sides[s].morale / G.S.moraleStart;
+// the least MP side s must place this round: minPlacePct of its army's MP (reinforcements count), or all it has left
+const minPlace = (G, s) => G.blitz ? 0 : Math.min(G.sides[s].mpAtStart, Math.ceil(G.S.minPlacePct * G.sides[s].armyMp / 100 - 1e-9));
+// how much more it still has to place; nothing once it can't afford even the cheapest unit
+const minLeft = (G, s) => G.sides[s].mp < cheapestUnit(G.S) ? 0 : Math.max(0, minPlace(G, s) - G.sides[s].committedNow);
+const minMet = (G, s) => minLeft(G, s) <= 0;
+// what goes back to the map: the reserve, plus placed units' MP × remaining morale (MP, and armies of mpPerArmy)
+const armiesLeft = (G, s) => Math.round((G.home ? G.home[s] : G.sides[s].mp) / G.S.mpPerArmy * 10) / 10;
+// cost of an upgrade for a card: dearer for its second and third upgrade
+function upgradeCost(G, card, id) {
+  const n = (card.ups || []).length, m = n === 0 ? 1 : n === 1 ? G.S.upMult2 : G.S.upMult3;
+  return Math.ceil(upgradeOf(card.t, id).cost * m / 5 - 1e-9) * 5;
+}
+function canUpgrade(G, s, card, id) {
+  return !G.over && G.phase === 'deploy' && card.side === s && !(card.ups || []).some(u => u.id === id) && G.sides[s].mp >= upgradeCost(G, card, id);
+}
+function buyUpgrade(G, s, card, id) {
+  if (!canUpgrade(G, s, card, id)) return false;
+  const c = upgradeCost(G, card, id);
+  commit(G, s, c);
+  card.ups = [...(card.ups || []), {id, round: G.round, cost: c}];
+  card.upSpent = (card.upSpent || 0) + c;
+  return true;
+}
+const withdrawFee = (G, card) => Math.ceil(price(G.S, card.t) * G.S.feePct / 100);
+const cardAt = (G, c, r) => G.cards.find(k => k.c === c && k.r === r);
+const cardWorth = (G, k) => price(G.S, k.t) + (k.upSpent || 0);
+const fieldWorthOf = (G, s) => G.cards.reduce((a, k) => a + (k.side === s ? cardWorth(G, k) : 0), 0);
+// what `viewer` can see of side s's field: cards placed this round by the other side are still hidden
+// (and upgrades bought this round on older cards are hidden too)
+const fieldWorthSeen = (G, s, viewer) => G.cards.reduce((a, k) => {
+  if (k.side !== s) return a;
+  if (k.side === viewer) return a + cardWorth(G, k);
+  if (k.round >= G.round) return a;
+  return a + price(G.S, k.t) + (k.ups || []).filter(u => u.round < G.round).reduce((b, u) => b + u.cost, 0);
+}, 0);
+const spend = (G, s, v) => { G.sides[s].mp -= v; G.sides[s].spent += v; };
+// MP placed on the field this round (units and upgrades) counts towards the minimum
+const commit = (G, s, v) => { spend(G, s, v); G.sides[s].committedNow += v; };
+
+function startRound(G) {
+  G.round++;
+  G.phase = 'deploy';
+  G.blitz = G.blitzNext;
+  G.sides.forEach((sd, s) => {
+    // reinforcements arrive before the round set for them
+    const rm = G.S['reinfMp' + s] || 0, rr = G.S['reinfRound' + s] || 0;
+    sd.reinfNow = rm > 0 && G.round === rr ? rm : 0;
+    sd.mp += sd.reinfNow; sd.armyMp += sd.reinfNow; sd.reinforced += sd.reinfNow;
+    sd.placedNow = 0; sd.committedNow = 0; sd.mpAtStart = sd.mp;
+  });
+}
+function canPlace(G, s, t, c, r) {
+  if (G.over || !inZone(s, c, r) || cardAt(G, c, r)) return false;
+  return G.sides[s].mp >= price(G.S, t);
+}
+function place(G, s, t, c, r) {
+  if (!canPlace(G, s, t, c, r)) return null;
+  const card = {id: G.nextCard++, side: s, t, c, r, round: G.round};
+  G.cards.push(card);
+  commit(G, s, price(G.S, t)); G.sides[s].placedNow++;
+  return card;
+}
+// a card placed this round can be taken back for a full refund
+function unplace(G, card) {
+  if (card.round !== G.round) return false;
+  G.cards = G.cards.filter(k => k !== card);
+  commit(G, card.side, -cardWorth(G, card)); G.sides[card.side].placedNow--;
+  return true;
+}
+// take back a card from an earlier round: a fee, nothing refunded
+function withdraw(G, card) {
+  if (card.round === G.round) return false;
+  const fee = withdrawFee(G, card);
+  if (G.sides[card.side].mp < fee) return false;
+  spend(G, card.side, fee);
+  G.cards = G.cards.filter(k => k !== card);
+  return true;
+}
+// the battle is over: each side takes home its reserve plus its placed units' MP × its remaining morale.
+// After a Blitzkrieg both sides' morale is 0: the winner takes home its reserve + 1 MP to hold the ground.
+function endBattle(G, winner, reason) {
+  G.over = true; G.winner = winner; G.phase = 'over'; G.endReason = reason;
+  G.home = G.sides.map((sd, s) => reason === 'blitz' ? sd.mp + (s === winner ? 1 : 0)
+    : sd.mp + Math.round(fieldWorthOf(G, s) * moralePct(G, s)));
+  G.home[winner] = Math.max(1, G.home[winner]);   // someone has to hold the ground
+}
+// after a round: split the morale at stake by the share of its own units (by MP) each side lost
+function applyResult(G, R) {
+  const field = [0, 1].map(s => fieldWorthOf(G, s));
+  const share = [0, 1].map(s => field[s] > 0 ? Math.max(0, Math.min(1, 1 - R.survivorsWorth[s] / field[s])) : 1);
+  const st = stake(G), tot = share[0] + share[1];
+  const part = [0, 1].map(s => Math.round((tot > 0 ? st * share[s] / tot : st / 2) * 10) / 10);
+  // who did better: the side that lost the smaller share (on a tie, the round's winner, if any)
+  const better = share[0] < share[1] - 1e-9 ? 0 : share[1] < share[0] - 1e-9 ? 1 : R.winner === 0 || R.winner === 1 ? R.winner : null;
+  G.log.push({round: G.round, R, field, share, part, stake: st, blitz: G.blitz, better,
+    mp: G.sides.map(sd => sd.mp), morale: G.sides.map((sd, s) => Math.max(0, Math.round((sd.morale - part[s]) * 10) / 10))});
+  G.phase = 'result';
+  if (G.blitz) {
+    // Blitzkrieg: the round's winner wins the battle; if nobody won it, the side that lost the smaller share
+    let w = R.winner === 0 || R.winner === 1 ? R.winner : better;
+    if (w === null) w = rng(G.round * 7919 + field[0] * 31 + field[1])() < 0.5 ? 0 : 1;   // a dead heat: toss a coin
+    endBattle(G, w, 'blitz');
+    return;
+  }
+  G.sides.forEach((sd, s) => { sd.morale = G.log[G.log.length - 1].morale[s]; });
+  const broken = G.sides.map(sd => sd.morale <= 0);
+  if (broken[0] && broken[1]) G.blitzNext = true;
+  else if (broken[0] || broken[1]) endBattle(G, broken[0] ? 1 : 0, 'morale');
+}
+// either side can retreat between rounds: the battle is over and the other side holds the ground
+function retreat(G, s) {
+  if (G.over || G.phase !== 'result') return false;
+  G.retreater = s;
+  endBattle(G, 1 - s, 'retreat');
+  return true;
+}
+
+
+// ================= Warsea Conquest battle tester: computer player =================
+// Decides at the start of each round, looking only at units already on the field
+// (so it can't see what you place this round, just as you can't see its new cards).
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+
+// what each unit beats head-on, from the balance simulations (the computer uses this to pick counters)
+const BEATS = {rif: ['at'], mg: ['rif', 'at'], mort: ['rif', 'mg', 'at'], at: ['med', 'hvy'],
+               car: ['rif', 'mg', 'mort', 'at'], med: ['rif', 'mg', 'mort', 'car'], hvy: ['rif', 'mg', 'mort', 'car', 'med']};
+const beats = (a, b) => BEATS[a].includes(b);
+// where each unit likes to stand: rows counted from the front of the zone
+const ROWS = {rif: [0, 1], car: [0, 2], med: [0, 1], hvy: [0, 1], mg: [1, 2], at: [1, 2], mort: [3, 4]};
+// computer "habits" for testing; the normal opponent has none
+const PERSONAS = {
+  normal: {},
+  armor:  {med: 0.8, hvy: 0.8, car: 0.3},
+  swarm:  {rif: 1.0, mg: 0.6},
+  guns:   {mort: 0.8, at: 0.8, mg: 0.4},
+};
+
+// the enemy's cards placed this round are still hidden, so only older ones count
+const seen = (G, k, s) => k.side === s || k.round < G.round;
+function fieldWorth(G, side, viewer) {
+  const w = {}; UNIT_ORDER.forEach(t => w[t] = 0);
+  G.cards.forEach(k => { if (k.side === side && seen(G, k, viewer)) w[k.t] += price(G.S, k.t); });
+  return w;
+}
+
+// how much the computer wants each unit right now
+function wants(G, s, R, persona) {
+  const me = fieldWorth(G, s, s), foe = fieldWorth(G, 1 - s, s);
+  const bias = PERSONAS[persona || 'normal'] || {};
+  const w = {};
+  for (const t of UNIT_ORDER) {
+    let v = 1 - me[t] * 0.015;
+    for (const f of UNIT_ORDER) {
+      if (beats(t, f)) v += foe[f] * 0.05;
+      if (beats(f, t)) v -= foe[f] * 0.04;
+    }
+    w[t] = v + (bias[t] || 0);
+  }
+  if (G.round === 1) { w.rif += 0.5; w.med += 0.3; }
+  for (const k in w) w[k] = Math.max(0.05, w[k]) * (0.7 + R() * 0.6);
+  return w;
+}
+
+function placeSpot(G, s, t, R) {
+  const [r0, r1] = zoneRows(s);
+  const front = s === 0 ? r0 : r1, dir = s === 0 ? 1 : -1;  // dir: from front towards back
+  const pref = ROWS[t];
+  // aim at the columns where the enemy units this one beats are
+  const foe = G.cards.filter(k => k.side !== s && seen(G, k, s));
+  const want = foe.filter(k => beats(t, k.t));
+  const aimCol = want.length ? want.reduce((a, k) => a + k.c, 0) / want.length + 0.5 : 2 + R() * (FIELD.W - 4);
+  let best = null, bs = Infinity;
+  for (let c = 0; c < FIELD.W; c++) for (let row = 0; row < FIELD.ZONE; row++) {
+    const r = front + dir * row;
+    if (cardAt(G, c, r)) continue;
+    let sc = Math.abs(c + 0.5 - aimCol) + R() * 1.5;
+    sc += row < pref[0] ? (pref[0] - row) * 2 : row > pref[1] ? (row - pref[1]) * 1.2 : 0;
+    if (sc < bs) { bs = sc; best = [c, r]; }
+  }
+  return best;
+}
+
+// how much MP the computer is willing to spend this round
+function aiBudget(G, s, R) {
+  const sd = G.sides[s], me = fieldWorthOf(G, s), foe = fieldWorthSeen(G, 1 - s, s);
+  const last = G.log[G.log.length - 1];
+  if (!last) return Math.min(sd.mp, Math.max(30, Math.round(sd.startMp * (0.3 + R() * 0.2))));   // opening round
+  if (last.R.winner === s) return R() < 0.25 ? Math.min(sd.mp, 20) : 0;                             // won: usually sit tight
+  // lost or drew: spend enough to get ahead of what the enemy has on the field
+  return Math.min(sd.mp, Math.max(20, Math.round((foe - me) * (1.1 + R() * 0.3) + 15)));
+}
+// after doing worse in a round: retreat if catching up would cost more than what's left
+function aiRetreatsSimple(G, s) {
+  const last = G.log[G.log.length - 1];
+  if (!last || last.better !== 1 - s) return false;
+  if (!G.blitzNext && G.sides[s].morale > (G.S.aiRetreatMorale ?? 40)) return false;
+  const gap = fieldWorthOf(G, 1 - s) - fieldWorthOf(G, s);
+  return gap > G.sides[s].mp * 0.5 && G.sides[s].morale < G.sides[1 - s].morale * 1.5;
+}
+
+function aiDeploySimple(G, s, seed, persona) {
+  const R = rng(seed * 7919 + G.round * 104729 + s);
+  const sd = G.sides[s];
+  const stopAt = sd.mp - Math.max(minPlace(G, s), G.blitz ? sd.mp : aiBudget(G, s, R));   // keep this much back
+  let guard = 0;
+  while (guard++ < 30) {
+    const w = wants(G, s, R, persona);
+    const opts = UNIT_ORDER.filter(t => price(G.S, t) <= sd.mp - stopAt);
+    if (!opts.length) break;
+    const t = opts.reduce((a, b) => w[b] > w[a] ? b : a);
+    const spot = placeSpot(G, s, t, R);
+    if (!spot) break;
+    place(G, s, t, spot[0], spot[1]);
+  }
+  aiUpgrade(G, s, R, stopAt);
+  aiTopUp(G, s, R, persona);
+}
+// make sure the round's minimum is placed: add units it wants until it is
+function aiTopUp(G, s, R, persona) {
+  for (let guard = 0; guard < 40 && !minMet(G, s); guard++) {
+    const w = wants(G, s, R, persona), sd = G.sides[s];
+    const opts = UNIT_ORDER.filter(t => price(G.S, t) <= sd.mp);
+    if (!opts.length) return;
+    // prefer units that don't overshoot the minimum by much
+    const need = minLeft(G, s);
+    const t = opts.reduce((a, b) => w[b] / (1 + Math.max(0, price(G.S, b) - need) / 20) > w[a] / (1 + Math.max(0, price(G.S, a) - need) / 20) ? b : a);
+    const spot = placeSpot(G, s, t, R);
+    if (!spot) return;
+    place(G, s, t, spot[0], spot[1]);
+  }
+}
+// spend what's left of this round's budget on upgrades, best value first: dear cards, cheap upgrades
+function aiUpgrade(G, s, R, stopAt) {
+  for (let guard = 0; guard < 20; guard++) {
+    let best = null, bs = 0;
+    for (const k of G.cards) {
+      if (k.side !== s) continue;
+      for (const u of UPGRADES[k.t]) {
+        if (!canUpgrade(G, s, k, u.id)) continue;
+        const c = upgradeCost(G, k, u.id);
+        if (G.sides[s].mp - c < stopAt) continue;
+        const v = price(G.S, k.t) / c * (0.6 + R() * 0.8);
+        if (v > bs) { bs = v; best = [k, u.id]; }
+      }
+    }
+    if (!best || bs < 1.2) return;
+    buyUpgrade(G, s, best[0], best[1]);
+  }
+}
+
+
+// ---------- smarter computer: tries plans out in its head ----------
+// The computer makes a handful of possible plans (which units, where, which upgrades), then plays
+// each one out against what it can see of your army, plus a guess at what you might add this round.
+// It picks the cheapest plan that wins clearly; if nothing wins, the best one. It only uses what a
+// player could see: your cards from earlier rounds, their old upgrades, and your MP at the round's start.
+const cloneCard = k => ({...k, ups: [...(k.ups || [])]});
+// one possible plan for side s: new cards and upgrades worth up to `budget` MP; `field` = cards already there (as s sees them)
+function makePlan(G, s, budget, R, persona, field, slots) {
+  const S = G.S, plan = {cards: [], ups: [], cost: 0};
+  const taken = new Set(G.cards.filter(k => k.side === s).map(k => k.c + ',' + k.r));
+  const foe = field.filter(k => k.side !== s), mine = field.filter(k => k.side === s);
+  const worth = list => { const w = {}; UNIT_ORDER.forEach(t => w[t] = 0); list.forEach(k => w[k.t] += price(S, k.t)); return w; };
+  const bias = PERSONAS[persona || 'normal'] || {}, fw = worth(foe);
+  let left = budget, id = -1;
+  for (let n = 0; n < slots; n++) {
+    const me = worth([...mine, ...plan.cards]);
+    const opts = UNIT_ORDER.filter(t => price(S, t) <= left);
+    if (!opts.length) break;
+    // stop early sometimes, so plans of different sizes get tried
+    if (plan.cards.length && R() < 0.12) break;
+    const w = {};
+    for (const t of opts) {
+      let v = 1 - me[t] * (S.aiK1 ?? 0.012);
+      for (const f of UNIT_ORDER) { if (beats(t, f)) v += fw[f] * (S.aiK2 ?? 0.02); if (beats(f, t)) v -= fw[f] * (S.aiK2 ?? 0.02) * 0.75; }
+      w[t] = Math.max(0.05, v + (bias[t] || 0)) * (0.4 + R() * (S.aiK3 ?? 2));
+    }
+    const t = opts.reduce((a, b) => w[b] > w[a] ? b : a);
+    const spot = planSpot(G, s, t, R, foe, taken);
+    if (!spot) break;
+    taken.add(spot[0] + ',' + spot[1]);
+    plan.cards.push({id: id--, side: s, t, c: spot[0], r: spot[1], round: G.round, ups: [], upSpent: 0});
+    left -= price(S, t); plan.cost += price(S, t);
+  }
+  // upgrades with what's left: on new and old cards, now and then
+  const pool = [...mine.filter(k => k.round !== undefined), ...plan.cards];
+  for (let g = 0; g < 6 && pool.length && R() < 0.75; g++) {
+    const k = pool[Math.floor(R() * pool.length)], u = UPGRADES[k.t][Math.floor(R() * 3)];
+    if (k.ups.some(x => x.id === u.id)) continue;
+    const n = k.ups.length, c = Math.ceil(u.cost * (n === 0 ? 1 : n === 1 ? S.upMult2 : S.upMult3) / 5 - 1e-9) * 5;
+    if (c > left) continue;
+    k.ups.push({id: u.id, round: G.round, cost: c}); k.upSpent = (k.upSpent || 0) + c;
+    plan.ups.push([k, u.id]); left -= c; plan.cost += c;
+  }
+  return plan;
+}
+// where to put a unit in a plan: near the columns of what it beats, or a spread-out guess; some randomness
+function planSpot(G, s, t, R, foe, taken) {
+  const [r0, r1] = zoneRows(s), front = s === 0 ? r0 : r1, dir = s === 0 ? 1 : -1, pref = ROWS[t];
+  const want = foe.filter(k => beats(t, k.t));
+  const aim = want.length && R() < 0.75 ? want[Math.floor(R() * want.length)].c + 0.5 + (R() - 0.5) * 3 : 1 + R() * (FIELD.W - 2);
+  let best = null, bs = Infinity;
+  for (let c = 0; c < FIELD.W; c++) for (let row = 0; row < FIELD.ZONE; row++) {
+    const r = front + dir * row;
+    if (taken.has(c + ',' + r)) continue;
+    let sc = Math.abs(c + 0.5 - aim) + R() * 1.5;
+    sc += row < pref[0] ? (pref[0] - row) * 2 : row > pref[1] ? (row - pref[1]) * 1.2 : 0;
+    if (sc < bs) { bs = sc; best = [c, r]; }
+  }
+  return best;
+}
+// what side s can see of the field: its own cards, and the other side's older cards with their older upgrades
+function visibleField(G, s) {
+  return G.cards.filter(k => seen(G, k, s)).map(k => {
+    const c = cloneCard(k);
+    if (k.side !== s) { c.ups = c.ups.filter(u => u.round < G.round); c.upSpent = c.ups.reduce((a, u) => a + u.cost, 0); }
+    return c;
+  });
+}
+// a guess at how much the other side adds this round, from what s can see
+function foeBudgetGuess(G, s) {
+  const f = 1 - s, sd = G.sides[f], last = G.log[G.log.length - 1];
+  const least = minPlace(G, f);
+  if (!last) return Math.max(least, Math.round(sd.mpAtStart * 0.4));
+  if (G.blitz) return sd.mpAtStart;
+  if (last.better === f) return least;
+  const gap = fieldWorthSeen(G, s, f) - fieldWorthSeen(G, f, s);   // only cards s can see
+  return Math.min(sd.mpAtStart, Math.max(least, 20, Math.round(gap * 1.2 + 15)));
+}
+// play a plan out: returns a score from s's point of view (win +1, loss -1, plus how much smaller
+// a share of its own units it lost than the other side did: that is what decides the morale split)
+function tryPlan(G, s, field, plan, foePlan) {
+  const cards = field.map(k => k);
+  const all = [...cards, ...plan.cards, ...(foePlan ? foePlan.cards : [])].map((k, i) => ({...k, id: i + 1}));
+  const B = newBattle(all, {...G.S, roundTime: Math.min(G.S.roundTime, 120)});
+  const Rz = runToEnd(B);
+  const fw = [0, 1].map(x => all.reduce((a, k) => a + (k.side === x ? price(G.S, k.t) + (k.upSpent || 0) : 0), 0));
+  const sh = [0, 1].map(x => fw[x] > 0 ? Math.max(0, 1 - Rz.survivorsWorth[x] / fw[x]) : 1);
+  return (Rz.winner === s ? 1 : Rz.winner === 1 - s ? -1 : 0) + (sh[1 - s] - sh[s]);
+}
+// choose this round's plan (cards + upgrades), or nothing
+function smartPlan(G, s, seed, persona) {
+  const R = rng(seed * 7919 + G.round * 104729 + s), sd = G.sides[s], S = G.S;
+  const slots = 99, last = G.log[G.log.length - 1];
+  // how much it is prepared to spend: in the first round a share of its MP; later, up to all of it;
+  // never less than the round's minimum
+  const least = minLeft(G, s);
+  const cap = Math.max(least, !last ? Math.min(sd.mp, Math.round(sd.armyMp * (0.35 + R() * 0.2))) : sd.mp);
+  const levels = [...new Set([0, 0.2, 0.4, 0.6, 0.8, 1].map(f => Math.max(least, Math.round(cap * f))))];
+  const scen = [];   // guesses at what the other side adds
+  const fb = foeBudgetGuess(G, s);
+  const baseField = () => visibleField(G, s);
+  for (let i = 0; i < (fb > 0 ? (S.aiScen ?? 2) : 1); i++) scen.push(fb > 0 ? makePlan(G, 1 - s, fb, R, 'normal', baseField(), 99) : null);
+  const results = [];
+  for (const b of levels) for (let k = 0; k < (b ? 3 : 1); k++) {
+    const field = baseField(), mineIds = new Map(field.filter(c => c.side === s).map(c => [c.id, c]));
+    const plan = makePlan(G, s, b, R, persona, field, slots);
+    let sc = 0, worst = 9;
+    for (const f of scen) { const v = tryPlan(G, s, field, plan, f); sc += v; worst = Math.min(worst, v); }
+    results.push({plan, field, sc: sc / scen.length, worst, cost: plan.cost});
+  }
+  // cheapest plan that wins every guess clearly; else the best-scoring plan
+  const TH = S.aiTh ?? 1.6;
+  const good = results.filter(x => x.worst > TH).sort((a, b) => a.cost - b.cost || b.sc - a.sc);
+  let pick = good.length ? good[0] : results.sort((a, b) => b.sc - a.sc || a.cost - b.cost)[0];
+  // then try small changes to the chosen plan: move a new card, or swap it for another unit
+  for (let it = 0; it < (S.aiIters ?? 25) && pick.plan.cards.length; it++) {
+    const field = baseField(), plan = {cards: pick.plan.cards.map(cloneCard), ups: [], cost: 0};
+    const k = plan.cards[Math.floor(R() * plan.cards.length)];
+    if (R() < 0.5) { const nc = k.c + (R() < 0.5 ? -1 : 1) * (1 + Math.floor(R() * 3)); if (nc < 0 || nc >= FIELD.W || plan.cards.some(o => o.c === nc && o.r === k.r) || G.cards.some(o => o.c === nc && o.r === k.r)) continue; k.c = nc; }
+    else { const t = UNIT_ORDER[Math.floor(R() * UNIT_ORDER.length)]; k.t = t; k.ups = []; k.upSpent = 0; }
+    // keep old-card upgrades from the chosen plan
+    const keep = pick.plan.ups.filter(([c]) => c.id > 0);
+    for (const [c, id] of keep) { const f = field.find(x => x.id === c.id); const u = c.ups.find(x => x.id === id); if (f && u) { f.ups.push(u); f.upSpent = (f.upSpent || 0) + u.cost; plan.ups.push([f, id]); } }
+    plan.cost = plan.cards.reduce((a, c) => a + price(S, c.t) + (c.upSpent || 0), 0) + keep.reduce((a, [c, id]) => a + c.ups.find(x => x.id === id).cost, 0);
+    if (plan.cost > cap) continue;
+    let sc = 0, worst = 9;
+    for (const f of scen) { const v = tryPlan(G, s, field, plan, f); sc += v; worst = Math.min(worst, v); }
+    sc /= scen.length;
+    const better = pick.worst > TH ? (worst > TH && plan.cost < pick.cost) || (worst > TH && plan.cost === pick.cost && sc > pick.sc) : sc > pick.sc || worst > TH;
+    if (better) pick = {plan, field, sc, worst, cost: plan.cost};
+  }
+  return pick;
+}
+function aiDeploy(G, s, seed, persona) {
+  if (G.S.aiLevel === 0) return aiDeploySimple(G, s, seed, persona);
+  const best = smartPlan(G, s, seed, persona);
+  if (!best) return;
+  for (const k of best.plan.cards) {
+    const card = place(G, s, k.t, k.c, k.r);
+    if (card) for (const u of k.ups) buyUpgrade(G, s, card, u.id);
+  }
+  for (const [k, id] of best.plan.ups) {
+    if (k.id < 0) continue;   // new cards handled above
+    const real = G.cards.find(c => c.id === k.id);
+    if (real) buyUpgrade(G, s, real, id);
+  }
+  G.sides[s].aiGuess = best.sc;   // remembered for the retreat decision
+  aiTopUp(G, s, rng(seed * 31 + G.round * 17 + s), persona);
+}
+// after a round: a side that did worse fights on only if some affordable plan beats what it can see,
+// or its morale is well ahead of the other side's
+function aiRetreats(G, s) {
+  if (G.S.aiLevel === 0) return aiRetreatsSimple(G, s);
+  const last = G.log[G.log.length - 1];
+  if (!last || last.better !== 1 - s) return false;           // it did as well or better: fight on
+  const sd = G.sides[s], foe = G.sides[1 - s], R = rng(G.round * 31 + s);
+  // it fights on while its morale holds up, or while it is well ahead of the other side's
+  if (!G.blitzNext && (sd.morale > (G.S.aiRetreatMorale ?? 40) || sd.morale >= foe.morale * 1.5)) return false;
+  let best = null;
+  for (let k = 0; k < 6 && sd.mp >= cheapestUnit(G.S); k++) {
+    const f = visibleField(G, s), plan = makePlan(G, s, sd.mp, R, 'normal', f, 99);
+    const v = tryPlan(G, s, f, plan, null);
+    if (v > 1 && (!best || plan.cost < best.cost)) best = plan;
+  }
+  // retreat when no plan wins, or winning would use up most of what's left
+  return !best || best.cost > sd.mp * 0.7;
+}
+
+
+return {FIELD,ARMOR_NAME,UNITS,UNIT_ORDER,UPGRADES,upgradeOf,DEFAULTS,price,cardEntities,newBattle,step,runToEnd,
+  startRound,canPlace,place,unplace,buyUpgrade,canUpgrade,upgradeCost,minLeft,minMet,minPlace,fieldWorthOf,cardWorth,applyResult,
+  endBattle,aiDeploy,aiTopUp,aiRetreats,stake,stakeFor,moralePct,inZone,zoneRows,cardAt,cheapestUnit,rng};
+})();
+
 // ================= constants =================
 const NS='http://www.w3.org/2000/svg';
 const NF=3, MAX_TURNS=50;
@@ -289,7 +1075,7 @@ function prodOf(g,f){let t=0;g.map.cells.forEach((c,i)=>{if(g.owner[i]===f)t+=ci
 
 // ================= game state =================
 // g.st: armies on the map, one entry per faction per region: {f,c,n} (n in MP). f = -1: neutral garrison.
-// g.links: border battles between armies that crossed paths: [regionA, factionA, regionB, factionB]
+// g.links: border battles (before v0.10.0; always empty now, kept so older code paths stay harmless)
 // g.rally: rally points, city region -> {f, path:[city, ..., rally point]}
 // g.tr: new MP walking a rally path: {f, c (where it is now), n, k (the city whose path it follows)}
 function newGame(map,opts){
@@ -297,14 +1083,14 @@ function newGame(map,opts){
   const players=PCOL.map((p,f)=>cpu&&f>0?{name:p.name+' (CPU)',h:p.h,uid:'ai',ai:true,alive:true}:{name:p.name,h:p.h,uid:null,alive:true});
   const owner=map.cells.map(c=>map.countries[c.c].f);
   const st=[];map.cells.forEach((c,i)=>{if(c.city&&owner[i]<0)st.push({f:-1,c:i,n:garrisonOf(map,i)})});
-  return{v:4,mk:map.key,id:null,map,players,owner,st,links:[],rally:{},tr:[],
+  return{v:4,mk:map.key,id:null,map,players,owner,st,links:[],rally:{},tr:[],bt:{},bp:players.map(()=>({})),
     turn:0,maxTurns:MAX_TURNS,phase:'place',
     place:players.map(()=>[]),orders:players.map(()=>[]),submitted:players.map(()=>false),
     replay:null,log:[{t:0,f:-1,m:'The war begins. Each nation places its '+START_MP+' MP.'}],winners:null,cpu,
     fog:true,seen:players.map(()=>[]),supply:true};
 }
 // the saved game leaves the map out; it's rebuilt from its key
-function stateJSON(g){const {map,vis,...rest}=g;return JSON.stringify(rest)}
+function stateJSON(g){const {map,vis,...rest}=g;return JSON.stringify(rest,(k,v)=>k==='S'&&v===BS?undefined:v)}
 function loadState(str){const g=JSON.parse(str);if(g.v===4)g.map=getMap(g.mk);return g}
 const armyCount=(g,f)=>g.st.reduce((s,a)=>s+(a.f===f?a.n:0),0);
 function glog(g,f,m){g.log.push({t:g.turn,f,m});if(g.log.length>300)g.log.splice(0,g.log.length-300)}
@@ -433,6 +1219,47 @@ function applyRally(g,f,ch){
   }
 }
 
+// ================= morale battles =================
+// A battle is two sides in one region. It fights one round each map turn, on a 20 × 14 field:
+// both sides place units from their MP (at least BS.minPlacePct% of their army each round), the fight
+// plays out by itself, and the morale at stake (20 + 5 × the round) is split by the share of its own
+// units each side lost. A side at 0 morale loses; if both break together, one last Blitzkrieg round
+// decides it. Units come back at full strength every round.
+// On the map, a side's MP in the region = its reserve (not placed yet) + the MP of its placed units.
+// g.bt: region -> {h, fs:[defender, attacker], t0: the turn it began, G: the battle (as in the tester), last: the last round}
+// g.bp: each faction's placements for this turn: region -> {cards:[{t,c,r,ups:[upgrade ids]}], ups:[[card id, upgrade id]]}
+const BS=Object.assign({},AB.DEFAULTS,{aiLevel:0});  // the simple battle computer: the smart one is too slow to run every battle on a phone
+const btOf=(g,h)=>(g.bt||{})[h]||null;
+function btG(b){b.G.S=BS;return b.G}            // the battle's settings are put back each time (they aren't saved)
+function newBattleAt(g,h,fs){
+  g.bt=g.bt||{};
+  const sides=fs.map(f=>{const n=armiesAt(g,h,f);return{startMp:n,armyMp:n,mp:n,mpAtStart:n,spent:0,morale:BS.moraleStart,placedNow:0,committedNow:0,reinforced:0,reinfNow:0}});
+  g.bt[h]={h,fs:fs.slice(),t0:g.turn,G:{round:0,phase:'result',nextCard:1,cards:[],log:[],over:false,winner:null,blitz:false,blitzNext:false,endReason:null,home:null,retreater:null,sides}};
+  return g.bt[h];
+}
+// reserve = the side's MP on the map minus what it has on the field (reinforcements and attrition change it)
+function btSync(g,b){
+  const G=btG(b);
+  b.fs.forEach((f,s)=>{const n=armiesAt(g,b.h,f),fw=AB.fieldWorthOf(G,s);G.sides[s].mp=Math.max(0,n-fw);G.sides[s].armyMp=n});
+  return G;
+}
+// the battle as side s will see it next round, with a draft of placements applied (for the placement screen)
+function btPreview(g,b,s,P){
+  const G=JSON.parse(JSON.stringify(b.G,(k,v)=>k==='S'?undefined:v));G.S=BS;
+  b.fs.forEach((f,k)=>{const n=armiesAt(g,b.h,f),fw=AB.fieldWorthOf(G,k);G.sides[k].mp=Math.max(0,n-fw);G.sides[k].armyMp=n});
+  AB.startRound(G);
+  const bad=P?btApply(G,s,P):0;
+  return{G,bad};
+}
+// put a faction's placements on the field; returns how many couldn't be placed
+function btApply(G,s,P){
+  let bad=0;
+  for(const k of (P&&P.cards)||[]){const c=AB.place(G,s,k.t,k.c,k.r);if(!c){bad++;continue}for(const u of k.ups||[])AB.buyUpgrade(G,s,c,u)}
+  for(const [id,u] of (P&&P.ups)||[]){const c=G.cards.find(x=>x.id===id&&x.side===s);if(!c||!AB.buyUpgrade(G,s,c,u))bad++}
+  return bad;
+}
+const btHuman=(g,f)=>f>=0&&!!g.players[f]&&!g.players[f].ai;
+
 // ================= carrying out orders =================
 function resolveTurn(g){
   const M=g.map,T=g.turn,alive=f=>f>=0&&g.players[f].alive;
@@ -441,7 +1268,8 @@ function resolveTurn(g){
   const frames=[],tx=[];
   const snap=(k,extra)=>frames.push(Object.assign({k,st:normalize(g.st.concat(groups.map(G=>({f:G.f,c:G.c,n:G.n})))).map(a=>[a.f,a.c,a.n]),fl:[]},extra||{}));
   const setOwner=(h,f,fl)=>{if(g.owner[h]!==f){fl.push([h,f]);g.owner[h]=f}};
-  g.rally=g.rally||{};g.tr=g.tr||[];
+  g.rally=g.rally||{};g.tr=g.tr||[];g.bt=g.bt||{};g.links=[];
+  const btLog=[];  // what happened in battles this turn, for the replay
   // gather moving groups; their armies leave their stacks until the end of movement
   const groups=[];
   const avail=new Map();g.st.forEach(a=>{if(a.f>=0)avail.set(a.f+':'+a.c,(avail.get(a.f+':'+a.c)||0)+a.n)});
@@ -457,6 +1285,20 @@ function resolveTurn(g){
       groups.push({f,n,c:o.from,from:o.from,path:o.path.slice(0,r?1:MOVE).map(Number),r,stop:false});
     }
   });
+  // a side that retreats from a battle leaves as a whole: it takes its reserve + its placed units' MP × its
+  // morale. The battle is over and the other side holds the ground (its units come home × its morale too).
+  {const done=new Set();
+   groups.forEach(G=>{if(!G.r)return;const b=btOf(g,G.from);if(!b||!b.fs.includes(G.f))return;
+     const k=G.f+':'+G.from;if(done.has(k)){G.n=0;return}done.add(k);
+     const s=b.fs.indexOf(G.f),Gb=btSync(g,b);AB.endBattle(Gb,1-s,'retreat');
+     const home=b.fs.map((f,x)=>Math.min(armiesAt(g,b.h,f),Gb.home[x]));
+     const a=g.st.find(a=>a.f===G.f&&a.c===G.from);if(a)a.n=home[s];G.n=home[s];
+     const w=g.st.find(a=>a.f===b.fs[1-s]&&a.c===b.h);if(w)w.n=Math.max(1,home[1-s]);
+     const m=`↩ ${PN(g,G.f)} retreats from the battle at ${cname(g,b.h)} with ${home[s]} MP (morale ${Math.round(Gb.sides[s].morale)}). ${PN(g,b.fs[1-s])} holds it with ${Math.max(1,home[1-s])} MP`;
+     glog(g,G.f,m);tx.push(m);if(g.fog){const e=g.log[g.log.length-1];e.hx=[b.h]}
+     btLog.push({h:b.h,fs:b.fs,end:'retreat',w:b.fs[1-s]});
+     delete g.bt[b.h]});
+   for(let i=groups.length-1;i>=0;i--)if(groups[i].n<=0)groups.splice(i,1)}
   // new MP on a rally path take their next step, if the way is clear (they never attack)
   const enemyStart=(h,f)=>g.st.some(a=>a.c===h&&a.f!==f&&a.n>0);
   g.tr=g.tr.filter(t=>{
@@ -506,10 +1348,16 @@ function resolveTurn(g){
        const w=weak.get(k)||{f:G.f,t:G.to,n:0};w.n+=G.n;weak.set(k,w);G.stop=true;G.to=null});
      weak.forEach(w=>{glog(g,w.f,`✋ ${w.n} MP didn't move into ${cname(g,w.t)}: there were enemy armies there, and starting a battle takes ${MIN_ATTACK} MP`);g.log[g.log.length-1].w=[w.f]});
      live=live.filter(G=>G.to!=null)}
-    // armies of different factions crossing paths collide on the border: both stop and fight there
+    // a battle has two sides: nobody else can move into a region where a battle is going on
+    {const out=new Map();
+     live.forEach(G=>{const b=btOf(g,G.to);if(!b||b.fs.includes(G.f))return;const k=G.f+':'+G.to,w=out.get(k)||{f:G.f,t:G.to,n:0,b};w.n+=G.n;out.set(k,w);G.stop=true;G.to=null});
+     out.forEach(w=>{glog(g,w.f,`✋ ${w.n} MP didn't move into ${cname(g,w.t)}: ${PN(g,w.b.fs[0])} and ${PN(g,w.b.fs[1])} are fighting a battle there`);g.log[g.log.length-1].w=[w.f]});
+     live=live.filter(G=>G.to!=null)}
+    // armies of different factions crossing paths on a border: the bigger group carries on into the other's
+    // region, and the smaller one turns back there, so they fight in that region
     const blocked=new Set();
-    for(const A of live)for(const B of live)if(A!==B&&A.f!==B.f&&A.c===B.to&&A.to===B.c){blocked.add(A);blocked.add(B);
-      const l=[A.c,A.f,B.c,B.f];if(!g.links.some(x=>linkKey(x)===linkKey(l))){g.links.push(l);cross.push(l);newLinks.push(l)}}
+    for(const A of live)for(const B of live)if(A!==B&&A.f!==B.f&&A.c===B.to&&A.to===B.c&&!blocked.has(A)&&!blocked.has(B)){
+      blocked.add(B.n>A.n?A:B);cross.push([A.c,A.f,B.c,B.f])}
     blocked.forEach(G=>{G.stop=true;G.to=null});
     const going=live.filter(G=>!blocked.has(G));
     going.forEach(G=>{mv.push([G.c,G.to,G.f,G.n]);G.c=G.to;G.to=null;if(G.tr)G.tr.c=G.c});
@@ -522,21 +1370,6 @@ function resolveTurn(g){
   }
   // groups rejoin the map
   g.st=normalize(g.st.concat(groups.map(G=>({f:G.f,c:G.c,n:G.n}))));groups.length=0;
-  // 3. battles: every pair of factions in contact rolls dice, ROUNDS times. A neutral garrison always defends.
-  const pairings=()=>{
-    const out=[],byHex=new Map();
-    g.st.forEach(a=>{if(a.n>0){if(!byHex.has(a.c))byHex.set(a.c,new Set());byHex.get(a.c).add(a.f)}});
-    byHex.forEach((fs,h)=>{if(fs.size<2)return;const F=[...fs].sort((x,y)=>x-y),d=F.includes(-1)?-1:F.includes(so[h])?so[h]:null;
-      for(let i=0;i<F.length;i++)for(let j=i+1;j<F.length;j++){
-        const a=F[i],b=F[j];
-        if(d===a)out.push({def:{f:a,h},att:{f:b,h}});else if(d===b)out.push({def:{f:b,h},att:{f:a,h}});
-        else out.push({m:[{f:a,h},{f:b,h}]});
-      }});
-    g.links.forEach(([a,fa,b,fb])=>{if(armiesAt(g,a,fa)>0&&armiesAt(g,b,fb)>0)out.push({m:[{f:fa,h:a},{f:fb,h:b}],border:true})});
-    return out;
-  };
-  const roll=k=>Array.from({length:k},()=>ROLL()).sort((x,y)=>y-x);
-  const dice=(s,max)=>Math.min(max,Math.ceil(armiesAt(g,s.h,s.f)/DIE_MP));
   // when a battle starts (in a region with no battle at the start of the turn, or a new border clash), a side
   // under MIN_ATTACK MP doesn't fight: it pulls back 1 region into its own land, or is lost if it can't.
   // Neutral garrisons and the defenders of a faction's ★ capital always fight. Battles already going on are never checked.
@@ -566,40 +1399,74 @@ function resolveTurn(g){
     cut.forEach(([a,fa,b,fb,n])=>say(fa,`↩ ${PN(g,fa)}: ${n} MP at ${cname(g,a)} broke off the border clash with ${PN(g,fb)}, too small to fight (under ${MIN_ATTACK} MP)`,[a,b]));
   };
   autoRetreat();
-  const start=pairings(),battleFrame=frames.length;
-  const summary=new Map(); // per battle place: MP before
-  if(start.length){
-    const places=new Map();
-    start.forEach(P=>{const sides=P.m||[P.def,P.att];const key=P.border?'b'+sides.map(s=>s.h).sort().join('-'):'h'+sides[0].h;
-      if(!places.has(key))places.set(key,{sides:new Map(),hexes:new Set(sides.map(s=>s.h))});
-      sides.forEach(s=>places.get(key).sides.set(s.f+':'+s.h,armiesAt(g,s.h,s.f)))});
-    places.forEach((v,k)=>summary.set(k,v));
-  }
-  for(let r=0;r<ROUNDS;r++){
-    const P=pairings();if(!P.length)break;
-    const loss=new Map(),add=(s,n)=>{const k=s.f+':'+s.h;loss.set(k,(loss.get(k)||0)+n*DIE_MP)},dl=[];
-    for(const p of P){
-      if(p.m){const [A,B]=p.m,da=roll(dice(A,3)),db=roll(dice(B,3));
-        for(let i=0;i<Math.min(da.length,db.length);i++){if(da[i]>db[i])add(B,1);else if(db[i]>da[i])add(A,1);else{add(A,1);add(B,1)}}
-        dl.push([A.f,A.h,da,B.f,B.h,db,0])}
-      else{const {def,att}=p,dd=roll(dice(def,2)),da=roll(dice(att,3));
-        for(let i=0;i<Math.min(dd.length,da.length);i++){if(da[i]>dd[i])add(def,1);else add(att,1)}
-        dl.push([att.f,att.h,da,def.f,def.h,dd,1])}
+  // 3. battles. Two sides per battle: where more than two sides met this turn, the side that was already
+  // there (or else the owner, or else the biggest) and the biggest newcomer stay, and the others pull back.
+  const pullBack=(a,why)=>{
+    const enemyAt=(h,f)=>g.st.some(b=>b.c===h&&b.f!==f&&b.n>0);let to=-1,bs=-1e9;
+    if(a.f>=0)for(const j of nbs(M,a.c)){if(g.owner[j]!==a.f||enemyAt(j,a.f))continue;
+      const sc=armiesAt(g,j,a.f)+(M.cells[j].city?50:0)-hexDist(M,j,M.factions[a.f].cap)*5+Math.random();if(sc>bs){bs=sc;to=j}}
+    const h=a.c,n=a.n,m=to>=0?`↩ ${PN(g,a.f)}: ${n} MP pulled back from ${cname(g,h)} to ${cname(g,to)} (${why})`:`☠ ${PN(g,a.f)}: ${n} MP at ${cname(g,h)} had nowhere to go (${why}) and were lost`;
+    if(to>=0)a.c=to;else a.n=0;
+    if(a.f>=0){glog(g,a.f,m);tx.push(m);if(g.fog){const e=g.log[g.log.length-1];e.hx=[h]}}
+    return to>=0?[h,to,a.f,n]:null;
+  };
+  const before=new Map();g.st.forEach(a=>before.set(a.f+':'+a.c,a.n));
+  {const byHex=new Map();g.st.forEach(a=>{if(a.n>0){if(!byHex.has(a.c))byHex.set(a.c,[]);byHex.get(a.c).push(a)}});
+   const mv=[];
+   // battles where a side has gone (eliminated, or lost to attrition) are over
+   for(const k in g.bt){const b=g.bt[k],here=byHex.get(b.h)||[];if(b.fs.every(f=>here.some(a=>a.f===f)))continue;delete g.bt[k]}
+   byHex.forEach((as,h)=>{
+     if(as.length<2)return;
+     let b=btOf(g,h),keep;
+     if(b)keep=b.fs;
+     else{const was=a=>su.some(([f,c,n])=>c===h&&f===a.f&&n>0),big=(x,y)=>y.n-x.n;
+       const def=as.filter(was).sort(big)[0]||as.find(a=>a.f===so[h])||as.slice().sort(big)[0];
+       keep=[def.f,as.filter(a=>a!==def).sort(big)[0].f]}
+     as.filter(a=>!keep.includes(a.f)).forEach(a=>{const r=pullBack(a,`${PN(g,keep[0])} and ${PN(g,keep[1])} are fighting there`);if(r)mv.push(r)});
+     if(!b){b=newBattleAt(g,h,keep);
+       const m=`⚔ Battle begins at ${cname(g,h)}: ${PN(g,keep[0])} ${armiesAt(g,h,keep[0])} MP v ${PN(g,keep[1])} ${armiesAt(g,h,keep[1])} MP. Place your units: the first round is fought next turn`;
+       glog(g,keep[0]>=0?keep[0]:keep[1],m);tx.push(m);const e=g.log[g.log.length-1];if(g.fog)e.hx=[h];e.w=keep.filter(f=>f>=0);
+       btLog.push({h,fs:keep,start:true})}
+   });
+   if(mv.length){g.st=normalize(g.st);const fl=[];controlUpdate(fl);const fr={fl};checkElim(fr);snap('auto',{mv,gone:[],cut:[],fl:fr.fl,el:fr.el})}}
+  // each battle that was already going at the start of the turn fights one round
+  for(const k of Object.keys(g.bt)){
+    const b=g.bt[k];if(b.t0>=T)continue;
+    const G=btSync(g,b);AB.startRound(G);
+    b.fs.forEach((f,s)=>{const seed=T*7919+b.h*31+s+1;
+      if(btHuman(g,f)){btApply(G,s,g.bp&&g.bp[f]&&g.bp[f][b.h]);AB.aiTopUp(G,s,AB.rng(seed),'normal')}  // the minimum is always placed
+      else AB.aiDeploy(G,s,seed,'normal')});
+    const cards=G.cards.map(c=>Object.assign({},c,{ups:(c.ups||[]).slice()}));
+    const R=AB.runToEnd(AB.newBattle(G.cards,BS));
+    AB.applyResult(G,R);G.log=G.log.slice(-1);
+    const L=G.log[0];
+    b.last={turn:T,round:G.round,blitz:!!L.blitz,cards,share:L.share,part:L.part,morale:G.sides.map(sd=>sd.morale),lost:R.lost,winner:R.winner,placed:G.sides.map(sd=>sd.committedNow)};
+    const word=s=>`${PN(g,b.fs[s])} lost ${Math.round(L.share[s]*100)}%`+(L.blitz?'':` (morale −${Math.round(L.part[s])} → ${Math.round(G.sides[s].morale)})`);
+    let m=`⚔ ${cname(g,b.h)}, ${L.blitz?'Blitzkrieg':'round '+G.round}: ${word(0)}, ${word(1)}`;
+    const info={h:b.h,fs:b.fs,round:G.round,blitz:!!L.blitz,share:L.share,part:L.part,morale:G.sides.map(sd=>sd.morale)};
+    if(G.over){
+      const w=G.winner,l=1-w,home=b.fs.map((f,s)=>Math.min(armiesAt(g,b.h,f),G.home[s]));
+      const wa=g.st.find(a=>a.f===b.fs[w]&&a.c===b.h);if(wa)wa.n=Math.max(1,home[w]);
+      const la=g.st.find(a=>a.f===b.fs[l]&&a.c===b.h);
+      m+=G.endReason==='blitz'?`. ${PN(g,b.fs[w])} wins the Blitzkrieg and the battle`:`. ${PN(g,b.fs[l])}'s morale breaks: ${PN(g,b.fs[w])} wins the battle`;
+      m+=` and holds ${cname(g,b.h)} with ${Math.max(1,home[w])} MP`;
+      if(la){la.n=home[l];if(la.n>0&&la.f>=0){const r=pullBack(la,'its morale broke');info.back=r}else la.n=0}
+      info.end=G.endReason;info.w=b.fs[w];
+      delete g.bt[b.h];
+    }else{
+      b.fs.forEach((f,s)=>{const a=g.st.find(a=>a.f===f&&a.c===b.h);if(a)a.n=G.sides[s].mp+AB.fieldWorthOf(G,s)});
+      if(G.blitzNext)m+='. Both sides\' morale broke: one last Blitzkrieg round next turn decides it';
     }
-    const hits=[];
-    loss.forEach((n,k)=>{const [f,h]=k.split(':').map(Number);const a=g.st.find(a=>a.f===f&&a.c===h);if(!a)return;const l=Math.min(n,a.n);a.n-=l;hits.push([h,f,l])});
-    g.st=g.st.filter(a=>a.n>0);
-    const fl=[];controlUpdate(fl);const fr={fl};checkElim(fr);
-    snap('battle',{round:r+1,hits,dice:dl,fl:fr.fl,el:fr.el});
+    delete G.S;
+    glog(g,b.fs[0]>=0?b.fs[0]:b.fs[1],m);tx.push(m);{const e=g.log[g.log.length-1];if(g.fog)e.hx=[b.h];e.w=b.fs.filter(f=>f>=0)}
+    btLog.push(info);
   }
-  // battle summaries for the log
-  summary.forEach((v,key)=>{
-    const parts=[...v.sides.entries()].map(([k,before])=>{const [f,h]=k.split(':').map(Number);return`${PN(g,f)} ${before}→${armiesAt(g,h,f)} MP`});
-    const where=key[0]==='b'?`between ${[...v.hexes].map(h=>cname(g,h)).join(' and ')}`:`at ${cname(g,[...v.hexes][0])}`;
-    const fs=[...v.sides.keys()].map(k=>+k.split(':')[0]).filter(f=>f>=0);
-    glog(g,fs[0],`⚔ Battle ${where}: ${parts.join(', ')}`);if(g.fog){const e=g.log[g.log.length-1];e.hx=[...v.hexes];e.fk=battleFrame-1}tx.push(`⚔ Battle ${where}: ${parts.join(', ')}`);
-  });
-  // border battles end when either side is gone
+  g.st=normalize(g.st.filter(a=>a.n>0));
+  {const hits=[];g.st.forEach(a=>{const n0=before.get(a.f+':'+a.c)||0;if(n0>a.n)hits.push([a.c,a.f,n0-a.n])});
+   before.forEach((n0,k)=>{const [f,c]=k.split(':').map(Number);if(!g.st.some(a=>a.f===f&&a.c===c))hits.push([c,f,n0])});
+   const fl=[];controlUpdate(fl);const fr={fl};checkElim(fr);
+   if(btLog.length)snap('battle',{round:1,hits,bt:btLog,fl:fr.fl,el:fr.el})}
+  // (border battles were removed in v0.10.0; g.links stays empty)
   const seen=new Set();
   g.links=g.links.filter(l=>{const k=linkKey(l);if(seen.has(k))return false;seen.add(k);return alive(l[1])&&alive(l[3])&&armiesAt(g,l[0],l[1])>0&&armiesAt(g,l[2],l[3])>0});
   // 4. end of turn: attrition for armies cut off from every city (worked out for everyone first, then applied)
@@ -640,7 +1507,7 @@ function resolveTurn(g){
   g.replay={turn:T,so,su,frames,tx};
   if(g.fog)fogAfterTurn(g,so,frames);
   g.turn++;
-  g.orders=g.players.map(()=>[]);g.submitted=g.players.map(()=>false);
+  g.orders=g.players.map(()=>[]);g.submitted=g.players.map(()=>false);g.bp=g.players.map(()=>({}));
   const al=g.players.map((p,f)=>p.alive?f:-1).filter(f=>f>=0);
   if(g.turn>g.maxTurns||al.length<=1){
     g.phase='over';
@@ -655,6 +1522,7 @@ function eliminate(g,f,fr,groups,tx){
   g.owner.forEach((o,i)=>{if(o===f){fr.fl.push([i,-1]);g.owner[i]=-1}});
   g.st=g.st.filter(a=>a.f!==f);if(groups)groups.forEach(G=>{if(G.f===f)G.n=0});
   g.links=g.links.filter(l=>l[1]!==f&&l[3]!==f);
+  for(const h in g.bt||{})if(g.bt[h].fs.includes(f))delete g.bt[h];
   g.tr=(g.tr||[]).filter(t=>t.f!==f);for(const k in g.rally||{})if(g.rally[k].f===f)delete g.rally[k];
   const m=`${by>=0?g.players[by].name:'Someone'} captured ${g.players[f].name}'s capital — ${g.players[f].name} is eliminated`;
   glog(g,by,m);if(tx)tx.push('☠ '+m);
@@ -699,7 +1567,9 @@ function aiOrders2(g,f,minU){
   for(const a of mine){if(!inB.has(f+':'+a.c))continue;
     let foe=enemyAt(a.c);g.links.forEach(([x,fx,y,fy])=>{if(x===a.c&&fx===f)foe+=armiesAt(g,y,fy);if(y===a.c&&fy===f)foe+=armiesAt(g,x,fx)});
     avail.set(a.c,0);
-    if(a.c!==fcap&&a.n*1.6<foe&&!capsOwned.has(a.c)){const rr=reachFor(g,f,a.c,true);let best=null;rr.dist.forEach((d,h)=>{const sc=-th[h]+Math.random()*0.2;if(!best||sc>best.sc)best={h,sc}});
+    // in a morale battle: the battle computer's own judgement (it fights on while its morale holds up)
+    const b=btOf(g,a.c),s=b?b.fs.indexOf(f):-1,quit=s>=0?AB.aiRetreats(btSync(g,b),s):a.n*1.6<foe;
+    if(a.c!==fcap&&quit&&!capsOwned.has(a.c)){const rr=reachFor(g,f,a.c,true);let best=null;rr.dist.forEach((d,h)=>{const sc=-th[h]+Math.random()*0.2;if(!best||sc>best.sc)best={h,sc}});
       if(best){orders.push({from:a.c,n:a.n,path:[best.h],r:true});continue}}
     const want=Math.ceil(foe*1.3)-a.n;if(want>0)battleNeed.set(a.c,want);
   }
@@ -978,7 +1848,7 @@ function applyRemote(d,force){
   const prev=G&&G.id===g.id?G.turn+':'+G.phase:null;
   G=g;REV=d.rev;
   if(mapFor!==GID||!R){R=buildWorldSVG($('map'),G.map,false);mapFor=GID;requestAnimationFrame(()=>{pickAs();fitView(UI.as!=null?UI.as:viewer())})}
-  if(prev!==null&&prev!==G.turn+':'+G.phase){DRAFT={};RLY={};PLC={};UI.sel=null;UI.rally=null;UI.rp=null;stopPlay()}
+  if(prev!==null&&prev!==G.turn+':'+G.phase){DRAFT={};RLY={};PLC={};BPL={};if(UI.ov==='battle')closeBattle();UI.sel=null;UI.rally=null;UI.rp=null;stopPlay()}
   pickAs();render();afterSync();
 }
 function startWatching(){if(unwatch)unwatch();unwatch=B.watch(GID,d=>applyRemote(d,false),()=>setNet('off'))}
@@ -1070,10 +1940,11 @@ function onCellTap(i){
 async function submitOrders(){
   const f=UI.as,turn=G.turn,phase=G.phase;
   const d=getDraft(f).map(o=>({from:o.from,n:o.n,path:o.path.slice(),r:o.r})),rc=JSON.parse(JSON.stringify(getRally(f))),pl=getPlace(f).map(p=>({c:p.c,n:p.n}));
+  const bp={};if(phase==='orders')myBattles(f).forEach(b=>{const P=getBP(f)[b.h];if(P&&(P.cards.length||P.ups.length))bp[b.h]=JSON.parse(JSON.stringify(P))});
   UI.busy=true;UI.sel=null;UI.rally=null;render();
   const ok=await mutate(g=>{
     if(g.phase!==phase||g.turn!==turn||!g.players[f].alive||g.players[f].uid!==ME)return false;
-    if(phase==='place')g.place[f]=pl;else{g.orders[f]=d;applyRally(g,f,rc)}
+    if(phase==='place')g.place[f]=pl;else{g.orders[f]=d;applyRally(g,f,rc);g.bp=g.bp||g.players.map(()=>({}));g.bp[f]=bp}
     g.submitted[f]=true;advance(g);
   });
   UI.busy=false;
@@ -1085,8 +1956,130 @@ async function editOrders(){
   UI.busy=true;render();
   const ok=await mutate(g=>{if(g.turn!==turn||g.phase!==phase||!g.submitted[f]||g.players[f].uid!==ME)return false;g.submitted[f]=false});
   UI.busy=false;
-  if(ok){saveDraft(f);saveRally(f);savePlace(f)}else toast('Too late — everyone had already submitted');
+  if(ok){saveDraft(f);saveRally(f);savePlace(f);saveBP(f)}else toast('Too late — everyone had already submitted');
   render();
+}
+
+// ================= battle screen =================
+// Placements are drafts on this phone until the orders are submitted (like the orders themselves).
+let BPL={};
+function getBP(f){if(!BPL[f])BPL[f]=G.submitted[f]?JSON.parse(JSON.stringify((G.bp&&G.bp[f])||{})):LS.get(dkey(f)+'.b',{});return BPL[f]}
+const saveBP=f=>LS.set(dkey(f)+'.b',getBP(f));
+const myBattles=f=>Object.values(G.bt||{}).filter(b=>b.fs.includes(f));
+function btNeed(f,b){const s=b.fs.indexOf(f);return AB.minLeft(btPreview(G,b,s,getBP(f)[b.h]).G,s)}
+const sideCol=f=>f<0?'#b9b3a3':pcol(f);
+function openBattle(h){UI.bh=+h;UI.bsel=null;UI.bcell=null;stopWatch();renderBattle()}
+function closeBattle(){stopWatch();UI.bh=null;hideOverlay();render()}
+function renderBattle(){
+  const b=btOf(G,UI.bh);if(!b){closeBattle();return}
+  const f=UI.as,s=b.fs.indexOf(f),mine=s>=0,can=mine&&canPlot(),me=mine?s:0,P=mine?getBP(f)[b.h]:null;
+  const Gp=btPreview(G,b,me,P).G,sd=Gp.sides[me],need=mine?AB.minLeft(Gp,me):0;
+  UI.bG=Gp;UI.bs=me;
+  const bar=k=>{const x=Gp.sides[k],c=sideCol(b.fs[k]);return`<div class="mrow"><span style="color:${c}">${esc(PN(G,b.fs[k]))}</span><div class="mbar"><div style="width:${Math.max(0,x.morale)/BS.moraleStart*100}%;background:${c}"></div></div><b>${Math.round(x.morale)}</b><span class="rd">morale · ${k===me||!mine?x.mp:x.mpAtStart} MP reserve · ${AB.fieldWorthOf(Gp,k)} on field</span></div>`};
+  const L=b.last,lastTxt=L?`Last round (${L.blitz?'Blitzkrieg':'round '+L.round}, turn ${L.turn}): ${b.fs.map((x,k)=>`${esc(PN(G,x))} lost ${Math.round(L.share[k]*100)}%${L.blitz?'':` of its units, morale −${Math.round(L.part[k])}`}`).join('; ')}.`:'The first round is fought when this turn plays out.';
+  let info='';const ck=UI.bcell&&AB.cardAt(Gp,UI.bcell[0],UI.bcell[1]);
+  if(ck&&ck.side===me&&can){
+    const isNew=ck.round===Gp.round,U=AB.UNITS[ck.t];
+    const ups=AB.UPGRADES[ck.t].map(u=>{const has=(ck.ups||[]).some(x=>x.id===u.id),draft=has&&(ck.ups.find(x=>x.id===u.id).round===Gp.round);
+      return has?`<div class="urow"><span>✓ <b>${esc(u.name)}</b> · ${esc(u.desc)}</span>${draft?`<button class="chip" data-act="bUnup" data-u="${u.id}">Undo</button>`:''}</div>`
+        :`<div class="urow"><span><b>${esc(u.name)}</b> · ${esc(u.desc)}</span><button class="chip" data-act="bUp" data-u="${u.id}" ${AB.canUpgrade(Gp,me,ck,u.id)?'':'disabled'}>${AB.upgradeCost(Gp,ck,u.id)} MP</button></div>`}).join('');
+    info=`<div class="info"><b>${U.sym} ${esc(U.name)}</b>${isNew?' (placed this turn)':` (from round ${ck.round})`} ${isNew?'<button class="chip" data-act="bRemove">Remove</button>':''}<div class="sub" style="margin-top:4px">Upgrades for this card:</div>${ups}</div>`;
+  }else if(ck){const U=AB.UNITS[ck.t];info=`<div class="info">${esc(PN(G,b.fs[ck.side]))}'s <b>${U.sym} ${esc(U.name)}</b>, placed in round ${ck.round}.</div>`}
+  else if(UI.bsel&&can)info=`<div class="sub">${esc(AB.UNITS[UI.bsel].tip)} Tap a square in your zone (the bottom 5 rows).</div>`;
+  const units=can?`<div class="uchips">${AB.UNIT_ORDER.map(t=>{const U=AB.UNITS[t];return`<button class="uchip ${UI.bsel===t?'on':''}" data-act="bPick" data-t="${t}" ${sd.mp>=AB.price(BS,t)?'':'disabled'}>${U.sym} ${esc(U.short)}<small>${AB.price(BS,t)} MP${U.count>1?' · ×'+U.count:''}</small></button>`}).join('')}</div>`:'';
+  const stat=mine?`<div class="sub"><b style="color:var(--text)">${sd.mp} MP</b> in reserve · ${Gp.blitz?'Blitzkrieg: no minimum, the winner takes the battle':need>0?`place <b style="color:#ffb03a">${need} MP</b> more (at least ${AB.minPlace(Gp,me)} MP this round)`:`placed ${sd.committedNow} MP ✓`} · ${Gp.blitz?'':`morale at stake: <b>${AB.stake(Gp)}</b>`}</div>`:'';
+  const html=`<div class="sheet bsheet"><div class="sh-h"><h2>⚔ ${esc(cname(G,b.h))}</h2><button class="ghost" data-act="bClose" aria-label="Close">✕</button></div>
+    <div class="sub">${Gp.blitz?'<b>Blitzkrieg</b> next':'Round '+Gp.round+' next'} · ${esc(lastTxt)}</div>
+    ${bar(1-me)}${bar(me)}
+    <canvas id="bf"></canvas>
+    ${stat}${units}${info}
+    ${mine&&!can&&G.submitted[f]?'<div class="sub">Your placements are in with your orders.</div>':''}
+    <div class="row">${L?`<button data-act="bWatch">${UI.bw?'Stop':'▶ Watch last round'}</button>`:''}${can&&P&&(P.cards.length||P.ups.length)?'<button data-act="bClear">Clear</button>':''}<button class="primary" data-act="bClose">Done</button></div>
+    ${mine?`<div class="sub">Units stay where they're placed and come back every round. If you don't place the minimum, the computer fills it in. To retreat, close this and give these armies a retreat order on the map: you'd take home your reserve plus your field × your morale.</div>`:''}</div>`;
+  showOverlay(html,'full','battle');
+  const cv=$('bf');cv.onclick=battleTap;bfResize();
+}
+// the field: your side always at the bottom (flipped if you're the top side)
+let BF={k:16,ox:0,oy:0,flip:false};
+function bfResize(){const c=$('bf');if(!c)return;const w=c.clientWidth,dpr=window.devicePixelRatio||1,F=AB.FIELD;
+  const k=Math.floor(w/F.W),h=k*F.H;c.style.height=h+'px';c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);
+  BF={k,ox:Math.floor((w-k*F.W)/2),oy:0,flip:UI.bs===1,dpr};drawBF()}
+function drawBF(){
+  const c=$('bf');if(!c||!UI.bG)return;const g=c.getContext('2d'),k=BF.k,F=AB.FIELD,Gp=UI.bG,b=btOf(G,UI.bh);if(!b)return;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
+  g.setTransform(BF.dpr,0,0,BF.dpr,0,0);g.translate(BF.ox,BF.oy);
+  if(BF.flip){g.translate(0,k*F.H);g.scale(1,-1)}
+  g.fillStyle='#26301f';g.fillRect(0,0,k*F.W,k*F.H);
+  [0,1].forEach(s=>{const [r0,r1]=AB.zoneRows(s);g.fillStyle=s===UI.bs?'rgba(255,255,255,.07)':'rgba(0,0,0,.12)';g.fillRect(0,r0*k,k*F.W,k*(r1-r0+1))});
+  g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=1;
+  for(let x=0;x<=F.W;x++){g.beginPath();g.moveTo(x*k+.5,0);g.lineTo(x*k+.5,F.H*k);g.stroke()}
+  for(let y=0;y<=F.H;y++){g.beginPath();g.moveTo(0,y*k+.5);g.lineTo(F.W*k,y*k+.5);g.stroke()}
+  const cols=b.fs.map(sideCol);
+  if(UI.bw){drawWatch(g,UI.bw.B,cols);return}
+  if(UI.bsel&&canPlot()){g.fillStyle='rgba(242,193,78,.13)';const [r0,r1]=AB.zoneRows(UI.bs);for(let x=0;x<F.W;x++)for(let r=r0;r<=r1;r++)if(!AB.cardAt(Gp,x,r))g.fillRect(x*k+2,r*k+2,k-4,k-4)}
+  Gp.cards.forEach(cd=>{
+    AB.cardEntities(cd).forEach(e=>abUnit(g,Object.assign({},e,{face:e.side===0?-Math.PI/2:Math.PI/2,hp:1,maxHp:1,alive:true}),cols));
+    const nUp=(cd.ups||[]).length;for(let i=0;i<nUp;i++){g.fillStyle='#f2c14e';g.beginPath();g.arc(cd.c*k+k*(0.15+i*0.17),cd.r*k+k*0.15,Math.max(1.5,k*0.06),0,7);g.fill()}
+    if(cd.side===UI.bs&&cd.round===Gp.round){g.setLineDash([3,2]);g.strokeStyle='#f2c14e';g.lineWidth=1.2;g.strokeRect(cd.c*k+2,cd.r*k+2,k-4,k-4);g.setLineDash([])}
+  });
+  if(UI.bcell){g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(UI.bcell[0]*k+1,UI.bcell[1]*k+1,k-2,k-2)}
+}
+function abUnit(g,e,cols){
+  const k=BF.k,x=e.x*k,y=e.y*k,U=AB.UNITS[e.t],fill=e.wreck?'#555':cols[e.side],edge='rgba(0,0,0,.6)';
+  g.save();g.translate(x,y);g.rotate(e.face+Math.PI/2);g.fillStyle=fill;g.strokeStyle=edge;g.lineWidth=1.2;
+  const set=e.state==='ready'&&U.setup,barrel=(len,w)=>{g.strokeStyle=edge;g.lineWidth=w;g.beginPath();g.moveTo(0,0);g.lineTo(0,-len);g.stroke()};
+  if(e.t==='rif'){g.beginPath();if(set)g.ellipse(0,0,k*.07,k*.13,0,0,7);else g.arc(0,0,k*.1,0,7);g.fill();g.stroke()}
+  else if(e.t==='mg'){const q=k*.11;g.fillRect(-q,-q,q*2,q*2);g.strokeRect(-q,-q,q*2,q*2);if(set)barrel(k*.3,1.5)}
+  else if(e.t==='mort'){g.beginPath();g.arc(0,0,k*.12,0,7);g.fill();g.stroke()}
+  else if(e.t==='at'){const q=k*.2;g.beginPath();g.moveTo(0,-q);g.lineTo(q*.9,q*.7);g.lineTo(-q*.9,q*.7);g.closePath();g.fill();g.stroke();barrel(set?k*.4:k*.2,1.5)}
+  else if(e.t==='car'){const w=k*.34,h=k*.48;g.beginPath();g.moveTo(-w/2,-h/3);g.lineTo(0,-h/2);g.lineTo(w/2,-h/3);g.lineTo(w/2,h/2);g.lineTo(-w/2,h/2);g.closePath();g.fill();g.stroke();barrel(k*.3,1.5)}
+  else{const big=e.t==='hvy',w=k*(big?.6:.5),h=k*(big?.7:.6);g.fillRect(-w/2,-h/2,w,h);g.strokeRect(-w/2,-h/2,w,h);g.beginPath();g.arc(0,0,k*(big?.17:.14),0,7);g.fillStyle=edge;g.fill();barrel(k*(big?.5:.45),Math.max(1.5,k*(big?.09:.07)))}
+  g.restore();
+  if(!e.wreck&&e.hp<e.maxHp&&U.count===1){const w=k*.5;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(x-w/2,y-k*.42,w,2.5);g.fillStyle=e.hp/e.maxHp>.5?'#7bd36b':e.hp/e.maxHp>.25?'#f2c14e':'#e0533f';g.fillRect(x-w/2,y-k*.42,w*e.hp/e.maxHp,2.5)}
+}
+function drawWatch(g,B,cols){
+  const k=BF.k;
+  B.ents.forEach(e=>{if(!e.alive&&AB.UNITS[e.t].count===1){g.globalAlpha=.35;abUnit(g,Object.assign({},e,{alive:true,wreck:true}),cols);g.globalAlpha=1}});
+  B.ents.forEach(e=>{if(e.alive)abUnit(g,e,cols)});
+  B.shells.forEach(sh=>{const p=Math.min(1,(B.time-sh.t0)/(sh.land-sh.t0)),x=sh.fx+(sh.x-sh.fx)*p,y=sh.fy+(sh.y-sh.fy)*p-Math.sin(p*Math.PI)*1.2;g.fillStyle='#ffe9a8';g.beginPath();g.arc(x*k,y*k,Math.max(1.5,k*.06),0,7);g.fill()});
+  B.fx.forEach(f=>{const age=B.time-f.t0;
+    if(f.k==='shot'&&age<0.2){g.strokeStyle=f.t==='at'?'rgba(255,255,255,.9)':f.t==='med'||f.t==='hvy'?'rgba(255,170,60,.9)':'rgba(255,230,150,.55)';g.lineWidth=f.t==='rif'||f.t==='mg'?1:2;g.beginPath();g.moveTo(f.x*k,f.y*k);g.lineTo(f.tx*k,f.ty*k);g.stroke()}
+    else if(f.k==='boom'&&age<0.5){g.fillStyle=`rgba(255,150,60,${.5*(1-age/.5)})`;g.beginPath();g.arc(f.x*k,f.y*k,f.r*k*(0.4+age/.5*.6),0,7);g.fill()}});
+}
+function stopWatch(){if(UI.bw){cancelAnimationFrame(UI.bw.raf);UI.bw=null}}
+function startWatch(){
+  const b=btOf(G,UI.bh);if(!b||!b.last)return;stopWatch();
+  const B=AB.newBattle(b.last.cards.map(c=>Object.assign({},c)),BS);UI.bw={B,t:0,raf:0};renderBattle();
+  let last=0,acc=0;const tick=ts=>{if(!UI.bw||UI.bw.B!==B)return;const dt=Math.min(0.1,(ts-last)/1000||0);last=ts;acc+=dt*1.5;
+    while(acc>=0.1&&!B.over){AB.step(B);acc-=0.1}drawBF();
+    if(B.over){UI.bw.raf=0;setTimeout(()=>{if(UI.bw&&UI.bw.B===B){UI.bw=null;if(UI.ov==='battle')renderBattle()}},1500);return}
+    UI.bw.raf=requestAnimationFrame(tick)};
+  UI.bw.raf=requestAnimationFrame(tick);
+}
+function battleTap(ev){
+  if(UI.bw)return;const b=btOf(G,UI.bh),Gp=UI.bG;if(!b||!Gp)return;
+  const r=$('bf').getBoundingClientRect(),F=AB.FIELD;let c=Math.floor((ev.clientX-r.left-BF.ox)/BF.k),row=Math.floor((ev.clientY-r.top-BF.oy)/BF.k);
+  if(BF.flip)row=F.H-1-row;
+  if(c<0||c>=F.W||row<0||row>=F.H){UI.bcell=null;renderBattle();return}
+  const f=UI.as,s=UI.bs,ck=AB.cardAt(Gp,c,row);
+  if(ck){UI.bcell=[c,row];UI.bsel=null;renderBattle();return}
+  if(UI.bsel&&canPlot()&&b.fs[s]===f&&AB.canPlace(Gp,s,UI.bsel,c,row)){
+    getBP(f)[b.h]=getBP(f)[b.h]||{cards:[],ups:[]};getBP(f)[b.h].cards.push({t:UI.bsel,c,r:row,ups:[]});saveBP(f);
+    UI.bcell=null;renderBattle();return}
+  UI.bcell=null;renderBattle();
+}
+function battleAct(a,ds){
+  const b=btOf(G,UI.bh),f=UI.as;if(!b)return;
+  if(a==='bClose'){closeBattle();return}
+  if(a==='bWatch'){if(UI.bw){stopWatch();renderBattle()}else startWatch();return}
+  if(!canPlot()||!b.fs.includes(f))return;
+  const P=getBP(f)[b.h]=getBP(f)[b.h]||{cards:[],ups:[]},Gp=UI.bG,ck=UI.bcell&&AB.cardAt(Gp,UI.bcell[0],UI.bcell[1]);
+  if(a==='bPick')UI.bsel=UI.bsel===ds.t?null:ds.t,UI.bcell=null;
+  else if(a==='bClear'){P.cards=[];P.ups=[];UI.bcell=null}
+  else if(a==='bRemove'&&ck){P.cards=P.cards.filter(k=>!(k.c===ck.c&&k.r===ck.r));UI.bcell=null}
+  else if(a==='bUp'&&ck){if(ck.round===Gp.round){const k=P.cards.find(k=>k.c===ck.c&&k.r===ck.r);if(k)k.ups.push(ds.u)}else P.ups.push([ck.id,ds.u])}
+  else if(a==='bUnup'&&ck){if(ck.round===Gp.round){const k=P.cards.find(k=>k.c===ck.c&&k.r===ck.r);if(k)k.ups=k.ups.filter(u=>u!==ds.u)}else P.ups=P.ups.filter(([id,u])=>!(id===ck.id&&u===ds.u))}
+  saveBP(f);renderBattle();
 }
 
 // ================= replay =================
@@ -1132,8 +2125,12 @@ function rpText(v){
     (fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
     return'Movement · '+(p.join(' · ')||'…')}
   if(fr.k==='battle'){const l={};(fr.hits||[]).forEach(([h,f,n])=>{if(sees(h))l[f]=(l[f]||0)+n});
-    const p=Object.keys(l).map(f=>`${P(f)} −${l[f]}`);(fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
-    return`Battle round ${fr.round}: `+(p.join(' · ')||(v.vis?'no losses in sight':'no losses'))}
+    const p=[];(fr.bt||[]).filter(x=>sees(x.h)).forEach(x=>{const vs=`${P(x.fs[0])} v ${P(x.fs[1])} at ${cn(x.h)}`;
+      if(x.start)p.push(`⚔ New battle: ${vs}`);
+      else if(x.end==='retreat')p.push(`↩ ${P(x.fs[0]===x.w?x.fs[1]:x.fs[0])} retreats from ${cn(x.h)}`);
+      else{p.push(`⚔ ${vs}, ${x.blitz?'Blitzkrieg':'round '+x.round}: morale ${x.morale.map(Math.round).join(' v ')}`+(x.end?` · ${P(x.w)} wins`:''))}});
+    Object.keys(l).forEach(f=>p.push(`${P(f)} −${l[f]} MP`));(fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
+    return`Battles: `+(p.join(' · ')||(v.vis?'out of sight':'none'))}
   if(fr.k==='end'){const p=[];
     const at={};(fr.att||[]).forEach(([h,f,n])=>{if(sees(h))at[f]=(at[f]||0)+n});Object.keys(at).forEach(f=>p.push(`🍂 ${P(f)} −${at[f]} (attrition)`));
     const b={};(fr.built||[]).forEach(([f,c,n])=>{if(!v.vis||v.vis[c])b[f]=(b[f]||0)+n});Object.keys(b).forEach(f=>p.push(`${P(f)}'s cities +${b[f]} MP`));
@@ -1146,7 +2143,9 @@ let toastT=0;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
 function act(a,ds){
   const f=UI.as;
+  if(a[0]==='b'&&a.length>1&&a[1]===a[1].toUpperCase()&&a[1]!==a[1].toLowerCase()){battleAct(a,ds);return}
   switch(a){
+    case 'battle':openBattle(ds.h);return;
     case 'next':{if(!canPlot())return;const hs=waitingHexes(f);if(!hs.length)return;const k=hs.findIndex(h=>h>(UI.sel==null?-1:UI.sel));const h=hs[k<0?0:k];select(h);panTo(h);render();return}
     case 'done':UI.sel=null;render();return;
     case 'less':{const m=UI.sel!=null?canSend(f,UI.sel):0;UI.cnt=Math.max(Math.min(10,m),UI.cnt%10?UI.cnt-UI.cnt%10:UI.cnt-10);render();return}
@@ -1276,7 +2275,8 @@ function infoHTML(){
     rally=`<br>🚩 ${p?`Rally point: <b>${esc(cname(G,p[p.length-1]))}</b> (${p.length-1} region${p.length>2?'s':''} away)${stuck?' · <span style="color:#ffb03a">⚠ path blocked, new MP are waiting</span>':''}`:'No rally point: new MP stay in the city'}
       ${canPlot()&&!UI.rally?`<div class="row" style="margin-top:6px"><button class="chip" data-act="rally" data-c="${i}">🚩 ${p?'Change':'Set'} rally point</button>${p?`<button class="chip" data-act="rallyDel" data-c="${i}">Remove</button>`:''}</div>`:''}`;
   }
-  return`<div class="info"><b>${esc(c.name)}</b> <span class="rd">· ${esc(k.name)}</span> · ${o>=0?`held by <span style="color:${pcol(o)}">${esc(G.players[o].name)}</span>`:'<span style="color:#b9b3a3">neutral</span>'}${tags.length?'<br>'+tags.join(' · '):''}${us.length?'<br>'+esc(us.join(', ')):''}${supLine}${fogNote}${rally}</div>`;
+  const b=btOf(G,i),bline=b&&(!vis||vis[i]||b.fs.includes(vf))?`<br>⚔ Battle: ${b.fs.map(x=>`<span style="color:${sideCol(x)}">${esc(PN(G,x))}</span> morale ${Math.round(b.G.sides[b.fs.indexOf(x)].morale)}`).join(' v ')} · ${b.G.blitzNext?'Blitzkrieg':'round '+(b.G.round+1)} next <button class="chip" data-act="battle" data-h="${i}">Open battle</button>`:'';
+  return`<div class="info"><b>${esc(c.name)}</b> <span class="rd">· ${esc(k.name)}</span> · ${o>=0?`held by <span style="color:${pcol(o)}">${esc(G.players[o].name)}</span>`:'<span style="color:#b9b3a3">neutral</span>'}${tags.length?'<br>'+tags.join(' · '):''}${us.length?'<br>'+esc(us.join(', ')):''}${bline}${supLine}${fogNote}${rally}</div>`;
 }
 function prodHTML(f){
   const n=prodOf(G,f),k=G.map.cells.filter((c,i)=>c.city&&G.owner[i]===f).length;
@@ -1326,8 +2326,9 @@ function renderPanel(){
       const split=sel!=null&&max>1?`<div class="split"><span class="lbl">Send</span><button data-act="less" ${UI.cnt>1?'':'disabled'}>−</button><b>${UI.cnt} of ${max} MP</b><button data-act="more" ${UI.cnt<max?'':'disabled'}>+</button><button data-act="half">½</button><button data-act="all" ${UI.cnt<max?'':'disabled'}>All</button></div>`:'';
       const weak=weakTargets(reachView(f),f,d);
       const list=d.length?`<div class="olist">${d.map((o,k)=>`<span${!o.r&&weak.has(o.path[o.path.length-1])?' class="weak" title="Under '+MIN_ATTACK+' MP: they will stay put"':''}>${o.r?'↩ ':!o.r&&weak.has(o.path[o.path.length-1])?'⚠ ':''}${o.n} → ${esc(cname(G,o.path[o.path.length-1]))}<button data-act="delord" data-k="${k}" aria-label="Remove">✕</button></span>`).join('')}</div>`:'';
+      const bl=myBattles(f),btRow=bl.length?`<div class="row" style="margin-top:6px"><span class="lbl">Battles</span>${bl.map(b=>{const n=btNeed(f,b);return`<button class="chip" data-act="battle" data-h="${b.h}">⚔ ${esc(cname(G,b.h))} ${n>0?`<span class="bwarn">place ${n}</span>`:'✓'}</button>`}).join('')}</div>`:'';
       h=`${asRow}<div class="msg sm">${msg}</div>${split}
-      ${prodHTML(f)}
+      ${prodHTML(f)}${btRow}
       <div class="row" style="margin-top:6px"><span class="sub" style="flex:1;margin:0">${W?`<b>${W} MP</b> waiting for orders`:'All armies have orders'}</span><button class="chip" data-act="next" ${W?'':'disabled'}>Next ▶</button></div>
       ${list}${weak.size?`<div class="sub warn">⚠ Under ${MIN_ATTACK} MP heading into ${[...weak.keys()].map(h=>esc(cname(G,h))).join(', ')}: they'll stay put unless you send more.</div>`:''}${infoHTML()}
       <div class="row">${sel!=null?'<button data-act="done">Done</button>':''}<button data-act="undo" ${d.length?'':'disabled'}>↶ Undo</button><button data-act="clear" ${d.length?'':'disabled'}>Clear</button><button class="primary" data-act="submit" ${UI.busy?'disabled':''}>${W?`Submit (${W} MP not moving)`:'Submit orders'}</button></div>`;
@@ -1374,7 +2375,9 @@ function openMenu(){
   <p class="sub"><b>Auto-retreat:</b> when a battle starts, a side with under ${MIN_ATTACK} MP there doesn't fight: it pulls back 1 region into your own land, or is lost if it has nowhere to go. Once a battle is going, nobody pulls back automatically. Neutral garrisons and the defenders of a ★ capital always fight.</p>
   <p class="sub"><b>Cities:</b> every city makes MP at the end of each turn: small cities ${PROD.s}, large cities ${PROD.l}, a ★ capital ${PROD.c}. Hold every region of a province and its cities make 50% more. A city in a battle makes nothing that turn. Tap one of your cities to set a 🚩 <b>rally point</b>: new MP then walk the path you drew, one region a turn. They never attack; if an enemy gets in the way they wait in the last safe region.</p>
   <p class="sub"><b>Neutral cities</b> start with a garrison that defends but never moves: ${GARRISON.s[0]}–${GARRISON.s[1]} MP in a small city, ${GARRISON.l[0]}–${GARRISON.l[1]} in a large one, more the further the city is from every faction's home. Tap a city to see its garrison. Other neutral land is empty.</p>
-  <p class="sub"><b>Battles:</b> armies that end up in the same region as an enemy fight ${ROUNDS} rounds of Risk dice each turn. Each die stands for up to ${DIE_MP} MP, and each lost roll costs ${DIE_MP} MP. Whoever held the region at the start of the turn defends (and a neutral garrison always does): up to 2 dice and wins ties. Attackers roll up to 3. In empty neutral land, and when armies cross paths on a border, both roll up to 3 and a tie costs both. Battles carry on next turn until one side is gone.</p>
+  <p class="sub"><b>Battles:</b> armies that end up in the same region as an enemy start a battle. Only two sides fight in a region: a third side can't move in while they fight. Each turn the battle fights <b>one round</b> on a battlefield: tap ⚔ in the orders panel (or Open battle on the region) to place units from your MP. You must place at least ${BS.minPlacePct}% of your armies' MP each round (the game tops it up if you don't); there is no maximum. Units stay on the field for later rounds, and you can add more or buy upgrades. Armies moving into the region join your reserve.</p>
+  <p class="sub"><b>Morale:</b> each side starts a battle with ${BS.moraleStart} morale. Each round puts some at stake (${BS.stakeBase}+${BS.stakePerRound}×round: ${AB.stakeFor(BS,1)}, ${AB.stakeFor(BS,2)}, ${AB.stakeFor(BS,3)}…), split by how much of its field each side lost. At 0 morale a side's armies break: the winner keeps the region. Both sides keep their reserve plus the MP they placed times their morale left (so the loser takes home only its reserve). If both reach 0 together, one last <b>Blitzkrieg</b> round decides it. Instead of fighting, you can <b>retreat</b> 1 region with the reserve plus your field times your morale.</p>
+  <p class="sub"><b>Crossing paths:</b> when armies of two factions move into each other's regions at the same time, the smaller group is turned back and the bigger carries on.</p>
   ${G.fog?`<p class="sub"><b>Fog of war:</b> you see the regions you own, every region next to them, and the regions next to your armies. Regions out of sight are shaded darker; who owns them is still shown, but enemy armies there are hidden. If you lose sight of enemy armies, a faded <b>~</b> marker shows where you last saw them, for one turn.</p>`:''}
   ${G.supply?`<p class="sub"><b>Supply:</b> at the end of each turn, armies must be able to trace a path through your own regions (with no enemy armies in the way) to a city you hold. Cut off from every city: −${ATTRITION[1]} MP a turn. Armies that will suffer show an orange 🍂 mark.</p>`:''}
   <p class="sub"><b>Winning:</b> a region with only your armies in it becomes yours. Lose your ★ capital and you're out. After turn ${MAX_TURNS}, whoever holds the most cities wins.</p>
@@ -1464,7 +2467,7 @@ async function createGame(){
     const c=(e&&(e.code||e.message))||'';if(c)setTimeout(()=>toast('Error: '+c),2000);return;
   }
   history.replaceState(null,'','?g='+id+(MOCK?'&mock':''));
-  GID=id;REV=-1;mapFor=null;R=null;DRAFT={};RLY={};PLC={};UI.watchOnly=false;UI.as=null;UI.rp=null;UI.rally=null;
+  GID=id;REV=-1;mapFor=null;R=null;DRAFT={};RLY={};PLC={};BPL={};UI.watchOnly=false;UI.as=null;UI.rp=null;UI.rally=null;
   rememberGame(id,(cpu?'vs computer':'3 players')+' · Earth');
   applyRemote({v:3,rev:0,state:stateJSON(g)},true);
   startWatching();
