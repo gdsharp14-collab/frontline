@@ -58,8 +58,9 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 - Not played on real phones yet. v0.7.0 was never played by all three of us either.
 - **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
 - **v0.9.0 is live** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Neutral city garrisons 200–500 MP. Balanced in computer games (Red 35%, Blue 31%, Green 34%), but slow: a neutral city takes about 8 turns of dice to fall.
-- **v0.10.0 built** (Dec 19, not merged yet): morale battles replace the dice, one round per turn on a battlefield. In 70 computer games Red won 65%, Blue 30%, Green 6%, and armies grow to about 3,000 MP each by turn 30. The smaller map (PR 4) merges after it, then balance is re-checked.
-- **Next:** play v0.10.0 against the computer. Stage 2 of the battles: round replays inside the turn replay and a better order screen.
+- **v0.10.0** (Dec 19): morale battles replace the dice, one round per turn on a battlefield. In 70 computer games Red won 65%, Blue 30%, Green 6%, and armies grow to about 3,000 MP each by turn 30. The smaller map (PR 4) merges after it, then balance is re-checked.
+- **v0.10.0 is live** (Dec 19). **v0.10.1 built** (stage 2 of the battles: rounds in the turn replay, battles in the order screen), waiting to merge.
+- **Next:** play v0.10.1 against the computer.
 
 ## Progress so far
 | Date | What happened |
