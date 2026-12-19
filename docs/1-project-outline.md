@@ -1,6 +1,6 @@
 # Warsea Conquest — Project Outline
 
-*Last updated: December 19, 2026 · Current version: **v0.10.0** (live); **v0.11.0** built, waiting to be merged*
+*Last updated: December 19, 2026 · Current version: **v0.10.1** (live); **v0.11.0** built, waiting to be merged*
 
 ## What this is
 A WWII-era strategy wargame on a map of the world, for me and 2 friends to play on our **Android phones**, from different places. Everyone submits orders, then the turn plays out for all three at once. Turns happen whenever we're all ready.
@@ -59,8 +59,9 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 - **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
 - **v0.9.0 is live** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Neutral city garrisons 200–500 MP. Balanced in computer games (Red 35%, Blue 31%, Green 34%), but slow: a neutral city takes about 8 turns of dice to fall.
 - **v0.10.0 is live** (Dec 19): morale battles replace the dice, one round per turn on a battlefield. In 70 computer games Red won 65%, Blue 30%, Green 6%, and armies grow to about 3,000 MP each by turn 30. The smaller map (PR 4) merges after it, then balance is re-checked.
+- **v0.10.1 is live** (Dec 19): stage 2 of the battles (rounds in the turn replay, battles in the order screen).
 - **v0.11.0 built** (Dec 19, waiting to be merged): a smaller Earth map, 30 provinces and 80 regions with one city per province (30 cities). In 200 computer-only games with the morale battles: Red 55%, Blue 20%, Green 25%, and Blue is eliminated in about 1 game in 4, almost always by Red. (With the old dice it was Red 32%, Blue 33%, Green 35%.)
-- **Next:** merge and play v0.11.0. Stage 2 of the battles: round replays inside the turn replay and a better order screen.
+- **Next:** merge and play v0.11.0 against the computer.
 
 ## Progress so far
 | Date | What happened |

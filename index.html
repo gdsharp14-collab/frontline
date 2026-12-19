@@ -1443,7 +1443,7 @@ function resolveTurn(g){
     b.last={turn:T,round:G.round,blitz:!!L.blitz,cards,share:L.share,part:L.part,morale:G.sides.map(sd=>sd.morale),lost:R.lost,winner:R.winner,placed:G.sides.map(sd=>sd.committedNow)};
     const word=s=>`${PN(g,b.fs[s])} lost ${Math.round(L.share[s]*100)}%`+(L.blitz?'':` (morale −${Math.round(L.part[s])} → ${Math.round(G.sides[s].morale)})`);
     let m=`⚔ ${cname(g,b.h)}, ${L.blitz?'Blitzkrieg':'round '+G.round}: ${word(0)}, ${word(1)}`;
-    const info={h:b.h,fs:b.fs,round:G.round,blitz:!!L.blitz,share:L.share,part:L.part,morale:G.sides.map(sd=>sd.morale)};
+    const info={h:b.h,fs:b.fs,round:G.round,blitz:!!L.blitz,share:L.share,part:L.part,morale:G.sides.map(sd=>sd.morale),cards};
     if(G.over){
       const w=G.winner,l=1-w,home=b.fs.map((f,s)=>Math.min(armiesAt(g,b.h,f),G.home[s]));
       const wa=g.st.find(a=>a.f===b.fs[w]&&a.c===b.h);if(wa)wa.n=Math.max(1,home[w]);
@@ -1848,7 +1848,7 @@ function applyRemote(d,force){
   const prev=G&&G.id===g.id?G.turn+':'+G.phase:null;
   G=g;REV=d.rev;
   if(mapFor!==GID||!R){R=buildWorldSVG($('map'),G.map,false);mapFor=GID;requestAnimationFrame(()=>{pickAs();fitView(UI.as!=null?UI.as:viewer())})}
-  if(prev!==null&&prev!==G.turn+':'+G.phase){DRAFT={};RLY={};PLC={};BPL={};if(UI.ov==='battle')closeBattle();UI.sel=null;UI.rally=null;UI.rp=null;stopPlay()}
+  if(prev!==null&&prev!==G.turn+':'+G.phase){DRAFT={};RLY={};PLC={};BPL={};if(UI.ov==='battle')closeBattle();if(UI.ov==='bview')closeRoundView();UI.sel=null;UI.rally=null;UI.rp=null;stopPlay()}
   pickAs();render();afterSync();
 }
 function startWatching(){if(unwatch)unwatch();unwatch=B.watch(GID,d=>applyRemote(d,false),()=>setNet('off'))}
@@ -1966,7 +1966,11 @@ let BPL={};
 function getBP(f){if(!BPL[f])BPL[f]=G.submitted[f]?JSON.parse(JSON.stringify((G.bp&&G.bp[f])||{})):LS.get(dkey(f)+'.b',{});return BPL[f]}
 const saveBP=f=>LS.set(dkey(f)+'.b',getBP(f));
 const myBattles=f=>Object.values(G.bt||{}).filter(b=>b.fs.includes(f));
-function btNeed(f,b){const s=b.fs.indexOf(f);return AB.minLeft(btPreview(G,b,s,getBP(f)[b.h]).G,s)}
+function btHomeIf(b,s){const Gb=JSON.parse(JSON.stringify(btSync(G,b),(k,v)=>k==='S'?undefined:v));Gb.S=BS;AB.endBattle(Gb,1-s,'retreat');return Math.min(armiesAt(G,b.h,b.fs[s]),Gb.home[s])}
+const btRetreat=(f,h)=>getDraft(f).some(o=>o.r&&o.from===h);
+function btNeed(f,b){if(btRetreat(f,b.h))return 0;const s=b.fs.indexOf(f);return AB.minLeft(btPreview(G,b,s,getBP(f)[b.h]).G,s)}
+// your battles still waiting for units this turn (only battles that fight a round this turn)
+const btWaiting=f=>myBattles(f).filter(b=>b.t0<G.turn&&btNeed(f,b)>0);
 const sideCol=f=>f<0?'#b9b3a3':pcol(f);
 function openBattle(h){UI.bh=+h;UI.bsel=null;UI.bcell=null;stopWatch();renderBattle()}
 function closeBattle(){stopWatch();UI.bh=null;hideOverlay();render()}
@@ -1994,8 +1998,9 @@ function renderBattle(){
     <canvas id="bf"></canvas>
     ${stat}${units}${info}
     ${mine&&!can&&G.submitted[f]?'<div class="sub">Your placements are in with your orders.</div>':''}
-    <div class="row">${L?`<button data-act="bWatch">${UI.bw?'Stop':'▶ Watch last round'}</button>`:''}${can&&P&&(P.cards.length||P.ups.length)?'<button data-act="bClear">Clear</button>':''}<button class="primary" data-act="bClose">Done</button></div>
-    ${mine?`<div class="sub">Units stay where they're placed and come back every round. If you don't place the minimum, the computer fills it in. To retreat, close this and give these armies a retreat order on the map: you'd take home your reserve plus your field × your morale.</div>`:''}</div>`;
+    ${mine&&btRetreat(f,b.h)?`<div class="info">↩ <b>Retreat ordered.</b> No round is fought: you take home about <b>${btHomeIf(b,me)} MP</b> (reserve plus field × morale). Cancel the order in the orders list to fight on.</div>`:''}
+    <div class="row">${L?`<button data-act="bWatch">${UI.bw?'Stop':'▶ Watch last round'}</button>`:''}${can&&P&&(P.cards.length||P.ups.length)?'<button data-act="bClear">Clear</button>':''}${can&&!btRetreat(f,b.h)&&b.t0<G.turn?'<button data-act="bRetreat">↩ Retreat</button>':''}<button class="primary" data-act="bClose">Done</button></div>
+    ${mine?`<div class="sub">Units stay where they're placed and come back every round. If you don't place the minimum, the computer fills it in. Retreat takes home your reserve plus your field × your morale (about ${btHomeIf(b,me)} MP now); the other side keeps the region.</div>`:''}</div>`;
   showOverlay(html,'full','battle');
   const cv=$('bf');cv.onclick=battleTap;bfResize();
 }
@@ -2005,7 +2010,7 @@ function bfResize(){const c=$('bf');if(!c)return;const w=c.clientWidth,dpr=windo
   const k=Math.floor(w/F.W),h=k*F.H;c.style.height=h+'px';c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);
   BF={k,ox:Math.floor((w-k*F.W)/2),oy:0,flip:UI.bs===1,dpr};drawBF()}
 function drawBF(){
-  const c=$('bf');if(!c||!UI.bG)return;const g=c.getContext('2d'),k=BF.k,F=AB.FIELD,Gp=UI.bG,b=btOf(G,UI.bh);if(!b)return;
+  const c=$('bf');if(!c||!UI.bG)return;const g=c.getContext('2d'),k=BF.k,F=AB.FIELD,Gp=UI.bG,b=UI.bv?UI.bv.x:btOf(G,UI.bh);if(!b)return;
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.setTransform(BF.dpr,0,0,BF.dpr,0,0);g.translate(BF.ox,BF.oy);
   if(BF.flip){g.translate(0,k*F.H);g.scale(1,-1)}
@@ -2047,15 +2052,33 @@ function drawWatch(g,B,cols){
     else if(f.k==='boom'&&age<0.5){g.fillStyle=`rgba(255,150,60,${.5*(1-age/.5)})`;g.beginPath();g.arc(f.x*k,f.y*k,f.r*k*(0.4+age/.5*.6),0,7);g.fill()}});
 }
 function stopWatch(){if(UI.bw){cancelAnimationFrame(UI.bw.raf);UI.bw=null}}
-function startWatch(){
-  const b=btOf(G,UI.bh);if(!b||!b.last)return;stopWatch();
-  const B=AB.newBattle(b.last.cards.map(c=>Object.assign({},c)),BS);UI.bw={B,t:0,raf:0};renderBattle();
+// plays a round's cards on the field canvas; redraw() is called to show the sheet before and after
+function playRound(cards,redraw){
+  stopWatch();const B=AB.newBattle(cards.map(c=>Object.assign({},c,{ups:(c.ups||[]).slice()})),BS);UI.bw={B,t:0,raf:0};redraw();
   let last=0,acc=0;const tick=ts=>{if(!UI.bw||UI.bw.B!==B)return;const dt=Math.min(0.1,(ts-last)/1000||0);last=ts;acc+=dt*1.5;
     while(acc>=0.1&&!B.over){AB.step(B);acc-=0.1}drawBF();
-    if(B.over){UI.bw.raf=0;setTimeout(()=>{if(UI.bw&&UI.bw.B===B){UI.bw=null;if(UI.ov==='battle')renderBattle()}},1500);return}
+    if(B.over){UI.bw.raf=0;setTimeout(()=>{if(UI.bw&&UI.bw.B===B){UI.bw=null;redraw()}},1500);return}
     UI.bw.raf=requestAnimationFrame(tick)};
   UI.bw.raf=requestAnimationFrame(tick);
 }
+function startWatch(){const b=btOf(G,UI.bh);if(!b||!b.last)return;playRound(b.last.cards,()=>{if(UI.ov==='battle')renderBattle()})}
+// a round from the turn replay, shown on its own sheet
+function openRoundView(k){
+  const x=(G.replay.frames[UI.rp.i].bt||[])[k];if(!x||!x.cards)return;stopPlay();
+  const vf=viewer(),me=x.fs.indexOf(vf)===1?1:0;UI.bv={x,me};UI.bs=me;UI.bG={cards:x.cards};
+  const redraw=()=>{if(!UI.bv||UI.bv.x!==x)return;renderRoundView()};
+  playRound(x.cards,redraw);
+}
+function renderRoundView(){
+  const {x,me}=UI.bv,c=f=>sideCol(f);
+  const row=s=>`<div class="mrow"><span style="color:${c(x.fs[s])}">${esc(PN(G,x.fs[s]))}</span><div class="mbar"><div style="width:${Math.max(0,x.morale[s])/BS.moraleStart*100}%;background:${c(x.fs[s])}"></div></div><b>${Math.round(x.morale[s])}</b><span class="rd">morale · lost ${Math.round(x.share[s]*100)}% of its field${x.blitz?'':` · morale −${Math.round(x.part[s])}`}</span></div>`;
+  showOverlay(`<div class="sheet bsheet"><div class="sh-h"><h2>⚔ ${esc(cname(G,x.h))} · ${x.blitz?'Blitzkrieg':'round '+x.round}</h2><button class="ghost" data-act="bvClose" aria-label="Close">✕</button></div>
+    ${row(1-me)}${row(me)}<canvas id="bf"></canvas>
+    ${x.end?`<div class="sub"><b>${esc(PN(G,x.w))}</b> wins the battle.</div>`:''}
+    <div class="row"><button data-act="bvPlay">${UI.bw?'Stop':'▶ Play again'}</button><button class="primary" data-act="bvClose">Back to the replay</button></div></div>`,'full','bview');
+  bfResize();
+}
+function closeRoundView(){stopWatch();UI.bv=null;hideOverlay();render()}
 function battleTap(ev){
   if(UI.bw)return;const b=btOf(G,UI.bh),Gp=UI.bG;if(!b||!Gp)return;
   const r=$('bf').getBoundingClientRect(),F=AB.FIELD;let c=Math.floor((ev.clientX-r.left-BF.ox)/BF.k),row=Math.floor((ev.clientY-r.top-BF.oy)/BF.k);
@@ -2073,6 +2096,7 @@ function battleAct(a,ds){
   if(a==='bClose'){closeBattle();return}
   if(a==='bWatch'){if(UI.bw){stopWatch();renderBattle()}else startWatch();return}
   if(!canPlot()||!b.fs.includes(f))return;
+  if(a==='bRetreat'){const h=b.h;closeBattle();select(h);UI.cnt=Math.max(1,canSend(f,h));panTo(h);render();toast('Tap a highlighted region to retreat into');return}
   const P=getBP(f)[b.h]=getBP(f)[b.h]||{cards:[],ups:[]},Gp=UI.bG,ck=UI.bcell&&AB.cardAt(Gp,UI.bcell[0],UI.bcell[1]);
   if(a==='bPick')UI.bsel=UI.bsel===ds.t?null:ds.t,UI.bcell=null;
   else if(a==='bClear'){P.cards=[];P.ups=[];UI.bcell=null}
@@ -2143,10 +2167,13 @@ let toastT=0;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
 function act(a,ds){
   const f=UI.as;
+  if(a==='bvOpen'){openRoundView(+ds.k);return}
+  if(a==='bvClose'){closeRoundView();return}
+  if(a==='bvPlay'){if(UI.bw){stopWatch();renderRoundView()}else if(UI.bv)playRound(UI.bv.x.cards,()=>{if(UI.bv)renderRoundView()});return}
   if(a[0]==='b'&&a.length>1&&a[1]===a[1].toUpperCase()&&a[1]!==a[1].toLowerCase()){battleAct(a,ds);return}
   switch(a){
     case 'battle':openBattle(ds.h);return;
-    case 'next':{if(!canPlot())return;const hs=waitingHexes(f);if(!hs.length)return;const k=hs.findIndex(h=>h>(UI.sel==null?-1:UI.sel));const h=hs[k<0?0:k];select(h);panTo(h);render();return}
+    case 'next':{if(!canPlot())return;const hs=waitingHexes(f);if(!hs.length){const bw=btWaiting(f);if(bw.length){panTo(bw[0].h);openBattle(bw[0].h)}return}const k=hs.findIndex(h=>h>(UI.sel==null?-1:UI.sel));const h=hs[k<0?0:k];select(h);panTo(h);render();return}
     case 'done':UI.sel=null;render();return;
     case 'less':{const m=UI.sel!=null?canSend(f,UI.sel):0;UI.cnt=Math.max(Math.min(10,m),UI.cnt%10?UI.cnt-UI.cnt%10:UI.cnt-10);render();return}
     case 'more':if(UI.sel!=null)UI.cnt=Math.min(canSend(f,UI.sel),UI.cnt-UI.cnt%10+10);render();return;
@@ -2230,7 +2257,7 @@ function render(){
       rd=regionsPath(M,M.cells.map((c,i)=>i).filter(i=>G.owner[i]===f&&!p.includes(i)))}
     // origin tokens show what stays; ghosts at the end of each arrow show what's on the way
     const sent={};getDraft(f).forEach(o=>{sent[o.from]=(sent[o.from]||0)+o.n});
-    armies=armies.map(a=>a.f===f?{...a,n:a.n-(sent[a.c]||0),wait:waitingAt(f,a.c)>0,sel:a.c===UI.sel,keep:true}:a);
+    const bwH=new Set(btWaiting(f).map(b=>b.h));armies=armies.map(a=>a.f===f?{...a,n:a.n-(sent[a.c]||0),wait:waitingAt(f,a.c)>0||bwH.has(a.c),sel:a.c===UI.sel,keep:true}:a);
     getDraft(f).forEach(o=>{arrow([o.from,...o.path],col,R.paths);armies.push({f,c:o.path[o.path.length-1],n:o.n,ghost:true})});
     armies=armies.filter(a=>a.n>0||a.sel);
     if(UI.sel!=null&&canPlot()&&!UI.rally){const rr=reachFor(reachView(f),f,UI.sel,inBattle(f,UI.sel));rd=regionsPath(M,[...rr.dist.keys()].filter(h=>h!==UI.sel))}
@@ -2288,6 +2315,7 @@ function renderPanel(){
     const r=G.replay,n=r.frames.length,i=UI.rp.i,v=rpView();
     h=`<div class="msg">Turn ${r.turn} replay <span class="rd">· ${i+1} of ${n}</span></div>
     <div class="sub rpt">${rpText(v)}</div>
+    ${(()=>{const w=(v.fr.bt||[]).map((x,k)=>[x,k]).filter(([x])=>x.cards&&v.sees(x.h));return w.length?`<div class="row">${w.map(([x,k])=>`<button class="chip" data-act="bvOpen" data-k="${k}">▶ ${esc(cname(G,x.h))}, ${x.blitz?'Blitzkrieg':'round '+x.round}</button>`).join('')}</div>`:''})()}
     <div class="row rp"><button data-act="rpStart">⏮</button><button data-act="rpPrev">◀</button><button class="primary" data-act="rpPlay">${UI.rp.playing?'⏸':'▶'}</button><button data-act="rpNext">▶|</button><button data-act="rpEnd">⏭</button></div>
     <div class="row"><button data-act="rpClose">Close replay</button></div>`;
   }else if(G.phase==='over'){
@@ -2320,18 +2348,18 @@ function renderPanel(){
       <div class="row"><button data-act="rallyCancel">Cancel</button><button data-act="rallyBack" ${p.length>1?'':'disabled'}>↶ Back</button>${rallyOf(f,c)?'<button data-act="rallyDel">Remove</button>':''}<button class="primary" data-act="rallySave">Save</button></div>`;
     }else{
       const d=getDraft(f),W=waitingTotal(f),sel=UI.sel,max=sel!=null?canSend(f,sel):0,ret=sel!=null&&inBattle(f,sel);
-      const msg=sel!=null?(ret?`<b>${armiesAt(G,sel,f)} MP</b> in battle at ${esc(cname(G,sel))}. To <b>retreat</b>, tap a highlighted region; otherwise they hold and keep fighting.`
+      const msg=sel!=null?(ret?`<b>${armiesAt(G,sel,f)} MP</b> in battle at ${esc(cname(G,sel))}. To <b>retreat</b>, tap a highlighted region: they all leave together, taking home the reserve plus the field × morale. Otherwise they hold and keep fighting.`
           :`Moving from <b>${esc(cname(G,sel))}</b>: tap a highlighted region. Armies move 1 region a turn.`)
         :`Turn ${G.turn}: tap an army with a gold outline to move it, or use <b>Next ▶</b>. Armies without orders stay put.`;
-      const split=sel!=null&&max>1?`<div class="split"><span class="lbl">Send</span><button data-act="less" ${UI.cnt>1?'':'disabled'}>−</button><b>${UI.cnt} of ${max} MP</b><button data-act="more" ${UI.cnt<max?'':'disabled'}>+</button><button data-act="half">½</button><button data-act="all" ${UI.cnt<max?'':'disabled'}>All</button></div>`:'';
+      const split=sel!=null&&max>1&&!ret?`<div class="split"><span class="lbl">Send</span><button data-act="less" ${UI.cnt>1?'':'disabled'}>−</button><b>${UI.cnt} of ${max} MP</b><button data-act="more" ${UI.cnt<max?'':'disabled'}>+</button><button data-act="half">½</button><button data-act="all" ${UI.cnt<max?'':'disabled'}>All</button></div>`:'';
       const weak=weakTargets(reachView(f),f,d);
       const list=d.length?`<div class="olist">${d.map((o,k)=>`<span${!o.r&&weak.has(o.path[o.path.length-1])?' class="weak" title="Under '+MIN_ATTACK+' MP: they will stay put"':''}>${o.r?'↩ ':!o.r&&weak.has(o.path[o.path.length-1])?'⚠ ':''}${o.n} → ${esc(cname(G,o.path[o.path.length-1]))}<button data-act="delord" data-k="${k}" aria-label="Remove">✕</button></span>`).join('')}</div>`:'';
-      const bl=myBattles(f),btRow=bl.length?`<div class="row" style="margin-top:6px"><span class="lbl">Battles</span>${bl.map(b=>{const n=btNeed(f,b);return`<button class="chip" data-act="battle" data-h="${b.h}">⚔ ${esc(cname(G,b.h))} ${n>0?`<span class="bwarn">place ${n}</span>`:'✓'}</button>`}).join('')}</div>`:'';
+      const bl=myBattles(f),BW=btWaiting(f).length,btRow=bl.length?`<div class="row" style="margin-top:6px"><span class="lbl">Battles</span>${bl.map(b=>{const n=b.t0<G.turn?btNeed(f,b):0;return`<button class="chip" data-act="battle" data-h="${b.h}">⚔ ${esc(cname(G,b.h))} ${btRetreat(f,b.h)?'↩ retreat':b.t0>=G.turn?'<span class="rd">starts</span>':n>0?`<span class="bwarn">place ${n}</span>`:'✓'}</button>`}).join('')}</div>`:'';
       h=`${asRow}<div class="msg sm">${msg}</div>${split}
       ${prodHTML(f)}${btRow}
-      <div class="row" style="margin-top:6px"><span class="sub" style="flex:1;margin:0">${W?`<b>${W} MP</b> waiting for orders`:'All armies have orders'}</span><button class="chip" data-act="next" ${W?'':'disabled'}>Next ▶</button></div>
+      <div class="row" style="margin-top:6px"><span class="sub" style="flex:1;margin:0">${W?`<b>${W} MP</b> waiting for orders`:'All armies have orders'}${BW?` · <span class="bwarn">${BW} battle${BW>1?'s':''} need${BW>1?'':'s'} units</span>`:''}</span><button class="chip" data-act="next" ${W||BW?'':'disabled'}>Next ▶</button></div>
       ${list}${weak.size?`<div class="sub warn">⚠ Under ${MIN_ATTACK} MP heading into ${[...weak.keys()].map(h=>esc(cname(G,h))).join(', ')}: they'll stay put unless you send more.</div>`:''}${infoHTML()}
-      <div class="row">${sel!=null?'<button data-act="done">Done</button>':''}<button data-act="undo" ${d.length?'':'disabled'}>↶ Undo</button><button data-act="clear" ${d.length?'':'disabled'}>Clear</button><button class="primary" data-act="submit" ${UI.busy?'disabled':''}>${W?`Submit (${W} MP not moving)`:'Submit orders'}</button></div>`;
+      <div class="row">${sel!=null?'<button data-act="done">Done</button>':''}<button data-act="undo" ${d.length?'':'disabled'}>↶ Undo</button><button data-act="clear" ${d.length?'':'disabled'}>Clear</button><button class="primary" data-act="submit" ${UI.busy?'disabled':''}>${W?`Submit (${W} MP not moving)`:BW?'Submit (computer places the rest)':'Submit orders'}</button></div>`;
     }
   }
   $('panel').innerHTML=h;
