@@ -138,6 +138,26 @@ polygon.mtn{fill:#0b0b0b;stroke:#000;stroke-width:.35}
 .tok.sel rect{stroke:#fff;stroke-width:1.6}
 .tok.ghost{opacity:.6}.tok.ghost rect{stroke-dasharray:1.2 .8}
 .tok.seen{opacity:.5}.tok.seen rect{stroke-dasharray:1 .9;stroke:#ddd}
+.fline{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.fline.sel{stroke:#f2c14e}
+.fline.fdot{stroke-dasharray:.1 2.6}
+.sline{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;stroke-dasharray:2.2 1.6}
+.sline.flow{animation:sflow 1.2s linear infinite}
+@keyframes sflow{to{stroke-dashoffset:-3.8}}
+@media (prefers-reduced-motion:reduce){.sline.flow{animation:none}}
+.bbadge{pointer-events:auto;cursor:pointer}
+.bbg{fill:rgba(16,20,28,.94);stroke:#e0463a;stroke-width:.7}
+.bsw{font-size:6px;text-anchor:middle;dominant-baseline:central;fill:#fff}
+.bnum{font-size:3.5px;font-weight:800;text-anchor:middle;dominant-baseline:central;fill:#fff}
+.bmo{font-size:3.4px;font-weight:700;text-anchor:start;dominant-baseline:central;fill:#ddd}
+.unitsG .ftok{pointer-events:auto;cursor:pointer}
+.tok.low rect{stroke:#ffb03a;stroke-width:1.2}
+.arrow.adv{stroke-dasharray:1.6 1.2}
+.selreg{fill:none;stroke:#fff;stroke-width:.9;pointer-events:none}
+.flist{margin-top:6px}.frow{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.frow>span{flex:1}.frow b{min-width:44px;text-align:center}.frow small{color:var(--muted)}.frow .chip{min-height:0;padding:6px 10px}
+.chip.lowc{border-color:#ffb03a}
+.fchips{flex-wrap:wrap}
+.fed{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:5px}.fed .chip{min-height:0;padding:5px 9px;font-size:13px}
 .fog{fill:rgba(3,7,13,.5);pointer-events:none}
 .sup{font-size:3.6px;font-weight:800;text-anchor:middle;fill:#ffb03a;paint-order:stroke;stroke:#000;stroke-width:.7px}
 .brow .warn{color:#ffb3a6}
@@ -996,14 +1016,9 @@ return {FIELD,ARMOR_NAME,UNITS,UNIT_ORDER,UPGRADES,upgradeOf,DEFAULTS,price,card
 // ================= constants =================
 const NS='http://www.w3.org/2000/svg';
 const NF=3, MAX_TURNS=50;
-const START_MP=300;      // MP each faction places in its home provinces before turn 1
+const START_MP=300;      // MP each faction puts on its fronts before turn 1
 const PLACE_STEP=50;     // MP added per tap when placing
-const MOVE=1;            // regions an army can move per turn (even through its own land)
-const ROUNDS=3;          // dice rounds per battle per turn
-const DIE_MP=10;         // each die stands for up to 10 MP, and each lost die roll costs 10 MP
-const MIN_ATTACK=100;    // MP needed (arriving together) to start a battle; a side under this when a battle starts pulls back
-const SIGHT=1;           // fog of war: armies see the regions next to them
-const ATTRITION=[0,20];  // MP lost per turn: in supply / cut off from every city you hold
+const MIN_ATTACK=100;    // MP a front's pool needs for each new attack; a defending front under this gives the region up
 const PROD={s:10,l:20,c:30};     // MP a city makes each turn: small, large, ★ capital
 const PROVINCE_BONUS=1.5;        // hold every region of a province: its cities make 50% more
 const GARRISON={s:[200,350],l:[300,500]}; // neutral city garrisons at the start: MP next to a home area .. far from every home area
@@ -1074,179 +1089,259 @@ function cityProd(g,i){
 function prodOf(g,f){let t=0;g.map.cells.forEach((c,i)=>{if(g.owner[i]===f)t+=cityProd(g,i)});return t}
 
 // ================= game state =================
-// g.st: armies on the map, one entry per faction per region: {f,c,n} (n in MP). f = -1: neutral garrison.
-// g.links: border battles (before v0.10.0; always empty now, kept so older code paths stay harmless)
-// g.rally: rally points, city region -> {f, path:[city, ..., rally point]}
-// g.tr: new MP walking a rally path: {f, c (where it is now), n, k (the city whose path it follows)}
+// Since v0.12.0 there are no armies on the map: every faction's MP sit in its FRONTS.
+// g.fr: fronts, worked out from the map after every change: {id, f, k, regs, foe, n}
+//   f: the faction; k: the neighbour (a faction, or -1-province for a neutral province);
+//   regs: f's regions touching that neighbour along one connected stretch; foe: the neighbour's regions next to them;
+//   n: the front's pool of MP (fractions are kept, the screen shows whole numbers)
+// g.asg: where each city sends its MP: city region -> {f, s: {front id: percent, in steps of 10}}
+// g.st: neutral garrisons only: {f:-1, c, n}
+// g.bt: morale battles, region -> {h, fs:[defender, attacker], t0, G, last}; a faction's reserve in a battle is
+//   the pool of its front there. g.bp: each faction's battle placements for this turn.
+// Orders (g.orders[f]): {k:'atk', fr, h} attack · {k:'adv', fr, h} advance into empty land ·
+//   {k:'tf', from, to, n} transfer · {k:'ret', h} retreat from a battle · {k:'asg', c, s} a city's production split
+const r1=x=>Math.round(x*10)/10;
+const FALLOFF=0.1, FALLOFF_MIN=0.5;   // MP crossing a region lose 10%, never more than 50% in all
+const POCKET_LOSS=20;                 // MP a turn lost by a front that can't be reached from any of your cities
+const fallK=d=>Math.max(FALLOFF_MIN,1-FALLOFF*d);
 function newGame(map,opts){
   const cpu=!!(opts&&opts.cpu);
   const players=PCOL.map((p,f)=>cpu&&f>0?{name:p.name+' (CPU)',h:p.h,uid:'ai',ai:true,alive:true}:{name:p.name,h:p.h,uid:null,alive:true});
   const owner=map.cells.map(c=>map.countries[c.c].f);
   const st=[];map.cells.forEach((c,i)=>{if(c.city&&owner[i]<0)st.push({f:-1,c:i,n:garrisonOf(map,i)})});
-  return{v:5,mk:map.key,id:null,map,players,owner,st,links:[],rally:{},tr:[],bt:{},bp:players.map(()=>({})),
+  const g={v:6,mk:map.key,id:null,map,players,owner,st,fr:[],nid:1,asg:{},bt:{},bp:players.map(()=>({})),
     turn:0,maxTurns:MAX_TURNS,phase:'place',
     place:players.map(()=>[]),orders:players.map(()=>[]),submitted:players.map(()=>false),
-    replay:null,log:[{t:0,f:-1,m:'The war begins. Each nation places its '+START_MP+' MP.'}],winners:null,cpu,
-    fog:true,seen:players.map(()=>[]),supply:true};
+    replay:null,log:[{t:0,f:-1,m:'The war begins. Each nation places its '+START_MP+' MP on its fronts.'}],winners:null,cpu,
+    fog:true,supply:true};
+  redrawFronts(g);fixAsg(g,null);
+  return g;
 }
 // the saved game leaves the map out; it's rebuilt from its key
 function stateJSON(g){const {map,vis,...rest}=g;return JSON.stringify(rest,(k,v)=>k==='S'&&v===BS?undefined:v)}
-function loadState(str){const g=JSON.parse(str);if(g.v===5)g.map=getMap(g.mk);return g}
-const armyCount=(g,f)=>g.st.reduce((s,a)=>s+(a.f===f?a.n:0),0);
+function loadState(str){const g=JSON.parse(str);if(g.v===6)g.map=getMap(g.mk);return g}
 function glog(g,f,m){g.log.push({t:g.turn,f,m});if(g.log.length>300)g.log.splice(0,g.log.length-300)}
 const cname=(g,h)=>g.map.cells[h].name;
 function armiesAt(g,h,f){let n=0;for(const a of g.st)if(a.c===h&&a.f===f)n+=a.n;return n}
-function factionsAt(g,h){const s=new Set();for(const a of g.st)if(a.c===h&&a.n>0)s.add(a.f);return s}
 function normalize(st){const m=new Map();for(const a of st){if(a.n<=0)continue;const k=a.f+':'+a.c;if(m.has(k))m.get(k).n+=a.n;else m.set(k,{f:a.f,c:a.c,n:a.n})}return[...m.values()]}
-const linkKey=l=>{const a=l[0]+':'+l[1],b=l[2]+':'+l[3];return a<b?a+'|'+b:b+'|'+a};
-// orders (from one faction) into regions with another faction's armies, where it has none, adding up to
-// under MIN_ATTACK there: they won't move. g is what the faction can see.
-function weakTargets(g,f,orders){
-  const tot=new Map();
-  for(const o of orders||[]){if(!o||o.r||!o.path||!o.path.length)continue;const t=o.path[o.path.length-1];
-    if(armiesAt(g,t,f)>0||!g.st.some(a=>a.c===t&&a.f!==f&&a.n>0))continue;tot.set(t,(tot.get(t)||0)+o.n)}
-  const out=new Map();tot.forEach((n,t)=>{if(n<MIN_ATTACK)out.set(t,n)});return out;
+
+// ================= fronts =================
+const keyOfRegion=(g,j)=>g.owner[j]>=0?g.owner[j]:-1-g.map.cells[j].c;
+const keyName=(g,k)=>k>=0?g.players[k].name.replace(' (CPU)',''):g.map.countries[-1-k].name;
+const frontById=(g,id)=>(g.fr||[]).find(F=>F.id===id)||null;
+const frontsOf=(g,f)=>(g.fr||[]).filter(F=>F.f===f);
+// a front's name for the screen: its neighbour, plus a region if there are two fronts against the same one
+function frontName(g,F){
+  const two=(g.fr||[]).some(X=>X!==F&&X.f===F.f&&X.k===F.k);
+  return keyName(g,F.k)+(two?' ('+cname(g,F.regs[0])+')':'');
 }
-const transitAt=(g,h,f)=>(g.tr||[]).reduce((s,t)=>s+(t.c===h&&t.f===f?t.n:0),0);
-// which faction-region pairs are in battle right now
-function battleSet(g){
-  const s=new Set(),byHex=new Map();
-  for(const a of g.st){if(a.n<=0)continue;if(!byHex.has(a.c))byHex.set(a.c,new Set());byHex.get(a.c).add(a.f)}
-  byHex.forEach((fs,h)=>{if(fs.size>1)fs.forEach(f=>s.add(f+':'+h))});
-  for(const [a,fa,b,fb] of g.links||[])if(armiesAt(g,a,fa)>0&&armiesAt(g,b,fb)>0){s.add(fa+':'+a);s.add(fb+':'+b)}
-  return s;
+// the region in the middle of a front (where arrows start from)
+function anchorOf(g,F){
+  const M=g.map,all=F.regs.concat(F.foe);let x=0,y=0;all.forEach(i=>{x+=M.cells[i].x;y+=M.cells[i].y});x/=all.length;y/=all.length;
+  let best=F.regs[0],bd=1e9;F.regs.forEach(i=>{const d=Math.hypot(M.cells[i].x-x,M.cells[i].y-y);if(d<bd){bd=d;best=i}});return best;
 }
-// regions an army of faction f at `from` can reach this turn, with the shortest path to each.
-// It moves MOVE regions through its own land (no enemy armies); entering any other region ends the move.
-// Armies in battle can only retreat 1 region into their own land with no enemy armies.
-function reachFor(g,f,from,retreat){
-  const M=g.map,dist=new Map([[from,0]]),prev=new Map(),q=[from];
-  const enemyIn=h=>g.st.some(a=>a.c===h&&a.f!==f&&a.n>0);
-  if(retreat){for(const j of nbs(M,from))if(g.owner[j]===f&&!enemyIn(j)){dist.set(j,1);prev.set(j,from)}return{dist,prev}}
-  while(q.length){
-    const x=q.shift(),d=dist.get(x);
-    if(d>=MOVE)continue;
-    if(x!==from&&(g.owner[x]!==f||enemyIn(x)))continue; // the move ends here
-    for(const y of nbs(M,x)){if(dist.has(y))continue;dist.set(y,d+1);prev.set(y,x);q.push(y)}
+// fresh fronts from the map, without ids or pools: one per faction, neighbour and connected stretch of border
+function computeFronts(g){
+  const M=g.map,N=M.cells.length,out=[];
+  for(let f=0;f<NF;f++){
+    if(!g.players[f].alive)continue;
+    const by=new Map();
+    for(let i=0;i<N;i++){if(g.owner[i]!==f)continue;
+      for(const j of M.cells[i].nb){if(g.owner[j]===f)continue;const k=keyOfRegion(g,j);
+        let e=by.get(k);if(!e)by.set(k,e={R:new Set(),E:new Set()});e.R.add(i);e.E.add(j)}}
+    by.forEach(({R,E},k)=>{
+      const all=[...R,...E],par=new Map(all.map(x=>[x,x]));
+      const find=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x)}return x};
+      for(const x of all)for(const y of M.cells[x].nb){if(!par.has(y))continue;
+        if(R.has(x)&&E.has(y)||R.has(x)&&R.has(y)||E.has(x)&&E.has(y)){const a=find(x),b=find(y);if(a!==b)par.set(a,b)}}
+      const comp=new Map();
+      for(const x of all){const r=find(x);if(!comp.has(r))comp.set(r,{f,k,regs:[],foe:[]});const c=comp.get(r);(R.has(x)?c.regs:c.foe).push(x)}
+      comp.forEach(c=>{c.regs.sort((a,b)=>a-b);c.foe.sort((a,b)=>a-b);out.push(c)});
+    });
   }
-  return{dist,prev};
+  return out;
 }
-function pathTo(rr,start,target){const p=[];let x=target;while(x!==start&&x!=null){p.unshift(x);x=rr.prev.get(x)}return p}
-// shortest route from a to b through f's own regions (for rally paths); null if there's none
-function ownPath(g,f,a,b){
-  const M=g.map,prev=new Map([[a,-1]]),q=[a];
-  while(q.length){const x=q.shift();if(x===b)break;for(const y of nbs(M,x))if(!prev.has(y)&&g.owner[y]===f){prev.set(y,x);q.push(y)}}
-  if(!prev.has(b))return null;const p=[];let x=b;while(x!==-1){p.unshift(x);x=prev.get(x)}return p;
+// Redraw every front after the map has changed. Pools follow their land:
+// same neighbour and overlapping land -> the pool goes there (split by region count if the front split, added up if
+// fronts merged); a front that's gone hands its pool to the front that took over most of its land, or else the nearest.
+// Returns idMap: old front id -> the new front ids its pool went to. say(f, message) reports changes.
+function redrawFronts(g,say){
+  const M=g.map,old=g.fr||[],nw=computeFronts(g);
+  nw.forEach(N=>{N.n=0;N.id=null;N.S=new Set(N.regs.concat(N.foe));N.from=[]});
+  const ov=(O,N)=>{let k=0;for(const x of O.regs)if(N.S.has(x))k++;for(const x of O.foe)if(N.S.has(x))k++;return k};
+  const idMap={},moved=[];
+  const olds=old.slice().sort((a,b)=>b.n-a.n||a.id-b.id);
+  for(const O of olds){
+    if(!g.players[O.f].alive)continue;
+    let cand=nw.filter(N=>N.f===O.f&&N.k===O.k&&ov(O,N)>0),how='same';
+    if(!cand.length){
+      const any=nw.filter(N=>N.f===O.f).map(N=>[N,ov(O,N)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||b[0].regs.length-a[0].regs.length);
+      if(any.length){cand=[any[0][0]];how='gone'}
+      else{let best=null,bd=1e9;nw.forEach(N=>{if(N.f!==O.f)return;for(const a of N.regs)for(const b of O.regs){const d=hexDist(M,a,b);if(d<bd){bd=d;best=N}}});
+        if(best){cand=[best];how='gone'}}}
+    if(!cand.length){idMap[O.id]=[];continue}
+    const tot=cand.reduce((s,N)=>s+N.regs.length,0);
+    cand.forEach(N=>{N.n+=O.n*N.regs.length/tot;N.from.push({O,how})});
+    if(how==='same'){const h=cand.filter(N=>N.id==null).sort((a,b)=>b.regs.length-a.regs.length)[0];if(h)h.id=O.id}
+    else moved.push([O,cand[0]]);
+    idMap[O.id]=cand;
+    if(how==='same'&&cand.length>1&&say)say(O.f,`✂ ${PN(g,O.f)}'s front against ${keyName(g,O.k)} split in ${cand.length}: its ${Math.round(O.n)} MP were divided by length`);
+  }
+  g.nid=g.nid||1;
+  nw.forEach(N=>{if(N.id==null)N.id=g.nid++;N.n=r1(N.n)});
+  for(const k in idMap)idMap[k]=idMap[k].map(N=>N.id);
+  if(say){
+    nw.forEach(N=>{const same=N.from.filter(x=>x.how==='same');
+      if(old.length&&!N.from.length)say(N.f,`🆕 ${PN(g,N.f)} has a new front against ${keyName(g,N.k)} (0 MP): send MP to it from your cities or with a transfer`);
+      if(same.length>1&&new Set(same.map(x=>x.O.id)).size>1&&same.every(x=>idMap[x.O.id].length===1))say(N.f,`🔗 ${PN(g,N.f)}'s fronts against ${keyName(g,N.k)} joined up into one (${Math.round(N.n)} MP)`)});
+    moved.forEach(([O,N])=>say(O.f,`➜ ${PN(g,O.f)}'s front against ${keyName(g,O.k)} is gone: its ${Math.round(O.n)} MP joined the front against ${keyName(g,N.k)}`));
+  }
+  g.fr=nw.map(({S,from,...F})=>F);
+  return idMap;
+}
+// regions faction f can reach from src through its own land, with the number of borders crossed
+function ownDistFrom(g,f,src){
+  const M=g.map,d=new Map(),q=[];
+  for(const s of src)if(g.owner[s]===f&&!d.has(s)){d.set(s,0);q.push(s)}
+  for(let i=0;i<q.length;i++){const x=q[i];for(const y of M.cells[x].nb)if(!d.has(y)&&g.owner[y]===f){d.set(y,d.get(x)+1);q.push(y)}}
+  return d;
+}
+// the fronts city c can send MP to, nearest first: [{F, d (regions crossed), k (share that arrives)}]
+function cityFronts(g,c){
+  const f=g.owner[c];if(f<0)return[];const dm=ownDistFrom(g,f,[c]);
+  return frontsOf(g,f).map(F=>{let d=1e9;for(const r of F.regs)if(dm.has(r))d=Math.min(d,dm.get(r));return{F,d,k:fallK(d)}})
+    .filter(x=>x.d<1e9).sort((a,b)=>a.d-b.d||a.F.id-b.F.id);
+}
+// regions crossed between two of a faction's fronts through its own land (null: no way)
+function frontGap(g,A,B){const dm=ownDistFrom(g,A.f,A.regs);let d=1e9;for(const r of B.regs)if(dm.has(r))d=Math.min(d,dm.get(r));return d<1e9?d:null}
+// keep every city's production split valid: fronts that split or merged are followed (a city's share goes to
+// the nearest piece), fronts it can't reach are dropped, and whatever is left over goes to its nearest front.
+// New and captured cities send everything to their nearest front.
+function fixAsg(g,idMap){
+  const M=g.map,out={};
+  M.cells.forEach((c,i)=>{
+    const f=g.owner[i];if(!c.city||f<0||!g.players[f].alive)return;
+    const reach=cityFronts(g,i);if(!reach.length)return;
+    const near=reach[0].F.id,a=g.asg[i];
+    if(!a||a.f!==f){out[i]={f,s:{[near]:100}};return}
+    const s={};
+    for(const id in a.s){const ids=idMap&&idMap[id]?idMap[id]:[+id];
+      const t=reach.filter(x=>ids.includes(x.F.id));if(!t.length)continue;
+      const b=t[0].F.id;s[b]=(s[b]||0)+a.s[id]}
+    const sum=Object.values(s).reduce((x,y)=>x+y,0);if(sum<100)s[near]=(s[near]||0)+100-sum;
+    out[i]={f,s};
+  });
+  g.asg=out;
+}
+// a production split sent with a faction's orders: shares of 10% for fronts the city can reach, adding up to 100
+function applyAsg(g,f,o){
+  const c=+o.c;if(!g.map.cells[c]||!g.map.cells[c].city||g.owner[c]!==f||!o.s)return;
+  const ok=new Set(cityFronts(g,c).map(x=>x.F.id)),s={};let sum=0;
+  for(const id in o.s){const p=Math.round((+o.s[id]||0)/10)*10;if(p<=0||!ok.has(+id))continue;s[+id]=p;sum+=p}
+  if(sum!==100)return;
+  g.asg[c]={f,s};
+}
+// MP a faction has: front pools plus what it has on battlefields
+function armyCount(g,f){
+  let n=frontsOf(g,f).reduce((s,F)=>s+F.n,0);
+  for(const k in g.bt||{}){const b=g.bt[k],s=b.fs.indexOf(f);if(s>=0)n+=AB.fieldWorthOf(btG(b),s)}
+  return Math.round(n);
 }
 
 // ================= fog of war =================
-// A faction sees every region it owns, every region next to its land, and the regions within SIGHT of its armies.
-// Neutral garrisons are always visible. st can be [{f,c,n}] or [[f,c,n]]. Returns 1/0 per region.
-function visionOf(M,owner,st,f){
+// A faction sees every region it owns and every region next to its land. Neutral garrisons are always visible,
+// and so is the pool of every front facing you, or touching a region you can see. Returns 1/0 per region.
+function visionOf(M,owner,f){
   const v=new Uint8Array(M.cells.length);
   for(let i=0;i<M.cells.length;i++)if(owner[i]===f){v[i]=1;for(const j of M.cells[i].nb)v[j]=1}
-  for(const a of st){const af=Array.isArray(a)?a[0]:a.f,c=Array.isArray(a)?a[1]:a.c,n=Array.isArray(a)?a[2]:a.n;
-    if(af!==f||n<=0)continue;
-    let ring=[c];v[c]=1;
-    for(let d=0;d<SIGHT;d++){const nx=[];for(const x of ring)for(const y of M.cells[x].nb){v[y]=1;nx.push(y)}ring=nx}
-  }
   return v;
 }
-// The game as faction f sees it: enemy armies out of sight are removed. With marks, last-seen markers
-// are added as if the armies were still there (the computer player plans with them).
-function fogView(g,f,marks){
+// the game as faction f sees it: only its own fronts and the fronts facing it, and battles it can see
+function fogView(g,f){
   if(!g.fog)return g;
-  const v=visionOf(g.map,g.owner,g.st,f);
-  const st=g.st.filter(a=>a.f===f||a.f<0||v[a.c]).map(a=>({f:a.f,c:a.c,n:a.n}));
-  if(marks)for(const [h,mf,n] of (g.seen&&g.seen[f])||[])if(!v[h]&&mf>=0&&g.players[mf]&&g.players[mf].alive)st.push({f:mf,c:h,n});
-  const links=(g.links||[]).filter(l=>(l[1]===f||l[3]===f)||(v[l[0]]&&v[l[2]]));
-  return Object.assign({},g,{st:normalize(st),links,vis:v});
+  const v=visionOf(g.map,g.owner,f),bt={};
+  for(const k in g.bt||{}){const b=g.bt[k];if(b.fs.includes(f)||v[b.h])bt[k]=b}
+  return Object.assign({},g,{fr:(g.fr||[]).filter(F=>frontSeen(F,f,v)),bt,vis:v});
 }
-// ================= supply =================
-// An army is in supply if it can trace a path through its own regions (with no enemy armies in them) to a
-// city it holds. The army's own region doesn't need to be its own. Returns h => 0 (in supply) or 1 (cut off).
-function supplyOf(g,f){
-  const M=g.map,N=M.cells.length,enemy=new Uint8Array(N);
-  for(const a of g.st)if(a.f!==f&&a.n>0)enemy[a.c]=1;
-  const ok=h=>!enemy[h]&&g.owner[h]===f;
-  const r=new Uint8Array(N),q=[];
-  M.cells.forEach((c,i)=>{if(c.city&&g.owner[i]===f){r[i]=1;q.push(i)}});
-  while(q.length){const x=q.pop();for(const y of nbs(M,x))if(!r[y]&&ok(y)){r[y]=1;q.push(y)}}
-  return h=>(r[h]||nbs(M,h).some(y=>r[y]&&!enemy[y]))?0:1;
-}
-// After a turn: what each faction could see in each replay frame, its last-seen markers, and who saw each battle.
+const frontSeen=(F,f,v)=>f==null||F.f===f||F.k===f||!!v&&(F.regs.some(i=>v[i])||F.foe.some(i=>v[i]));
+// After a turn: battle and other lines in the log only go to those who could see where they happened
 function fogAfterTurn(g,so,frames){
-  const M=g.map,N=M.cells.length;
-  g.seen=g.players.map(()=>[]);
-  const owner=so.slice(),vis=g.players.map(()=>[]);
-  frames.forEach(fr=>{(fr.fl||[]).forEach(([h,o])=>owner[h]=o);g.players.forEach((p,f)=>vis[f].push(visionOf(M,owner,fr.st,f)))});
-  g.players.forEach((p,f)=>{
-    if(!p.alive)return;
-    const V=vis[f],last=V[V.length-1];
-    for(let h=0;h<N;h++){if(last[h])continue;
-      let k=V.length-2;while(k>=0&&!V[k][h])k--;if(k<0)continue;
-      // the region went out of sight: whatever enemy armies were there when it was last seen stay as a marker
-      for(const [af,c,n] of frames[k].st)if(c===h&&af!==f&&af>=0&&n>0)g.seen[f].push([h,af,n]);
-    }
-  });
-  // battle and production lines in the log only go to those who saw them
+  const M=g.map,owner=so.slice(),vis=g.players.map(()=>[]);
+  frames.forEach(fr=>{(fr.fl||[]).forEach(([h,o])=>owner[h]=o);g.players.forEach((p,f)=>vis[f].push(visionOf(M,owner,f)))});
   for(const e of g.log){
-    if(e.hx){const k0=e.fk||0;e.w=g.players.map((p,f)=>f).filter(f=>e.hx.some(h=>vis[f].some((V,k)=>k>=k0&&V[h])));delete e.hx;delete e.fk}}
+    if(e.hx){e.w=g.players.map((p,f)=>f).filter(f=>e.hx.some(h=>vis[f].some(V=>V[h])));delete e.hx}}
 }
 
 // ================= placement (before turn 1) =================
-function homeHexes(g,f){const M=g.map;return M.factions[f].homes.flatMap(k=>M.countries[k].regs)}
+// each faction puts its START_MP on its fronts; what isn't placed is split evenly between them
 function cleanPlace(g,f,list){
-  const home=new Set(homeHexes(g,f)),out=[];let left=START_MP;
-  for(const p of list||[]){if(!p||!home.has(p.c))continue;const n=Math.max(0,Math.min(left,Math.floor(p.n)||0));if(!n)continue;out.push({c:p.c,n});left-=n}
-  if(left>0)out.push({c:g.map.factions[f].cap,n:left}); // anything not placed goes on the capital
+  const ids=frontsOf(g,f).map(F=>F.id),out=[];let left=START_MP;
+  for(const p of list||[]){if(!p||!ids.includes(p.fr))continue;const n=Math.max(0,Math.min(left,Math.floor(p.n)||0));if(!n)continue;out.push({fr:p.fr,n});left-=n}
+  if(left>0&&ids.length)ids.forEach((id,i)=>{const n=Math.floor(left/ids.length)+(i<left%ids.length?1:0);if(n)out.push({fr:id,n})});
   return out;
 }
 function startPlay(g){
-  g.players.forEach((p,f)=>{cleanPlace(g,f,g.place[f]).forEach(({c,n})=>g.st.push({f,c,n}))});
-  g.st=normalize(g.st);g.place=g.players.map(()=>[]);
+  g.players.forEach((p,f)=>{cleanPlace(g,f,g.place[f]).forEach(({fr,n})=>{const F=frontById(g,fr);if(F)F.n+=n})});
+  g.place=g.players.map(()=>[]);
   g.turn=1;g.phase='orders';g.submitted=g.players.map(()=>false);g.orders=g.players.map(()=>[]);
-  glog(g,-1,'All armies are in place. Turn 1 begins.');
-}
-// a faction's rally changes, sent with its orders: {city: path or null}
-function applyRally(g,f,ch){
-  if(!ch)return;g.rally=g.rally||{};
-  for(const k in ch){const c=+k,p=ch[k];
-    if(!g.map.cells[c]||!g.map.cells[c].city||g.owner[c]!==f)continue;
-    if(!p||p.length<2){delete g.rally[c];continue}
-    if(p[0]!==c||p.some((h,i)=>i&&(!g.map.cells[h]||!g.map.cells[p[i-1]].nb.includes(h))))continue;
-    g.rally[c]={f,path:p.map(Number)};
-  }
+  glog(g,-1,'All fronts are manned. Turn 1 begins.');
 }
 
 // ================= morale battles =================
 // A battle is two sides in one region. It fights one round each map turn, on a 20 × 14 field:
-// both sides place units from their MP (at least BS.minPlacePct% of their army each round), the fight
-// plays out by itself, and the morale at stake (20 + 5 × the round) is split by the share of its own
-// units each side lost. A side at 0 morale loses; if both break together, one last Blitzkrieg round
-// decides it. Units come back at full strength every round.
-// On the map, a side's MP in the region = its reserve (not placed yet) + the MP of its placed units.
-// g.bt: region -> {h, fs:[defender, attacker], t0: the turn it began, G: the battle (as in the tester), last: the last round}
-// g.bp: each faction's placements for this turn: region -> {cards:[{t,c,r,ups:[upgrade ids]}], ups:[[card id, upgrade id]]}
+// both sides place units (at least BS.minPlacePct% each round), the fight plays out by itself, and the morale at
+// stake (20 + 5 × the round) is split by the share of its own units each side lost. A side at 0 morale loses; if
+// both break together, one last Blitzkrieg round decides it. Units come back at full strength every round.
+// A faction's reserve is the pool of its front there (shared by every battle on that front); a neutral
+// garrison's reserve is the garrison minus what it has on the field.
 const BS=Object.assign({},AB.DEFAULTS,{aiLevel:0});  // the simple battle computer: the smart one is too slow to run every battle on a phone
 const btOf=(g,h)=>(g.bt||{})[h]||null;
 function btG(b){b.G.S=BS;return b.G}            // the battle's settings are put back each time (they aren't saved)
-function newBattleAt(g,h,fs){
-  g.bt=g.bt||{};
-  const sides=fs.map(f=>{const n=armiesAt(g,h,f);return{startMp:n,armyMp:n,mp:n,mpAtStart:n,spent:0,morale:BS.moraleStart,placedNow:0,committedNow:0,reinforced:0,reinfNow:0}});
-  g.bt[h]={h,fs:fs.slice(),t0:g.turn,G:{round:0,phase:'result',nextCard:1,cards:[],log:[],over:false,winner:null,blitz:false,blitzNext:false,endReason:null,home:null,retreater:null,sides}};
-  return g.bt[h];
+// the front that feeds side s of battle b: the one facing the other side there, or else the nearest
+function btFront(g,b,s){
+  const f=b.fs[s];if(f<0)return null;const o=b.fs[1-s],k=o>=0?o:-1-g.map.cells[b.h].c,mine=frontsOf(g,f);
+  const at=F=>F.regs.includes(b.h)||F.foe.includes(b.h);
+  let F=mine.find(F=>F.k===k&&at(F))||mine.find(at);
+  if(!F){let bd=1e9;mine.forEach(X=>X.regs.forEach(r=>{const d=hexDist(g.map,r,b.h);if(d<bd){bd=d;F=X}}))}
+  return F||null;
 }
-// reserve = the side's MP on the map minus what it has on the field (reinforcements and attrition change it)
+// battles fought from front F this turn (the minimum to place is shared between them)
+function frontBattles(g,F){let n=0;for(const k in g.bt||{}){const b=g.bt[k];if(b.t0>=g.turn)continue;b.fs.forEach((f,s)=>{if(f===F.f&&btFront(g,b,s)===F)n++})}return n}
+function newBattleAt(g,h,fs){
+  g.bt=g.bt||{};const b={h,fs:fs.slice(),t0:g.turn};
+  const sides=fs.map((f,s)=>{const n=Math.round(f<0?armiesAt(g,h,-1):(btFront(g,b,s)||{n:0}).n);
+    return{startMp:n,armyMp:n,mp:n,mpAtStart:n,spent:0,morale:BS.moraleStart,placedNow:0,committedNow:0,reinforced:0,reinfNow:0}});
+  b.G={round:0,phase:'result',nextCard:1,cards:[],log:[],over:false,winner:null,blitz:false,blitzNext:false,endReason:null,home:null,retreater:null,sides};
+  g.bt[h]=b;return b;
+}
+// set each side's reserve from its front pool (or garrison). The minimum to place is BS.minPlacePct% of the
+// field plus the pool's share for this battle.
 function btSync(g,b){
   const G=btG(b);
-  b.fs.forEach((f,s)=>{const n=armiesAt(g,b.h,f),fw=AB.fieldWorthOf(G,s);G.sides[s].mp=Math.max(0,n-fw);G.sides[s].armyMp=n});
+  b.fs.forEach((f,s)=>{const fw=AB.fieldWorthOf(G,s),sd=G.sides[s];
+    if(f<0){const n=armiesAt(g,b.h,-1);sd.mp=Math.max(0,n-fw);sd.armyMp=n}
+    else{const F=btFront(g,b,s),p=F?F.n:0,nb=F?Math.max(1,frontBattles(g,F)):1;sd.mp=p;sd.armyMp=fw+p/nb}});
   return G;
 }
-// the battle as side s will see it next round, with a draft of placements applied (for the placement screen)
-function btPreview(g,b,s,P){
+// after a round: reserves go back to the pools and garrisons
+function btWrite(g,b,G){
+  b.fs.forEach((f,s)=>{const sd=G.sides[s];
+    if(f<0){const a=g.st.find(a=>a.f<0&&a.c===b.h);if(a)a.n=Math.round(sd.mp+AB.fieldWorthOf(G,s))}
+    else{const F=btFront(g,b,s);if(F)F.n=r1(sd.mp)}});
+}
+// the battle is over: each side takes home its reserve plus its field × its morale (G.home). A losing garrison is gone.
+function btHome(g,b,G){
+  b.fs.forEach((f,s)=>{
+    if(f<0){const a=g.st.find(a=>a.f<0&&a.c===b.h);if(!a)return;if(s===G.winner)a.n=Math.max(1,Math.round(G.home[s]));else a.n=0}
+    else{const F=btFront(g,b,s);if(F)F.n=r1(Math.max(0,G.home[s]))}});
+  g.st=g.st.filter(a=>a.n>0);
+}
+// the battle as side s will see it next round, with a draft of placements applied (for the placement screen).
+// used: MP of the same pool already drafted for other battles this turn.
+function btPreview(g,b,s,P,used){
   const G=JSON.parse(JSON.stringify(b.G,(k,v)=>k==='S'?undefined:v));G.S=BS;
-  b.fs.forEach((f,k)=>{const n=armiesAt(g,b.h,f),fw=AB.fieldWorthOf(G,k);G.sides[k].mp=Math.max(0,n-fw);G.sides[k].armyMp=n});
+  const B2=Object.assign({},b,{G});btSync(g,B2);
+  if(used)G.sides[s].mp=Math.max(0,G.sides[s].mp-used);
   AB.startRound(G);
   const bad=P?btApply(G,s,P):0;
   return{G,bad};
@@ -1259,179 +1354,89 @@ function btApply(G,s,P){
   return bad;
 }
 const btHuman=(g,f)=>f>=0&&!!g.players[f]&&!g.players[f].ai;
+// the defending front for an attack on region h (owned by faction o) by faction a
+function defFront(g,o,h,a){const mine=frontsOf(g,o);return mine.find(F=>F.k===a&&F.regs.includes(h))||mine.find(F=>F.regs.includes(h))||null}
+// can faction f attack / advance into region h from front F right now? (as f sees the game)
+function targetKind(g,F,h){
+  if(!F||!F.foe.includes(h)||g.owner[h]===F.f)return null;
+  if(btOf(g,h))return'busy';
+  if(g.owner[h]<0&&!armiesAt(g,h,-1))return'adv';
+  return'atk';
+}
 
 // ================= carrying out orders =================
 function resolveTurn(g){
   const M=g.map,T=g.turn,alive=f=>f>=0&&g.players[f].alive;
-  const so=g.owner.slice(), su=g.st.map(a=>[a.f,a.c,a.n]);
-  const inBattle=battleSet(g);
-  const frames=[],tx=[];
-  const snap=(k,extra)=>frames.push(Object.assign({k,st:normalize(g.st.concat(groups.map(G=>({f:G.f,c:G.c,n:G.n})))).map(a=>[a.f,a.c,a.n]),fl:[]},extra||{}));
+  const so=g.owner.slice(),frames=[];
+  g.bt=g.bt||{};g.st=g.st||[];g.fr=g.fr||[];
+  const fp=()=>g.fr.map(F=>[F.f,F.k,Math.round(F.n),F.regs.slice(),F.foe.slice()]);
+  const snap=(k,extra)=>frames.push(Object.assign({k,fp:fp(),st:g.st.map(a=>[a.f,a.c,a.n]),bh:Object.keys(g.bt).map(Number),fl:[]},extra||{}));
   const setOwner=(h,f,fl)=>{if(g.owner[h]!==f){fl.push([h,f]);g.owner[h]=f}};
-  g.rally=g.rally||{};g.tr=g.tr||[];g.bt=g.bt||{};g.links=[];
-  const btLog=[];  // what happened in battles this turn, for the replay
-  // gather moving groups; their armies leave their stacks until the end of movement
-  const groups=[];
-  const avail=new Map();g.st.forEach(a=>{if(a.f>=0)avail.set(a.f+':'+a.c,(avail.get(a.f+':'+a.c)||0)+a.n)});
-  g.players.forEach((p,f)=>{
-    if(!alive(f))return;
-    for(const o of g.orders[f]||[]){
-      if(!o||!Array.isArray(o.path)||!o.path.length)continue;
-      const key=f+':'+o.from,have=avail.get(key)||0,n=Math.min(have,Math.floor(o.n)||0);if(n<=0)continue;
-      const inB=inBattle.has(key);
-      if(inB&&!o.r)continue; // armies in battle hold unless they retreat
-      const r=inB&&!!o.r;
-      avail.set(key,have-n);
-      groups.push({f,n,c:o.from,from:o.from,path:o.path.slice(0,r?1:MOVE).map(Number),r,stop:false});
-    }
-  });
-  // a side that retreats from a battle leaves as a whole: it takes its reserve + its placed units' MP × its
-  // morale. The battle is over and the other side holds the ground (its units come home × its morale too).
-  {const done=new Set();
-   groups.forEach(G=>{if(!G.r)return;const b=btOf(g,G.from);if(!b||!b.fs.includes(G.f))return;
-     const k=G.f+':'+G.from;if(done.has(k)){G.n=0;return}done.add(k);
-     const s=b.fs.indexOf(G.f),Gb=btSync(g,b);AB.endBattle(Gb,1-s,'retreat');
-     const home=b.fs.map((f,x)=>Math.min(armiesAt(g,b.h,f),Gb.home[x]));
-     const a=g.st.find(a=>a.f===G.f&&a.c===G.from);if(a)a.n=home[s];G.n=home[s];
-     const w=g.st.find(a=>a.f===b.fs[1-s]&&a.c===b.h);if(w)w.n=Math.max(1,home[1-s]);
-     const m=`↩ ${PN(g,G.f)} retreats from the battle at ${cname(g,b.h)} with ${home[s]} MP (morale ${Math.round(Gb.sides[s].morale)}). ${PN(g,b.fs[1-s])} holds it with ${Math.max(1,home[1-s])} MP`;
-     glog(g,G.f,m);tx.push(m);if(g.fog){const e=g.log[g.log.length-1];e.hx=[b.h]}
-     btLog.push({h:b.h,fs:b.fs,end:'retreat',w:b.fs[1-s]});
-     delete g.bt[b.h]});
-   for(let i=groups.length-1;i>=0;i--)if(groups[i].n<=0)groups.splice(i,1)}
-  // new MP on a rally path take their next step, if the way is clear (they never attack)
-  const enemyStart=(h,f)=>g.st.some(a=>a.c===h&&a.f!==f&&a.n>0);
-  g.tr=g.tr.filter(t=>{
-    const R=g.rally[t.k];if(!R||R.f!==t.f||!alive(t.f))return false;
-    const i=R.path.indexOf(t.c);if(i<0||i>=R.path.length-1)return false; // off the path, or arrived: they join the stack
-    const nx=R.path[i+1],key=t.f+':'+t.c,have=avail.get(key)||0,n=Math.min(t.n,have);
-    t.n=n;if(n<=0)return false;
-    if(inBattle.has(key)||g.owner[nx]!==t.f||enemyStart(nx,t.f)){t.wait=1;return true}
-    delete t.wait;avail.set(key,have-n);
-    groups.push({f:t.f,n,c:t.c,from:t.c,path:[nx],r:false,stop:false,tr:t});
-    return true;
-  });
-  groups.forEach(G=>{const a=g.st.find(a=>a.f===G.f&&a.c===G.from);a.n-=G.n});
-  g.st=g.st.filter(a=>a.n>0);
-  const enemyNow=(h,f)=>g.st.some(a=>a.c===h&&a.f!==f&&a.n>0)||groups.some(G=>G.c===h&&G.f!==f&&G.n>0);
-  const controlUpdate=fl=>{
-    const occ=new Map();
-    g.st.forEach(a=>{if(a.n>0){if(!occ.has(a.c))occ.set(a.c,new Set());occ.get(a.c).add(a.f)}});
-    groups.forEach(G=>{if(G.n>0){if(!occ.has(G.c))occ.set(G.c,new Set());occ.get(G.c).add(G.f)}});
-    occ.forEach((fs,h)=>{if(fs.size===1)setOwner(h,[...fs][0],fl)});
-  };
-  const checkElim=fr=>{for(let f=0;f<NF;f++)if(alive(f)&&g.owner[M.factions[f].cap]!==f)eliminate(g,f,fr,groups,tx)};
-  const newLinks=[];
+  const say=(f,m,hx,w)=>{glog(g,f,m);const e=g.log[g.log.length-1];if(g.fog&&hx)e.hx=hx;if(w)e.w=w};
+  const sayF=(f,m)=>say(f,m,null,[f]);
+  const checkElim=fr=>{for(let f=0;f<NF;f++)if(alive(f)&&g.owner[M.factions[f].cap]!==f)eliminate(g,f,fr)};
+  const orders=f=>alive(f)?(g.orders[f]||[]).filter(o=>o&&typeof o==='object'):[];
+  const battleAtStart=new Set(Object.keys(g.bt).map(Number));
+  const arrive=[];   // transfers on their way: {f, to (front id), n}
+  const redraw=()=>{const idMap=redrawFronts(g,sayF);fixAsg(g,idMap);arrive.forEach(a=>{const ids=idMap[a.to];if(ids&&ids.length)a.to=ids[0]})};
   snap('start');
-  // 1. retreats
-  let any=false;const rmv=[];
-  for(const G of groups){if(!G.r)continue;G.stop=true;const t=G.path[0];
-    if(!M.cells[G.c].nb.includes(t)||so[t]!==G.f||enemyNow(t,G.f))continue;
-    rmv.push([G.c,t,G.f,G.n]);G.c=t;any=true}
-  if(any){const fr={fl:[]};controlUpdate(fr.fl);snap('retreat',{mv:rmv,fl:fr.fl});
-    rmv.forEach(([a,b,f,n])=>tx.push(`↩ ${g.players[f].name}: ${n} MP retreat from ${cname(g,a)}`))}
-  // 2. movement, one region per step for everyone at once
-  for(let s=0;s<MOVE;s++){
-    const movers=groups.filter(G=>!G.stop&&!G.r&&G.path.length>s&&G.n>0);
-    if(!movers.length)break;
-    const mv=[],cross=[];
-    movers.forEach(G=>{G.to=G.path[s];if(!M.cells[G.c].nb.includes(G.to)){G.stop=true;G.to=null}});
-    let live=movers.filter(G=>G.to!=null);
-    // starting a battle takes MIN_ATTACK MP arriving together: groups heading into a region that had another
-    // faction's armies at the start of the turn (where they had none) stay put if they add up to less.
-    // Empty regions can be entered with any number, and joining your own armies in a battle is always allowed.
-    {const tot=new Map(),startAt=(h,f,other)=>su.some(([af,c,n])=>c===h&&n>0&&(other?af!==f:af===f));
-     const free=G=>startAt(G.to,G.f,false)||!startAt(G.to,G.f,true);
-     live.forEach(G=>{if(free(G))return;const k=G.f+':'+G.to;tot.set(k,(tot.get(k)||0)+G.n)});
-     const weak=new Map();
-     live.forEach(G=>{const k=G.f+':'+G.to;if(free(G)||tot.get(k)>=MIN_ATTACK)return;
-       const w=weak.get(k)||{f:G.f,t:G.to,n:0};w.n+=G.n;weak.set(k,w);G.stop=true;G.to=null});
-     weak.forEach(w=>{glog(g,w.f,`✋ ${w.n} MP didn't move into ${cname(g,w.t)}: there were enemy armies there, and starting a battle takes ${MIN_ATTACK} MP`);g.log[g.log.length-1].w=[w.f]});
-     live=live.filter(G=>G.to!=null)}
-    // a battle has two sides: nobody else can move into a region where a battle is going on
-    {const out=new Map();
-     live.forEach(G=>{const b=btOf(g,G.to);if(!b||b.fs.includes(G.f))return;const k=G.f+':'+G.to,w=out.get(k)||{f:G.f,t:G.to,n:0,b};w.n+=G.n;out.set(k,w);G.stop=true;G.to=null});
-     out.forEach(w=>{glog(g,w.f,`✋ ${w.n} MP didn't move into ${cname(g,w.t)}: ${PN(g,w.b.fs[0])} and ${PN(g,w.b.fs[1])} are fighting a battle there`);g.log[g.log.length-1].w=[w.f]});
-     live=live.filter(G=>G.to!=null)}
-    // armies of different factions crossing paths on a border: the bigger group carries on into the other's
-    // region, and the smaller one turns back there, so they fight in that region
-    const blocked=new Set();
-    for(const A of live)for(const B of live)if(A!==B&&A.f!==B.f&&A.c===B.to&&A.to===B.c&&!blocked.has(A)&&!blocked.has(B)){
-      blocked.add(B.n>A.n?A:B);cross.push([A.c,A.f,B.c,B.f])}
-    blocked.forEach(G=>{G.stop=true;G.to=null});
-    const going=live.filter(G=>!blocked.has(G));
-    going.forEach(G=>{mv.push([G.c,G.to,G.f,G.n]);G.c=G.to;G.to=null;if(G.tr)G.tr.c=G.c});
-    // an army stops when it enters a region it doesn't own or one with enemy armies
-    going.forEach(G=>{if(g.owner[G.c]!==G.f||enemyNow(G.c,G.f))G.stop=true});
-    const fl=[];controlUpdate(fl);
-    const fr={fl};checkElim(fr);
-    snap('move',{mv,fl:fr.fl,cross,el:fr.el});
-    cross.forEach(([a,fa,b,fb])=>tx.push(`⚔ ${g.players[fa].name} and ${g.players[fb].name} collide between ${cname(g,a)} and ${cname(g,b)}`));
+  // 0. production splits sent with the orders
+  for(let f=0;f<NF;f++)for(const o of orders(f))if(o.k==='asg')applyAsg(g,f,o);
+  // 1. retreats from battles: a side that retreats takes home its reserve + its field × its morale; the other side holds
+  const ev={fl:[],ret:[],tf:[],ad:[],at:[],fall:[]},btLog=[];
+  for(let f=0;f<NF;f++)for(const o of orders(f)){
+    if(o.k!=='ret')continue;const b=btOf(g,o.h);if(!b||!b.fs.includes(f)||b.t0>=T)continue;
+    const s=b.fs.indexOf(f),G=btSync(g,b);AB.endBattle(G,1-s,'retreat');btHome(g,b,G);
+    const m=`↩ ${PN(g,f)} retreats from the battle at ${cname(g,b.h)} (morale ${Math.round(G.sides[s].morale)}), taking ${Math.round(G.home[s]-G.sides[s].mp)} MP back to its front. ${PN(g,b.fs[1-s])} holds ${cname(g,b.h)}`;
+    if(s===0)setOwner(b.h,b.fs[1],ev.fl);
+    say(f,m,[b.h]);ev.ret.push([b.h,f]);btLog.push({h:b.h,fs:b.fs,end:'retreat',w:b.fs[1-s]});delete G.S;delete g.bt[b.h];
   }
-  // groups rejoin the map
-  g.st=normalize(g.st.concat(groups.map(G=>({f:G.f,c:G.c,n:G.n}))));groups.length=0;
-  // when a battle starts (in a region with no battle at the start of the turn, or a new border clash), a side
-  // under MIN_ATTACK MP doesn't fight: it pulls back 1 region into its own land, or is lost if it can't.
-  // Neutral garrisons and the defenders of a faction's ★ capital always fight. Battles already going on are never checked.
-  const autoRetreat=()=>{
-    const byHex=new Map();g.st.forEach(a=>{if(a.n>0){if(!byHex.has(a.c))byHex.set(a.c,[]);byHex.get(a.c).push(a)}});
-    const go=[];
-    byHex.forEach((as,h)=>{if(as.length<2||as.some(a=>inBattle.has(a.f+':'+h)))return;
-      for(const a of as)if(a.f>=0&&M.factions[a.f].cap!==h&&a.n<MIN_ATTACK)go.push(a)});
-    const cut=[];
-    newLinks.forEach(l=>{const [a,fa,b,fb]=l,na=armiesAt(g,a,fa),nb=armiesAt(g,b,fb);if(!na||!nb)return;
-      if(na<MIN_ATTACK&&M.factions[fa].cap!==a)cut.push([a,fa,b,fb,na]);if(nb<MIN_ATTACK&&M.factions[fb].cap!==b)cut.push([b,fb,a,fa,nb])});
-    if(!go.length&&!cut.length)return;
-    const enemyAt=(h,f)=>g.st.some(b=>b.c===h&&b.f!==f&&b.n>0);
-    const plan=go.map(a=>{let to=-1,bs=-1e9;
-      for(const j of nbs(M,a.c)){if(g.owner[j]!==a.f||enemyAt(j,a.f))continue;
-        const sc=armiesAt(g,j,a.f)+(M.cells[j].city?50:0)-hexDist(M,j,M.factions[a.f].cap)*5+Math.random();if(sc>bs){bs=sc;to=j}}
-      return{a,h:a.c,to,n:a.n}});
-    const mv=[],gone=[];
-    plan.forEach(({a,h,to,n})=>{if(to>=0){mv.push([h,to,a.f,n]);a.c=to}else{gone.push([h,a.f,n]);a.n=0}});
-    g.st=normalize(g.st);
-    cut.forEach(([a,fa,b,fb])=>{const k=linkKey([a,fa,b,fb]);g.links=g.links.filter(x=>linkKey(x)!==k)});
-    const fl=[];controlUpdate(fl);const fr={fl};checkElim(fr);
-    snap('auto',{mv,gone,cut,fl:fr.fl,el:fr.el});
-    const fk=frames.length-1,say=(f,m,hx)=>{glog(g,f,m);tx.push(m);if(g.fog){const e=g.log[g.log.length-1];e.hx=hx;e.fk=fk}};
-    mv.forEach(([h,to,f,n])=>say(f,`↩ ${PN(g,f)}: ${n} MP pulled back from ${cname(g,h)} to ${cname(g,to)}, too small to fight (under ${MIN_ATTACK} MP)`,[h]));
-    gone.forEach(([h,f,n])=>say(f,`☠ ${PN(g,f)}: ${n} MP at ${cname(g,h)} were too small to fight (under ${MIN_ATTACK} MP) and had nowhere to retreat, so they were lost`,[h]));
-    cut.forEach(([a,fa,b,fb,n])=>say(fa,`↩ ${PN(g,fa)}: ${n} MP at ${cname(g,a)} broke off the border clash with ${PN(g,fb)}, too small to fight (under ${MIN_ATTACK} MP)`,[a,b]));
-  };
-  autoRetreat();
-  // 3. battles. Two sides per battle: where more than two sides met this turn, the side that was already
-  // there (or else the owner, or else the biggest) and the biggest newcomer stay, and the others pull back.
-  const pullBack=(a,why)=>{
-    const enemyAt=(h,f)=>g.st.some(b=>b.c===h&&b.f!==f&&b.n>0);let to=-1,bs=-1e9;
-    if(a.f>=0)for(const j of nbs(M,a.c)){if(g.owner[j]!==a.f||enemyAt(j,a.f))continue;
-      const sc=armiesAt(g,j,a.f)+(M.cells[j].city?50:0)-hexDist(M,j,M.factions[a.f].cap)*5+Math.random();if(sc>bs){bs=sc;to=j}}
-    const h=a.c,n=a.n,m=to>=0?`↩ ${PN(g,a.f)}: ${n} MP pulled back from ${cname(g,h)} to ${cname(g,to)} (${why})`:`☠ ${PN(g,a.f)}: ${n} MP at ${cname(g,h)} had nowhere to go (${why}) and were lost`;
-    if(to>=0)a.c=to;else a.n=0;
-    if(a.f>=0){glog(g,a.f,m);tx.push(m);if(g.fog){const e=g.log[g.log.length-1];e.hx=[h]}}
-    return to>=0?[h,to,a.f,n]:null;
-  };
-  const before=new Map();g.st.forEach(a=>before.set(a.f+':'+a.c,a.n));
-  {const byHex=new Map();g.st.forEach(a=>{if(a.n>0){if(!byHex.has(a.c))byHex.set(a.c,[]);byHex.get(a.c).push(a)}});
-   const mv=[];
-   // battles where a side has gone (eliminated, or lost to attrition) are over
-   for(const k in g.bt){const b=g.bt[k],here=byHex.get(b.h)||[];if(b.fs.every(f=>here.some(a=>a.f===f)))continue;delete g.bt[k]}
-   byHex.forEach((as,h)=>{
-     if(as.length<2)return;
-     let b=btOf(g,h),keep;
-     if(b)keep=b.fs;
-     else{const was=a=>su.some(([f,c,n])=>c===h&&f===a.f&&n>0),big=(x,y)=>y.n-x.n;
-       const def=as.filter(was).sort(big)[0]||as.find(a=>a.f===so[h])||as.slice().sort(big)[0];
-       keep=[def.f,as.filter(a=>a!==def).sort(big)[0].f]}
-     as.filter(a=>!keep.includes(a.f)).forEach(a=>{const r=pullBack(a,`${PN(g,keep[0])} and ${PN(g,keep[1])} are fighting there`);if(r)mv.push(r)});
-     if(!b){b=newBattleAt(g,h,keep);
-       const m=`⚔ Battle begins at ${cname(g,h)}: ${PN(g,keep[0])} ${armiesAt(g,h,keep[0])} MP v ${PN(g,keep[1])} ${armiesAt(g,h,keep[1])} MP. Place your units: the first round is fought next turn`;
-       glog(g,keep[0]>=0?keep[0]:keep[1],m);tx.push(m);const e=g.log[g.log.length-1];if(g.fog)e.hx=[h];e.w=keep.filter(f=>f>=0);
-       btLog.push({h,fs:keep,start:true})}
-   });
-   if(mv.length){g.st=normalize(g.st);const fl=[];controlUpdate(fl);const fr={fl};checkElim(fr);snap('auto',{mv,gone:[],cut:[],fl:fr.fl,el:fr.el})}}
-  // each battle that was already going at the start of the turn fights one round
+  // 2. transfers leave their front (they can't defend it this turn) and arrive at the end of the turn, losing 10% a region
+  for(let f=0;f<NF;f++)for(const o of orders(f)){
+    if(o.k!=='tf')continue;const A=frontById(g,o.from),B=frontById(g,o.to);
+    if(!A||!B||A===B||A.f!==f||B.f!==f)continue;
+    const n=Math.min(Math.floor(A.n),Math.max(0,Math.floor(o.n)||0));if(n<=0)continue;
+    const d=frontGap(g,A,B);if(d==null)continue;
+    A.n=r1(A.n-n);const m=r1(n*fallK(d));arrive.push({f,to:B.id,n:m});ev.tf.push([anchorOf(g,A),anchorOf(g,B),f,n]);
+    sayF(f,`↔ ${PN(g,f)} sends ${n} MP from the ${frontName(g,A)} front to the ${frontName(g,B)} front (${d} region${d===1?'':'s'}: ${Math.round(m)} arrive)`);
+  }
+  // 3. advances into empty neutral land: one per front a turn. If two factions want the same region, the bigger front gets it.
+  {const adv=[];
+   for(let f=0;f<NF;f++){const used=new Set();for(const o of orders(f)){
+     if(o.k!=='adv')continue;const F=frontById(g,o.fr);if(!F||F.f!==f||used.has(F.id)||targetKind(g,F,o.h)!=='adv')continue;
+     used.add(F.id);adv.push({f,F,h:o.h})}}
+   adv.sort((a,b)=>b.F.n-a.F.n);const took=new Map();
+   adv.forEach(a=>{if(took.has(a.h)){sayF(a.f,`✋ ${PN(g,a.f)} couldn't advance into ${cname(g,a.h)}: ${PN(g,took.get(a.h))} got there first`);return}
+     took.set(a.h,a.f);setOwner(a.h,a.f,ev.fl);ev.ad.push([F_from(g,a.F,a.h),a.h,a.f]);say(a.f,`➜ ${PN(g,a.f)} advances into ${cname(g,a.h)}`,[a.h])})}
+  // 4. new attacks: each needs MIN_ATTACK MP in its front's pool (2 attacks need 200, and so on). Only two sides fight in a
+  // region: if two factions attack the same region, the bigger front attacks. A defending front with under MIN_ATTACK MP
+  // gives the region up without a fight (unless it's that faction's ★ capital and it has anyone at all).
+  {const atk=[];
+   for(let f=0;f<NF;f++){const cnt=new Map();for(const o of orders(f)){
+     if(o.k!=='atk')continue;const F=frontById(g,o.fr);if(!F||F.f!==f||!F.foe.includes(o.h))continue;
+     const c=(cnt.get(F.id)||0)+1;
+     if(F.n<MIN_ATTACK*c){sayF(f,`✋ ${PN(g,f)}'s attack on ${cname(g,o.h)} didn't start: ${c>1?c+' attacks from one front take '+MIN_ATTACK*c:'an attack takes '+MIN_ATTACK} MP in the front's pool, and the ${frontName(g,F)} front has ${Math.floor(F.n)}`);continue}
+     cnt.set(F.id,c);atk.push({f,F,h:o.h})}}
+   atk.sort((a,b)=>b.F.n-a.F.n);const hit=new Map();
+   for(const a of atk){const h=a.h,o=g.owner[h];
+     if(o===a.f||(o<0&&!armiesAt(g,h,-1)))continue;
+     if(btOf(g,h)){const b=btOf(g,h);if(!b.fs.includes(a.f))sayF(a.f,`✋ ${PN(g,a.f)} couldn't attack ${cname(g,h)}: ${PN(g,b.fs[0])} and ${PN(g,b.fs[1])} are fighting there`);continue}
+     if(hit.has(h)){sayF(a.f,`✋ ${PN(g,a.f)} couldn't attack ${cname(g,h)}: ${PN(g,hit.get(h))} attacked it too, with a bigger front`);continue}
+     hit.set(h,a.f);
+     if(o>=0){const D=defFront(g,o,h,a.f),dn=D?D.n:0;
+       if(dn<MIN_ATTACK&&!(M.factions[o].cap===h&&dn>=1)){setOwner(h,a.f,ev.fl);ev.fall.push([F_from(g,a.F,h),h,a.f,o]);
+         say(a.f,`💨 ${cname(g,h)} falls to ${PN(g,a.f)} without a fight: ${PN(g,o)}'s front there had only ${Math.floor(dn)} MP (under ${MIN_ATTACK})`,[h]);continue}}
+     const b=newBattleAt(g,h,[o,a.f]);ev.at.push([F_from(g,a.F,h),h,a.f]);btLog.push({h,fs:b.fs,start:true});
+     say(a.f,`⚔ Battle begins at ${cname(g,h)}: ${PN(g,a.f)} (${frontName(g,a.F)} front, ${Math.round(a.F.n)} MP) attacks ${o<0?'the neutral garrison ('+armiesAt(g,h,-1)+' MP)':PN(g,o)+' ('+Math.round((defFront(g,o,h,a.f)||{n:0}).n)+' MP)'}. Place your units: the first round is fought next turn`,[h],b.fs.filter(x=>x>=0));
+   }}
+  {const fr={fl:ev.fl};checkElim(fr);ev.el=fr.el}
+  redraw();
+  snap('orders',ev);
+  // 5. every battle that was already going at the start of the turn fights one round
+  const bfl=[];
   for(const k of Object.keys(g.bt)){
     const b=g.bt[k];if(b.t0>=T)continue;
+    if(!b.fs.every(f=>f<0||alive(f))){delete g.bt[k];continue}
     const G=btSync(g,b);AB.startRound(G);
     b.fs.forEach((f,s)=>{const seed=T*7919+b.h*31+s+1;
       if(btHuman(g,f)){btApply(G,s,g.bp&&g.bp[f]&&g.bp[f][b.h]);AB.aiTopUp(G,s,AB.rng(seed),'normal')}  // the minimum is always placed
@@ -1445,66 +1450,47 @@ function resolveTurn(g){
     let m=`⚔ ${cname(g,b.h)}, ${L.blitz?'Blitzkrieg':'round '+G.round}: ${word(0)}, ${word(1)}`;
     const info={h:b.h,fs:b.fs,round:G.round,blitz:!!L.blitz,share:L.share,part:L.part,morale:G.sides.map(sd=>sd.morale),cards};
     if(G.over){
-      const w=G.winner,l=1-w,home=b.fs.map((f,s)=>Math.min(armiesAt(g,b.h,f),G.home[s]));
-      const wa=g.st.find(a=>a.f===b.fs[w]&&a.c===b.h);if(wa)wa.n=Math.max(1,home[w]);
-      const la=g.st.find(a=>a.f===b.fs[l]&&a.c===b.h);
-      m+=G.endReason==='blitz'?`. ${PN(g,b.fs[w])} wins the Blitzkrieg and the battle`:`. ${PN(g,b.fs[l])}'s morale breaks: ${PN(g,b.fs[w])} wins the battle`;
-      m+=` and holds ${cname(g,b.h)} with ${Math.max(1,home[w])} MP`;
-      if(la){la.n=home[l];if(la.n>0&&la.f>=0){const r=pullBack(la,'its morale broke');info.back=r}else la.n=0}
+      const w=G.winner;btHome(g,b,G);
+      m+=G.endReason==='blitz'?`. ${PN(g,b.fs[w])} wins the Blitzkrieg and the battle`:`. ${PN(g,b.fs[1-w])}'s morale breaks: ${PN(g,b.fs[w])} wins the battle`;
+      m+=w===1?` and takes ${cname(g,b.h)}`:` and holds ${cname(g,b.h)}`;
+      if(w===1)setOwner(b.h,b.fs[1],bfl);
       info.end=G.endReason;info.w=b.fs[w];
       delete g.bt[b.h];
     }else{
-      b.fs.forEach((f,s)=>{const a=g.st.find(a=>a.f===f&&a.c===b.h);if(a)a.n=G.sides[s].mp+AB.fieldWorthOf(G,s)});
+      btWrite(g,b,G);
       if(G.blitzNext)m+='. Both sides\' morale broke: one last Blitzkrieg round next turn decides it';
     }
     delete G.S;
-    glog(g,b.fs[0]>=0?b.fs[0]:b.fs[1],m);tx.push(m);{const e=g.log[g.log.length-1];if(g.fog)e.hx=[b.h];e.w=b.fs.filter(f=>f>=0)}
+    say(b.fs[0]>=0?b.fs[0]:b.fs[1],m,[b.h],b.fs.filter(f=>f>=0));
     btLog.push(info);
   }
-  g.st=normalize(g.st.filter(a=>a.n>0));
-  {const hits=[];g.st.forEach(a=>{const n0=before.get(a.f+':'+a.c)||0;if(n0>a.n)hits.push([a.c,a.f,n0-a.n])});
-   before.forEach((n0,k)=>{const [f,c]=k.split(':').map(Number);if(!g.st.some(a=>a.f===f&&a.c===c))hits.push([c,f,n0])});
-   const fl=[];controlUpdate(fl);const fr={fl};checkElim(fr);
-   if(btLog.length)snap('battle',{round:1,hits,bt:btLog,fl:fr.fl,el:fr.el})}
-  // (border battles were removed in v0.10.0; g.links stays empty)
-  const seen=new Set();
-  g.links=g.links.filter(l=>{const k=linkKey(l);if(seen.has(k))return false;seen.add(k);return alive(l[1])&&alive(l[3])&&armiesAt(g,l[0],l[1])>0&&armiesAt(g,l[2],l[3])>0});
-  // 4. end of turn: attrition for armies cut off from every city (worked out for everyone first, then applied)
-  const att=[],afl=[];
-  if(g.supply){const tiers=g.players.map((p,f)=>alive(f)?supplyOf(g,f):null);
-   for(const a of g.st){const t=a.f>=0?tiers[a.f]:null;if(!t)continue;const l=Math.min(a.n,ATTRITION[t(a.c)]);if(l>0){a.n-=l;att.push([a.c,a.f,l])}}
-   if(att.length){g.st=g.st.filter(a=>a.n>0);
-     // a region left with only one side's armies becomes theirs
-     for(const [h] of att){const fs=factionsAt(g,h);if(fs.size===1){const o=[...fs][0];if(g.owner[h]!==o){afl.push([h,o]);g.owner[h]=o}}}
-     const fr={fl:afl};for(let f=0;f<NF;f++)if(alive(f)&&g.owner[M.factions[f].cap]!==f)eliminate(g,f,fr,null,tx)}}
-  // rally points of cities that changed hands are gone
-  for(const k in g.rally)if(g.owner[k]!==g.rally[k].f||!alive(g.rally[k].f))delete g.rally[k];
-  // MP on the move can't be more than what's left of their stack
-  {const by=new Map();g.tr.forEach(t=>{const k=t.f+':'+t.c;by.set(k,(by.get(k)||0)+t.n)});
-   g.tr=g.tr.filter(t=>{const tot=by.get(t.f+':'+t.c),have=armiesAt(g,t.c,t.f);if(tot>have)t.n=Math.floor(t.n*have/tot);
-     const R=g.rally[t.k];return t.n>0&&R&&R.path.indexOf(t.c)>=0&&R.path.indexOf(t.c)<R.path.length-1})}
-  // cities make new MP: not where there was a battle at the start of the turn, or is one now
-  const built=[],noRec=[],bNow=battleSet(g);
+  {const fr={fl:bfl};checkElim(fr);redraw();if(btLog.length)snap('battle',{bt:btLog,fl:bfl,el:fr.el})}
+  // 6. end of turn: transfers arrive, cities send MP to their fronts (not where there's a battle), cut-off fronts lose MP
+  arrive.forEach(a=>{if(!alive(a.f))return;const F=frontById(g,a.to)||frontsOf(g,a.f).sort((x,y)=>y.n-x.n)[0];if(F)F.n=r1(F.n+a.n)});
+  const built=[],pr=new Map(),noRec=[];
   M.cells.forEach((c,i)=>{
     const f=g.owner[i];if(!c.city||!alive(f))return;
     const n=cityProd(g,i);if(n<=0)return;
-    if(inBattle.has(f+':'+i)||bNow.has(f+':'+i)){noRec.push([f,i,n]);return}
-    g.st.push({f,c:i,n});built.push([f,i,n]);
-    const R=g.rally[i];if(R&&R.f===f&&R.path.length>1){const t=g.tr.find(t=>t.f===f&&t.c===i&&t.k===i);if(t)t.n+=n;else g.tr.push({f,c:i,n,k:i})}
+    if(battleAtStart.has(i)||btOf(g,i)){noRec.push([f,i,n]);return}
+    const a=g.asg[i];if(!a)return;
+    const reach=cityFronts(g,i);let sent=0;
+    for(const id in a.s){const x=reach.find(x=>x.F.id===+id);if(!x)continue;const m=n*a.s[id]/100*x.k;x.F.n=r1(x.F.n+m);sent+=m;pr.set(x.F,(pr.get(x.F)||0)+m)}
+    built.push([f,i,n,r1(sent)]);
   });
-  g.st=normalize(g.st);
-  const bt={};built.forEach(([f,c,n])=>{bt[f]=(bt[f]||0)+n});
-  Object.entries(bt).forEach(([f,n])=>{glog(g,+f,`🏭 ${g.players[f].name}'s cities made ${n} MP`);if(g.fog)g.log[g.log.length-1].w=[+f];tx.push(`🏭 ${g.players[f].name} +${n} MP`)});
-  noRec.forEach(([f,c,n])=>{glog(g,f,`🏭 ${cname(g,c)} made nothing this turn: there's a battle there`);g.log[g.log.length-1].w=[f]});
-  snap('end',{fl:afl,built,att});
-  {const by={};att.forEach(([h,f,n])=>{(by[f]=by[f]||{n:0,hx:[]}).n+=n;by[f].hx.push(h)});
-   Object.entries(by).forEach(([f,v])=>{const m=`🍂 ${g.players[f].name} lost ${v.n} MP to attrition (cut off from supply)`;glog(g,+f,m);tx.push(m);
-     if(g.fog){const e=g.log[g.log.length-1];e.hx=v.hx;e.fk=frames.length-1}})}
+  const att=[];
+  if(g.supply)for(let f=0;f<NF;f++){if(!alive(f))continue;
+    const sup=ownDistFrom(g,f,M.cells.map((c,i)=>c.city&&g.owner[i]===f?i:-1).filter(i=>i>=0));
+    frontsOf(g,f).forEach(F=>{if(F.regs.some(r=>sup.has(r))||F.n<=0)return;const l=Math.min(F.n,POCKET_LOSS);F.n=r1(F.n-l);att.push([anchorOf(g,F),f,Math.round(l)])})}
+  snap('end',{pr:[...pr].map(([F,n])=>[anchorOf(g,F),F.f,Math.round(n)]),built,att});
+  {const by={};built.forEach(([f,c,n,s])=>{const x=by[f]=by[f]||{n:0,s:0};x.n+=n;x.s+=s});
+   Object.entries(by).forEach(([f,x])=>sayF(+f,`🏭 ${g.players[f].name}'s cities made ${x.n} MP; ${Math.round(x.s)} reached the fronts`))}
+  noRec.forEach(([f,c])=>sayF(f,`🏭 ${cname(g,c)} made nothing this turn: there's a battle there`));
+  {const by={};att.forEach(([h,f,n])=>{by[f]=(by[f]||0)+n});Object.entries(by).forEach(([f,n])=>sayF(+f,`🍂 ${g.players[f].name} lost ${n} MP on fronts cut off from all its cities`))}
   for(let f=0;f<NF;f++){
     let gain=0,lost=0;g.owner.forEach((o,i)=>{if(o===f&&so[i]!==f)gain++;if(so[i]===f&&o!==f)lost++});
-    if(gain||lost)glog(g,f,`${g.players[f].name}: +${gain} / −${lost} regions this turn (now ${landCount(g,f)} regions, ${cityCount(g,f)} cities)`);
+    if(gain||lost)sayF(f,`${g.players[f].name}: +${gain} / −${lost} regions this turn (now ${landCount(g,f)} regions, ${cityCount(g,f)} cities)`);
   }
-  g.replay={turn:T,so,su,frames,tx};
+  g.replay={turn:T,so,frames};
   if(g.fog)fogAfterTurn(g,so,frames);
   g.turn++;
   g.orders=g.players.map(()=>[]);g.submitted=g.players.map(()=>false);g.bp=g.players.map(()=>({}));
@@ -1516,128 +1502,110 @@ function resolveTurn(g){
     glog(g,-1,g.winners.length>1?`Game over — a tie between ${g.winners.map(f=>g.players[f].name).join(' and ')} with ${best} cities`:`Game over — ${g.players[g.winners[0]].name} wins with ${best} cities`);
   }
 }
-function eliminate(g,f,fr,groups,tx){
+// the region of front F an order on h comes from (for arrows)
+function F_from(g,F,h){return F.regs.find(r=>g.map.cells[r].nb.includes(h))??F.regs[0]}
+function eliminate(g,f,fr){
   const by=g.owner[g.map.factions[f].cap];
   g.players[f].alive=false;(fr.el=fr.el||[]).push(f);
+  // battles against it end: the other side's units go back to its front (or garrison) whole
+  for(const h in g.bt||{}){const b=g.bt[h];const s=b.fs.indexOf(f);if(s<0)continue;const G=btG(b),o=1-s,fo=b.fs[o];
+    if(fo>=0){const F=btFront(g,b,o);if(F)F.n=r1(F.n+AB.fieldWorthOf(G,o))}
+    delete G.S;delete g.bt[h]}
   g.owner.forEach((o,i)=>{if(o===f){fr.fl.push([i,-1]);g.owner[i]=-1}});
-  g.st=g.st.filter(a=>a.f!==f);if(groups)groups.forEach(G=>{if(G.f===f)G.n=0});
-  g.links=g.links.filter(l=>l[1]!==f&&l[3]!==f);
-  for(const h in g.bt||{})if(g.bt[h].fs.includes(f))delete g.bt[h];
-  g.tr=(g.tr||[]).filter(t=>t.f!==f);for(const k in g.rally||{})if(g.rally[k].f===f)delete g.rally[k];
-  const m=`${by>=0?g.players[by].name:'Someone'} captured ${g.players[f].name}'s capital — ${g.players[f].name} is eliminated`;
-  glog(g,by,m);if(tx)tx.push('☠ '+m);
-}
-// ================= computer players =================
-function distFrom(g,targets){ // land distance from a set of hexes
-  const M=g.map,d=new Map(),q=[];targets.forEach(h=>{d.set(h,0);q.push(h)});
-  while(q.length){const x=q.shift();for(const y of nbs(M,x))if(passable(M,y)&&!d.has(y)){d.set(y,d.get(x)+1);q.push(y)}}
-  return d;
-}
-// ================= computer player v2 =================
-// Plans the whole turn at once: knows where enemy armies could strike next turn (a threat map),
-// keeps enough armies on its capitals and front line, pools armies from several stacks for attacks it
-// expects to win, grabs land with single armies where it's safe, crosses sea lanes, and marches spare
-// armies toward the most useful front over several turns.
-function aiThreat(g,f){ // enemy armies that could reach each hex next turn
-  const M=g.map,th=new Float64Array(M.cells.length);
-  for(const a of g.st){if(a.f===f||a.f<0)continue;
-    const d=new Map([[a.c,0]]),q=[a.c];
-    while(q.length){const x=q.shift();const dx=d.get(x);th[x]+=a.n*[1,1,0.75,0.5,0.3][Math.min(dx,4)];if(dx>=MOVE+1)continue;for(const y of nbs(M,x))if(passable(M,y)&&!d.has(y)){d.set(y,dx+1);q.push(y)}}}
-  return th;
-}
-function aiPlace2(g,f){
-  const M=g.map,home=homeHexes(g,f),cap=M.factions[f].cap;
-  const front=distFrom(g,M.cells.map((c,i)=>i).filter(i=>g.owner[i]!==f));
-  const edge=home.filter(h=>h!==cap).sort((a,b)=>(front.get(a)||99)-(front.get(b)||99)+Math.random()*1.6-0.8);
-  // a solid guard at the capital, the rest in two groups on the side nearest the action
-  const out=[{c:cap,n:100}];if(edge[0]!=null)out.push({c:edge[0],n:100});if(edge[2]!=null)out.push({c:edge[2],n:100});else if(edge[1]!=null)out.push({c:edge[1],n:100});
-  return cleanPlace(g,f,out);
-}
-function aiOrders2(g,f,minU){
-  const M=g.map,orders=[],inB=battleSet(g),fcap=M.factions[f].cap,th=aiThreat(g,f);
-  minU=minU||1; // armies needed to start a battle
-  const enemyAt=h=>{let n=0;for(const a of g.st)if(a.c===h&&a.f!==f)n+=a.n;return n};
-  const jit=()=>0.85+0.3*Math.random(),shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-  const mine=shuf(g.st.filter(a=>a.f===f));
-  const avail=new Map(mine.map(a=>[a.c,a.n]));
-  const capsOwned=new Set(M.cells.map((c,i)=>c.city?i:-1).filter(i=>i>=0&&g.owner[i]===f));
-  const isFcapOf=h=>M.factions.findIndex((F,k)=>F.cap===h&&k!==f&&g.players[k].alive);
-  // 1. armies already in battle: retreat if clearly losing (never from the faction capital), else hold
-  const battleNeed=new Map();
-  for(const a of mine){if(!inB.has(f+':'+a.c))continue;
-    let foe=enemyAt(a.c);g.links.forEach(([x,fx,y,fy])=>{if(x===a.c&&fx===f)foe+=armiesAt(g,y,fy);if(y===a.c&&fy===f)foe+=armiesAt(g,x,fx)});
-    avail.set(a.c,0);
-    // in a morale battle: the battle computer's own judgement (it fights on while its morale holds up)
-    const b=btOf(g,a.c),s=b?b.fs.indexOf(f):-1,quit=s>=0?AB.aiRetreats(btSync(g,b),s):a.n*1.6<foe;
-    if(a.c!==fcap&&quit&&!capsOwned.has(a.c)){const rr=reachFor(g,f,a.c,true);let best=null;rr.dist.forEach((d,h)=>{const sc=-th[h]+Math.random()*0.2;if(!best||sc>best.sc)best={h,sc}});
-      if(best){orders.push({from:a.c,n:a.n,path:[best.h],r:true});continue}}
-    const want=Math.ceil(foe*1.3)-a.n;if(want>0)battleNeed.set(a.c,want);
-  }
-  // 2. garrisons: keep enough on threatened capitals (and always 2 on the faction capital)
-  for(const c of capsOwned){const keep=Math.max(c===fcap?3:0,Math.ceil(th[c]*(c===fcap?1.1:0.5)));const have=avail.get(c)||0;
-    if(have>0)avail.set(c,Math.max(0,have-keep));}
-  // 3. everyone's reach this turn
-  const reach=new Map();for(const a of mine)if((avail.get(a.c)||0)>0)reach.set(a.c,reachFor(g,f,a.c,false));
-  // 4. requests: help battles, defend threatened capitals, attack, grab land
-  const req=[];
-  battleNeed.forEach((need,h)=>req.push({h,need,val:9+need*0.3,kind:'help'}));
-  for(const c of capsOwned){const short=Math.ceil(th[c]*(c===fcap?1.1:0.5))-armiesAt(g,c,f);if(short>0&&th[c]>0)req.push({h:c,need:short,val:(c===fcap?30:6),kind:'guard'})}
-  const seenT=new Set();
-  reach.forEach(rr=>rr.dist.forEach((d,h)=>{
-    if(seenT.has(h))return;seenT.add(h);
-    const e=enemyAt(h),land=isLand(M,h);
-    if(!land&&!e)return;               // empty sea lanes aren't worth anything by themselves
-    if(land&&g.owner[h]===f&&!e)return;
-    const cap=land&&M.cells[h].cap>=0,fc=isFcapOf(h)>=0;
-    if(!e){let val=2+(g.owner[h]>=0?1.5:0)+(cap?6:0)+(fc?80:0)-Math.min(1.5,th[h]*0.12);
-      req.push({h,need:th[h]>3&&!cap?2:1,val,kind:'grab'})}
-    else{const defended=g.st.some(a=>a.c===h&&a.f<0)||(g.owner[h]>=0&&g.owner[h]!==f&&g.st.some(a=>a.c===h&&a.f===g.owner[h]));
-      const need=Math.max(minU,Math.ceil(e*(defended?1.3:1.1))+1);
-      req.push({h,need,val:6+e*0.5+(cap?6:0)+(fc?80:0)+(th[fcap]>0&&hexDist(M,h,fcap)<=MOVE+1?8:0),kind:'attack'})}
-  }));
-  // 5. fill requests, best value per army first; attacks only if enough armies can get there this turn
-  req.forEach(r=>r.val*=jit());shuf(req);req.sort((x,y)=>y.val/y.need-x.val/x.need);
-  const claimed=new Set();
-  for(const r of req){
-    if(claimed.has(r.h)&&r.kind==='grab')continue;
-    const sources=shuf([...reach.entries()].filter(([c,rr])=>rr.dist.has(r.h)&&c!==r.h&&(avail.get(c)||0)>0)).sort((x,y)=>x[1].dist.get(r.h)-y[1].dist.get(r.h));
-    const supply=sources.reduce((s,[c])=>s+avail.get(c),0);
-    if(r.kind==='attack'&&supply<r.need)continue;
-    let need=r.kind==='attack'?Math.max(r.need,Math.min(supply,Math.ceil(r.need*1.3))):r.need;
-    for(const [c,rr] of sources){if(need<=0)break;const n=Math.min(avail.get(c),need);
-      orders.push({from:c,n,path:pathTo(rr,c,r.h)});avail.set(c,avail.get(c)-n);need-=n}
-    claimed.add(r.h);
-  }
-  // 6. big idle stacks attack the nearest enemy army they clearly outnumber, even several turns away
-  for(const a of mine){const n=avail.get(a.c)||0;if(n<Math.max(8,minU))continue;
-    const rr=reach.get(a.c)||reachFor(g,f,a.c,false);let best=null;
-    rr.dist.forEach((d,h)=>{const e=enemyAt(h);if(!e||n<e*1.25+1)return;const sc=e+(isLand(M,h)&&M.cells[h].cap>=0?5:0)-d+Math.random()*2;if(!best||sc>best.sc)best={h,sc}});
-    if(best){orders.push({from:a.c,n,path:pathTo(rr,a.c,best.h)});avail.set(a.c,0)}}
-  // 7. spare armies march toward the best front, several turns ahead if need be (sea lanes included)
-  const goals=M.cells.map((c,i)=>i).filter(i=>{if(!isLand(M,i))return false;const o=g.owner[i];return o!==f});
-  const gd=distFrom(g,goals),ed=distFrom(g,g.st.filter(a=>a.f!==f).map(a=>a.c));
-  for(const a of mine){const n=avail.get(a.c)||0;if(n<=0)continue;
-    const rr=reach.get(a.c)||reachFor(g,f,a.c,false);
-    const here=(gd.get(a.c)??99)+(ed.get(a.c)??99)*0.3;
-    let best=null;rr.dist.forEach((d,h)=>{if(h===a.c||enemyAt(h))return;if(isLand(M,h)&&g.owner[h]!==f)return;
-      const sc=(gd.get(h)??99)+(ed.get(h)??99)*0.3+(isLane(M,h)?0.6:0)-Math.min(2,(armiesAt(g,h,f))*0.05)+Math.random()*0.8;
-      if(!best||sc<best.sc)best={h,sc}});
-    if(best&&best.sc<here-0.5)orders.push({from:a.c,n,path:pathTo(rr,a.c,best.h)});
-  }
-  return orders;
+  g.fr=(g.fr||[]).filter(F=>F.f!==f);
+  for(const c in g.asg||{})if(g.asg[c].f===f)delete g.asg[c];
+  glog(g,by,`${by>=0?g.players[by].name:'Someone'} captured ${g.players[f].name}'s capital — ${g.players[f].name} is eliminated`);
 }
 
-// The computer player plans in armies of DIE_MP: it sees each stack rounded to whole armies, and its
-// orders are turned back into MP (sending all of a stack sends every MP in it).
-function aiOrdersMP(V,f){
-  // its own stacks are rounded down, so an attack it plans with enough armies really has enough MP
-  const S=Object.assign({},V,{st:V.st.map(a=>({f:a.f,c:a.c,n:Math.max(1,(a.f===f?Math.floor:Math.round)(a.n/DIE_MP))}))});
-  const left=new Map();V.st.forEach(a=>{if(a.f===f)left.set(a.c,(left.get(a.c)||0)+a.n)});
-  const units=new Map();S.st.forEach(a=>{if(a.f===f)units.set(a.c,(units.get(a.c)||0)+a.n)});
-  const out=[];
-  for(const o of aiOrders2(S,f,Math.ceil(MIN_ATTACK/DIE_MP))){const have=left.get(o.from)||0,u=units.get(o.from)||0;if(have<=0)continue;
-    const n=o.n>=u?have:Math.min(have,o.n*DIE_MP);units.set(o.from,u-o.n);left.set(o.from,have-n);if(n>0)out.push(Object.assign({},o,{n}))}
-  return out;
+// ================= computer player (fronts) =================
+// Each turn it: lets the battle computer decide on retreats; advances every front into empty land; attacks
+// where its front clearly outnumbers the defenders (a neutral garrison, or the enemy front's pool); sends each
+// city's MP to the front that wants it most (defence first when an enemy front facing it is bigger, else the
+// front closest to affording a good target); and moves MP off quiet fronts.
+const AI_LEAD=1.6,AI_TRAIL=0.5;   // how much the computer values attacking the leader / a faction that's behind
+const AI_ODDS=1.25,AI_HOLD=0.6;   // attack a faction's front with this × its MP (+20); keep this × the threats facing it back
+const AI_CAPDEF=1.2;              // the front holding its ★ capital keeps this × the enemy MP facing it (others 0.9)
+function aiPlan(g,f){
+  const M=g.map,T=g.turn,R=Math.random,mine=frontsOf(g,f);
+  const gar=h=>armiesAt(g,h,-1);
+  const capOf=h=>M.factions.findIndex((F,k)=>F.cap===h&&g.players[k].alive);
+  // threat: enemy fronts facing this one, and (half) enemy fronts pressing on the same neutral land, which could reach it soon
+  const threatOf=F=>(g.fr||[]).reduce((s,E)=>E.f===f||E.k!==f||!E.regs.some(r=>F.foe.includes(r))?s:s+E.n,0);
+  const pressOf=F=>(g.fr||[]).reduce((s,E)=>E.f===f||E.f<0||E.k>=0||!E.foe.some(r=>F.foe.includes(r))?s:s+E.n,0);
+  const myB=Object.values(g.bt||{}).filter(b=>b.fs.includes(f));
+  // balance of power: city counts are public, so it leans on a faction that's 2+ cities ahead of everyone and goes easy
+  // on one that's 2+ behind someone else (two rivals wearing each other down hands the game to the third)
+  const cc=g.players.map((p,k)=>p.alive?cityCount(g,k):-1),bop=o=>{
+    const top=Math.max(...cc.filter((c,k)=>k!==f&&k!==o));
+    return cc[o]>=Math.max(top,cc[f])+2?AI_LEAD:top>=cc[o]+2?AI_TRAIL:1};
+  const onF=F=>myB.filter(b=>btFront(g,b,b.fs.indexOf(f))===F).length;
+  return mine.map(F=>{
+    const th=threatOf(F),pth=pressOf(F),floor=pth>300?Math.min(200,pth*0.25):0;
+    const tg=F.foe.filter(h=>!btOf(g,h)&&(g.owner[h]>=0||gar(h)>0)).map(h=>{
+      const o=g.owner[h],D=o>=0?defFront(g,o,h,f):null,d=o>=0?(D?D.n:0):gar(h),c=M.cells[h].city,cp=capOf(h);
+      const free=o>=0&&d<MIN_ATTACK&&!(cp>=0&&d>=1);
+      const val=((c?(c.size==='c'?14:c.size==='l'?9:6):1.5)+(cp>=0&&cp!==f?60:0)+(o>=0?1:0))*(o>=0&&!free?bop(o):1);
+      return{h,d,val,fac:o>=0,free,need:free?MIN_ATTACK:Math.max(MIN_ATTACK,d*(o>=0?AI_ODDS:1.35)+20)}});
+    const empt=F.foe.filter(h=>g.owner[h]<0&&!gar(h)&&!btOf(g,h));
+    return{F,th,tg,empt,nb:onF(F),floor,cap:F.regs.includes(M.factions[f].cap)};
+  });
+}
+function aiOrdersF(g,f){
+  const M=g.map,T=g.turn,R=Math.random,orders=[];
+  const info=aiPlan(g,f);
+  // 1. battles: the battle computer decides whether to retreat (never from its own ★ capital)
+  for(const b of Object.values(g.bt||{})){if(!b.fs.includes(f)||b.t0>=T||b.h===M.factions[f].cap)continue;
+    const s=b.fs.indexOf(f);if(AB.aiRetreats(btSync(g,b),s))orders.push({k:'ret',h:b.h})}
+  // 2. advances and attacks
+  const advScore=h=>M.cells[h].nb.filter(j=>g.owner[j]===f).length*0.3+M.cells[h].nb.filter(j=>M.cells[j].city&&g.owner[j]!==f).length*0.4+R()*0.6;
+  for(const I of info){const F=I.F;
+    if(I.empt.length)orders.push({k:'adv',fr:F.id,h:I.empt.slice().sort((a,b)=>advScore(b)-advScore(a))[0]});
+    let budget=F.n-I.nb*80,n=0;const maxN=Math.floor(F.n/MIN_ATTACK);
+    const tg=I.tg.slice().sort((a,b)=>b.val/(b.need+50)-a.val/(a.need+50));
+    for(const t of tg){if(n>=maxN||I.nb+n>=3)break;
+      // keep enough back for every threat on this front (more at the ★ capital)
+      const hold=I.th*(AI_HOLD+(I.cap?0.5:0));
+      if(budget-hold<t.need)continue;orders.push({k:'atk',fr:F.id,h:t.h});budget-=t.need;n++}
+  }
+  // 3. where the cities' MP go
+  const want=new Map();
+  for(const I of info){const F=I.F;let w=0.05+(I.empt.length?0.1:0);
+    if(I.th>0)w=Math.max(w,(I.th*(I.cap?AI_CAPDEF:0.9)-F.n)/(I.cap?25:40));   // defence: enough that the enemy can't attack with a clear advantage (more at the ★ capital)
+    if(F.k>=0&&F.n<MIN_ATTACK)w=Math.max(w,1.5);   // never leave a front against a faction where it can walk in
+    if(F.n<I.floor)w=Math.max(w,(I.floor-F.n)/50); // a rival is about to break through the neutral land next door: have something there
+    // a faction's front grows too, so saving up against one is worth less than against a garrison, which never grows
+    const best=I.tg.reduce((a,t)=>Math.max(a,t.val*(t.fac&&F.n<t.need?0.4:1)/Math.max(30,t.need-F.n)*10),0);
+    want.set(F.id,Math.max(w,best,I.nb?0.6:0)*(0.9+R()*0.2))}
+  const cities=M.cells.map((c,i)=>c.city&&g.owner[i]===f?i:-1).filter(i=>i>=0).sort((a,b)=>cityProd(g,b)-cityProd(g,a));
+  for(const c of cities){const reach=cityFronts(g,c);if(!reach.length)continue;
+    let best=reach[0];for(const x of reach)if(want.get(x.F.id)*x.k>want.get(best.F.id)*best.k)best=x;
+    want.set(best.F.id,want.get(best.F.id)*0.85);
+    const cur=g.asg[c];if(!cur||cur.f!==f||Object.keys(cur.s).length!==1||cur.s[best.F.id]!==100)orders.push({k:'asg',c,s:{[best.F.id]:100}})}
+  // 4. transfers: a threatened front pulls MP from fronts with some to spare; a quiet front (no threat, no battle,
+  // nothing it can afford soon) hands its MP to the front that wants it most
+  const spare=new Map();
+  for(const I of info){const F=I.F;let sp=0;
+    if(!I.nb){if(I.th>0)sp=F.n-I.th*1.1;else{const ch=I.tg.reduce((a,t)=>Math.min(a,t.need),1e9);sp=ch<=F.n*1.5?F.n-ch-30:F.n-50}}
+    spare.set(I,Math.max(0,Math.floor(sp)))}
+  const gapOf=I=>Math.max(I.th*(I.cap?AI_CAPDEF:0.9),I.floor)-I.F.n;
+  const gaps=info.filter(I=>gapOf(I)>100).sort((a,b)=>gapOf(b)-gapOf(a));
+  for(const J of gaps){let need=gapOf(J);
+    // a big gap against a nation: quiet fronts give up the MP they were saving for neutral targets too
+    if(J.F.k>=0&&need>200)for(const I of info)if(I!==J&&!I.nb&&I.th===0&&I.F.k<0)spare.set(I,Math.max(spare.get(I),Math.floor(I.F.n-50)));
+    for(const I of info.slice().sort((a,b)=>spare.get(b)-spare.get(a))){if(need<=50)break;if(I===J||spare.get(I)<100)continue;
+      const d=frontGap(g,I.F,J.F);if(d==null||d>5)continue;const n=Math.min(spare.get(I),Math.ceil(need/fallK(d)));
+      orders.push({k:'tf',from:I.F.id,to:J.F.id,n});spare.set(I,spare.get(I)-n);need-=n*fallK(d)}}
+  for(const I of info){const F=I.F;if(I.th>0||I.nb||spare.get(I)<100)continue;
+    const cheapest=I.tg.reduce((a,t)=>Math.min(a,t.need),1e9);if(cheapest<=F.n*1.5)continue;
+    let best=null;for(const J of info){if(J===I)continue;const d=frontGap(g,F,J.F);if(d==null||d>4)continue;const sc=want.get(J.F.id)*fallK(d);if(!best||sc>best.sc)best={J,sc}}
+    if(best&&best.sc>want.get(F.id)*1.5)orders.push({k:'tf',from:F.id,to:best.J.F.id,n:spare.get(I)})}
+  return orders;
+}
+// setup: most MP on the front with the best first target, the rest on the next one
+function aiPlaceF(g,f){
+  const info=aiPlan(g,f).map(I=>({I,sc:I.tg.reduce((a,t)=>Math.max(a,t.val/t.need),0)+Math.random()*0.01})).sort((a,b)=>b.sc-a.sc);
+  const out=[];if(info[0])out.push({fr:info[0].I.F.id,n:info[1]?200:300});if(info[1])out.push({fr:info[1].I.F.id,n:100});
+  return cleanPlace(g,f,out);
 }
 // Fill in computer moves and play out the turn once every human has submitted.
 // If no humans are left alive, the computers play the rest of the game out.
@@ -1645,16 +1613,16 @@ function advance(g){
   for(let k=0;k<=MAX_TURNS+2&&g.phase!=='over';k++){
     if(!g.players.every((p,f)=>!p.alive||p.ai||g.submitted[f]))return;
     if(g.phase==='place'){
-      g.players.forEach((p,f)=>{if(p.ai&&!g.submitted[f]){const V=fogView(g,f,true);g.place[f]=aiPlace2(V,f);g.submitted[f]=true}});
+      g.players.forEach((p,f)=>{if(p.ai&&!g.submitted[f]){g.place[f]=aiPlaceF(fogView(g,f),f);g.submitted[f]=true}});
       startPlay(g);
     }else{
-      g.players.forEach((p,f)=>{if(p.alive&&p.ai&&!g.submitted[f]){const V=fogView(g,f,true);g.orders[f]=aiOrdersMP(V,f);g.submitted[f]=true}});
+      g.players.forEach((p,f)=>{if(p.alive&&p.ai&&!g.submitted[f]){g.orders[f]=aiOrdersF(fogView(g,f),f);g.submitted[f]=true}});
       resolveTurn(g);
     }
     if(g.players.some(p=>p.alive&&!p.ai))return;
   }
 }
-if(typeof module!=='undefined')module.exports={getMap,supplyOf,ATTRITION,visionOf,fogView,fogAfterTurn,SIGHT,aiOrders2,aiOrdersMP,aiPlace2,newGame,startPlay,resolveTurn,advance,reachFor,pathTo,ownPath,battleSet,landCount,cityCount,cityProd,prodOf,armyCount,armiesAt,normalize,weakTargets,MIN_ATTACK,cleanPlace,homeHexes,setRoll,applyRally,stateJSON,loadState,START_MP,MOVE,ROUNDS,NF,PROD,GARRISON,DIE_MP};
+if(typeof module!=='undefined')module.exports={getMap,visionOf,fogView,newGame,startPlay,resolveTurn,advance,landCount,cityCount,cityProd,prodOf,armyCount,armiesAt,MIN_ATTACK,cleanPlace,stateJSON,loadState,START_MP,NF,PROD,GARRISON,computeFronts,redrawFronts,fixAsg,cityFronts,frontGap,frontById,frontsOf,frontName,aiOrdersF,aiPlaceF,fallK,btOf};
 
 
 
@@ -1739,7 +1707,7 @@ function fitView(focus){
   if(!G)return;const r=mapRect();if(!r.width)return;
   const asp=r.width/r.height,M=G.map;
   let fx,fy,fw,fh;
-  const mine=focus!=null&&focus>=0?M.cells.map((c,i)=>i).filter(i=>G.owner[i]===focus||(G.phase==='place'&&homeHexes(G,focus).includes(i))):[];
+  const mine=focus!=null&&focus>=0?M.cells.map((c,i)=>i).filter(i=>G.owner[i]===focus):[];
   if(mine.length){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;mine.forEach(i=>{const c=M.cells[i];x0=Math.min(x0,c.x);y0=Math.min(y0,c.y);x1=Math.max(x1,c.x);y1=Math.max(y1,c.y)});
     const pad=40;fx=x0-pad;fy=y0-pad;fw=Math.max(240,x1-x0+2*pad);fh=Math.max(120,y1-y0+2*pad);fx=(x0+x1)/2-fw/2;fy=(y0+y1)/2-fh/2}
   else [fx,fy,fw,fh]=M.vb;
@@ -1785,7 +1753,7 @@ function panTo(h){ // bring a region into view if it's off screen
   const up=e=>{
     if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);
     if(PT.size===0){
-      if(drag&&!drag.moved&&e.type==='pointerup'){const t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest&&t.closest('[data-c]');if(c)onCellTap(+c.dataset.c)}
+      if(drag&&!drag.moved&&e.type==='pointerup'){const t=document.elementFromPoint(e.clientX,e.clientY),ft=t&&t.closest&&t.closest('[data-fr]'),bb=t&&t.closest&&t.closest('[data-bh]'),c=t&&t.closest&&t.closest('[data-c]');if(ft)onFrontTap(+ft.dataset.fr);else if(bb)act('battle',{h:bb.dataset.bh});else if(c)onCellTap(+c.dataset.c)}
       drag=null;pinch=null;
     }else if(PT.size===1){pinch=null;const p=[...PT.values()][0];drag={x:p.x,y:p.y,vx:VIEW.x,vy:VIEW.y,moved:true}}
   };
@@ -1797,8 +1765,8 @@ function panTo(h){ // bring a region into view if it's off screen
 // ================= online sync =================
 const Q=new URLSearchParams(location.search), MOCK=Q.has('mock');
 let G=null,R=null,B=null,ME=null,GID=null,REV=-1,unwatch=null,mapFor=null;
-const UI={ov:null,watchOnly:false,as:null,sel:null,cnt:1,info:null,rp:null,busy:false,rally:null};
-let DRAFT={},RLY={},PLC={};
+const UI={ov:null,watchOnly:false,as:null,info:null,fsel:null,rp:null,busy:false,cs:null,tf:null};
+let DRAFT={},ASG={},PLC={};
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const SU={cpu:false};
 
@@ -1822,11 +1790,8 @@ function viewer(){
   if(a!=null)return a;
   return s.length?null:-1;
 }
-function visNow(){const vf=viewer();if(vf==null)return null;return vf<0?new Uint8Array(G.map.cells.length):visionOf(G.map,G.owner,G.st,vf)}
+function visNow(){const vf=viewer();if(vf==null)return null;return vf<0?new Uint8Array(G.map.cells.length):visionOf(G.map,G.owner,vf)}
 const logOK=e=>{const vf=viewer();return vf==null||!e.w||(vf>=0&&e.w.includes(vf))};
-const reachView=f=>G.fog?fogView(G,f,false):G; // plotted moves only know about armies you can see
-// supply as you can see it: which of your hexes would lose armies to attrition if the turn ended now
-function supplyNow(f){if(!G.supply||f==null||!G.players[f].alive)return null;const t=supplyOf(reachView(f),f),out=new Map();G.st.forEach(a=>{if(a.f===f){const k=t(a.c);if(k)out.set(a.c,k)}});return out}
 const gameLink=id=>location.origin+location.pathname+'?g='+id+(MOCK?'&mock':'');
 const withTimeout=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' timed out')),ms))]);
 function setNet(s){$('net').textContent=s==='off'?'⚠ Offline':''}
@@ -1834,7 +1799,7 @@ function setNet(s){$('net').textContent=s==='off'?'⚠ Offline':''}
 async function mutate(fn){
   if(!B||!GID)return false;
   try{
-    const ok=await B.tx(GID,cur=>{if(!cur)return null;const g=loadState(cur.state);if(g.v!==5||fn(g)===false)return null;return{v:3,rev:cur.rev+1,state:stateJSON(g)}});
+    const ok=await B.tx(GID,cur=>{if(!cur)return null;const g=loadState(cur.state);if(g.v!==6||fn(g)===false)return null;return{v:3,rev:cur.rev+1,state:stateJSON(g)}});
     setNet('ok');
     if(ok){const d=await B.load(GID);applyRemote(d,false)}
     return ok;
@@ -1844,11 +1809,11 @@ function applyRemote(d,force){
   if(!d)return;
   if(!force&&d.rev<=REV)return;
   let g;try{g=loadState(d.state)}catch(e){return}
-  if(g.v!==5){showFatal("This game was made with an older version of Warsea Conquest (before the smaller Earth map), so it can't be opened any more. Start a new game.");return}
+  if(g.v!==6){showFatal("This game was made with an older version of Warsea Conquest (before the fronts), so it can't be opened any more. Start a new game.");return}
   const prev=G&&G.id===g.id?G.turn+':'+G.phase:null;
   G=g;REV=d.rev;
   if(mapFor!==GID||!R){R=buildWorldSVG($('map'),G.map,false);mapFor=GID;requestAnimationFrame(()=>{pickAs();fitView(UI.as!=null?UI.as:viewer())})}
-  if(prev!==null&&prev!==G.turn+':'+G.phase){DRAFT={};RLY={};PLC={};BPL={};if(UI.ov==='battle')closeBattle();if(UI.ov==='bview')closeRoundView();UI.sel=null;UI.rally=null;UI.rp=null;stopPlay()}
+  if(prev!==null&&prev!==G.turn+':'+G.phase){DRAFT={};ASG={};PLC={};BPL={};if(UI.ov==='battle')closeBattle();if(UI.ov==='bview')closeRoundView();if(UI.ov==='city'||UI.ov==='transfer')hideOverlay();UI.info=null;UI.fsel=null;UI.cs=null;UI.tf=null;UI.rp=null;stopPlay()}
   pickAs();render();afterSync();
 }
 function startWatching(){if(unwatch)unwatch();unwatch=B.watch(GID,d=>applyRemote(d,false),()=>setNet('off'))}
@@ -1866,31 +1831,45 @@ function afterSync(){
 
 // ================= drafts (kept on this phone until submitted) =================
 const dkey=f=>`wc.d.${GID}.${G.turn}.${f}`;
+const ORD_K=['atk','adv','tf','ret'];
 function getDraft(f){
-  if(!DRAFT[f]){const src=G.submitted[f]?G.orders[f]:LS.get(dkey(f),[]);
-    DRAFT[f]=(src||[]).filter(o=>o&&Array.isArray(o.path)&&o.path.length&&o.n>0).map(o=>({from:o.from,n:o.n,path:o.path.slice(),r:!!o.r}))}
+  if(!DRAFT[f]){const src=G.submitted[f]?(G.orders[f]||[]):LS.get(dkey(f),[]);
+    DRAFT[f]=(src||[]).filter(o=>o&&ORD_K.includes(o.k)).map(o=>Object.assign({},o))}
   return DRAFT[f];
 }
 const saveDraft=f=>LS.set(dkey(f),getDraft(f));
-// rally point changes not sent yet: city -> path (null removes the rally point)
-function getRally(f){if(!RLY[f])RLY[f]=G.submitted[f]?{}:LS.get(dkey(f)+'.r',{});return RLY[f]}
-const saveRally=f=>LS.set(dkey(f)+'.r',getRally(f));
-function rallyOf(f,c){const ch=getRally(f);if(c in ch)return ch[c];const R=G.rally&&G.rally[c];return R&&R.f===f?R.path:null}
+// production splits not sent yet: city -> {front id: percent}
+function getAsg(f){
+  if(!ASG[f]){if(G.submitted[f]){ASG[f]={};(G.orders[f]||[]).forEach(o=>{if(o&&o.k==='asg')ASG[f][o.c]=Object.assign({},o.s)})}else ASG[f]=LS.get(dkey(f)+'.a',{})}
+  return ASG[f];
+}
+const saveAsg=f=>LS.set(dkey(f)+'.a',getAsg(f));
+// a city's split as it will be this turn: every front it can reach, [{F, d (regions crossed), k (share that arrives), p (percent sent)}]
+function splitOf(f,c){
+  const ch=getAsg(f)[c],cur=ch||(G.asg&&G.asg[c]&&G.asg[c].f===f?G.asg[c].s:{});
+  return cityFronts(G,c).map(x=>Object.assign({},x,{p:+(cur[x.F.id]||0)}));
+}
+// MP a front gets from your cities each turn (as things stand now)
+function incomeOf(f,id){let n=0;G.map.cells.forEach((c,i)=>{if(!c.city||G.owner[i]!==f)return;const p=cityProd(G,i);splitOf(f,i).forEach(x=>{if(x.F.id===id)n+=p*x.p/100*x.k})});return n}
 function getPlace(f){
-  if(!PLC[f]){const src=G.submitted[f]?G.place[f]:LS.get(dkey(f)+'.p',[]);PLC[f]=(src||[]).filter(p=>p&&p.n>0).map(p=>({c:p.c,n:p.n}))}
+  if(!PLC[f]){const src=G.submitted[f]?G.place[f]:LS.get(dkey(f)+'.p',[]);PLC[f]=(src||[]).filter(p=>p&&p.n>0&&p.fr!=null).map(p=>({fr:p.fr,n:p.n}))}
   return PLC[f];
 }
 const savePlace=f=>LS.set(dkey(f)+'.p',getPlace(f));
 const placed=f=>getPlace(f).reduce((s,p)=>s+p.n,0);
-const sentFrom=(f,h,retreat)=>getDraft(f).reduce((s,o)=>s+(o.from===h&&!!o.r===!!retreat?o.n:0),0);
-let BSET=null;const inBattle=(f,h)=>(BSET||(BSET=battleSet(G))).has(f+':'+h);
-// MP in a region that haven't been given orders (armies in battle hold by default, and MP on a rally path
-// have their orders, so they don't count)
-function waitingAt(f,h){if(inBattle(f,h))return 0;return Math.max(0,armiesAt(G,h,f)-sentFrom(f,h,false)-transitAt(G,h,f))}
-function waitingHexes(f){const s=[];G.st.forEach(a=>{if(a.f===f&&waitingAt(f,a.c)>0)s.push(a.c)});return s.sort((a,b)=>a-b)}
-const waitingTotal=f=>waitingHexes(f).reduce((s,h)=>s+waitingAt(f,h),0);
-// how many MP the selected region can still send
-function canSend(f,h){return inBattle(f,h)?armiesAt(G,h,f)-sentFrom(f,h,true):waitingAt(f,h)}
+const placedOn=(f,id)=>getPlace(f).reduce((s,p)=>s+(p.fr===id?p.n:0),0);
+// MP of a front not being transferred away this turn
+const tfOut=(f,id)=>getDraft(f).reduce((s,o)=>s+(o.k==='tf'&&o.from===id?o.n:0),0);
+const freeOf=(f,F)=>Math.max(0,Math.floor(F.n)-tfOut(f,F.id));
+const orderAt=(f,h)=>getDraft(f).find(o=>(o.k==='atk'||o.k==='adv')&&o.h===h);
+// attacks in the draft that won't start: the front's pool is under MIN_ATTACK × the number of attacks from it
+function weakAttacks(f){
+  const out=new Set(),cnt=new Map();
+  getDraft(f).forEach(o=>{if(o.k!=='atk')return;const F=frontById(G,o.fr);if(!F)return;const c=(cnt.get(F.id)||0)+1;cnt.set(F.id,c);if(freeOf(f,F)<MIN_ATTACK*c)out.add(o)});
+  return out;
+}
+// what each of your fronts can do to region h: [{F, kind: 'atk' | 'adv' | 'busy'}]
+function actsAt(f,h){const V=fogView(G,f);return frontsOf(G,f).map(F=>({F,kind:targetKind(V,F,h)})).filter(x=>x.kind)}
 
 const canPlot=()=>!!(G&&(G.phase==='orders'||G.phase==='place')&&UI.as!=null&&G.players[UI.as].alive&&G.players[UI.as].uid===ME&&!G.submitted[UI.as]&&!UI.rp&&!UI.busy);
 function pickAs(){
@@ -1899,52 +1878,26 @@ function pickAs(){
   const open=s.find(f=>!G.submitted[f]);
   UI.as=open!=null?open:(s.includes(UI.as)?UI.as:(s[0]!=null?s[0]:null));
 }
-function select(h){const f=UI.as;UI.sel=h;UI.cnt=Math.max(1,waitingAt(f,h)||canSend(f,h));UI.info=h}
-function rallyTap(i){
-  const f=UI.as,p=UI.rally.path,k=p.indexOf(i);
-  if(k>=0){p.length=k+1;render();return}
-  if(G.owner[i]!==f){toast('Rally paths only go through your own regions');return}
-  const add=ownPath(G,f,p[p.length-1],i);
-  if(!add){toast("There's no way there through your own regions");return}
-  p.push(...add.slice(1));render();
-}
-function onCellTap(i){
-  if(!G)return;
-  if(UI.rally&&canPlot()){rallyTap(i);return}
-  UI.info=i;
-  if(!canPlot()){render();return}
-  const f=UI.as;
-  if(G.phase==='place'){
-    if(!homeHexes(G,f).includes(i)){toast('Place your MP in your home provinces (outlined in gold)');render();return}
-    const left=START_MP-placed(f);
-    if(left<=0){toast(`All ${START_MP} MP are placed — tap Undo to take some back`);render();return}
-    const n=Math.min(PLACE_STEP,left),pl=getPlace(f),e=pl.find(p=>p.c===i);if(e)e.n+=n;else pl.push({c:i,n});savePlace(f);render();return;
-  }
-  if(UI.sel!=null&&i!==UI.sel){
-    const ret=inBattle(f,UI.sel),rr=reachFor(reachView(f),f,UI.sel,ret);
-    if(rr.dist.has(i)){
-      const n=Math.max(1,Math.min(UI.cnt,canSend(f,UI.sel)));
-      if(UI.cnt>canSend(f,UI.sel))UI.cnt=canSend(f,UI.sel);
-      getDraft(f).push({from:UI.sel,n,path:pathTo(rr,UI.sel,i),r:ret});saveDraft(f);
-      {const w=weakTargets(reachView(f),f,getDraft(f)).get(i);if(w!=null)toast(`Only ${w} MP are heading to ${cname(G,i)}. Attacking enemy armies takes ${MIN_ATTACK} MP, so send more or they'll stay put.`)}
-      if(canSend(f,UI.sel)>0)UI.cnt=Math.max(1,waitingAt(f,UI.sel)||canSend(f,UI.sel));else UI.sel=null;
-      render();return;
-    }
-  }
-  if(i===UI.sel){UI.sel=null;render();return}
-  if(armiesAt(G,i,f)>0&&canSend(f,i)>0){select(i);render();return}
-  if(armiesAt(G,i,f)>0&&inBattle(f,i)){toast('These armies are in battle. They hold unless you order a retreat.')}
-  else if(UI.sel!=null)toast('Out of reach — tap a highlighted region');
+function onCellTap(i){if(!G)return;UI.fsel=null;UI.info=UI.info===i?null:i;render()}
+function onFrontTap(id){if(!G)return;UI.info=null;UI.fsel=UI.fsel===id?null:id;render()}
+// add an attack or an advance (one advance per front a turn: a second one replaces the first)
+function addOrder(k,id,h){
+  const f=UI.as,d=getDraft(f),F=frontById(G,id);if(!F)return;
+  for(let i=d.length-1;i>=0;i--)if((d[i].k==='atk'||d[i].k==='adv')&&d[i].h===h)d.splice(i,1);
+  if(k==='adv'){const o=d.find(o=>o.k==='adv'&&o.fr===id);if(o){toast(`Each front advances into one region a turn: ${cname(G,o.h)} is replaced by ${cname(G,h)}`);d.splice(d.indexOf(o),1)}}
+  d.push({k,fr:id,h});saveDraft(f);
+  if(k==='atk'&&weakAttacks(f).size)toast(`Each new attack takes ${MIN_ATTACK} MP in the front's pool: the ${frontName(G,F)} front can't start them all`);
   render();
 }
 async function submitOrders(){
   const f=UI.as,turn=G.turn,phase=G.phase;
-  const d=getDraft(f).map(o=>({from:o.from,n:o.n,path:o.path.slice(),r:o.r})),rc=JSON.parse(JSON.stringify(getRally(f))),pl=getPlace(f).map(p=>({c:p.c,n:p.n}));
+  const d=getDraft(f).map(o=>Object.assign({},o)),pl=getPlace(f).map(p=>({fr:p.fr,n:p.n}));
+  const asg=Object.entries(getAsg(f)).map(([c,s])=>({k:'asg',c:+c,s:Object.assign({},s)}));
   const bp={};if(phase==='orders')myBattles(f).forEach(b=>{const P=getBP(f)[b.h];if(P&&(P.cards.length||P.ups.length))bp[b.h]=JSON.parse(JSON.stringify(P))});
-  UI.busy=true;UI.sel=null;UI.rally=null;render();
+  UI.busy=true;UI.info=null;UI.fsel=null;render();
   const ok=await mutate(g=>{
     if(g.phase!==phase||g.turn!==turn||!g.players[f].alive||g.players[f].uid!==ME)return false;
-    if(phase==='place')g.place[f]=pl;else{g.orders[f]=d;applyRally(g,f,rc);g.bp=g.bp||g.players.map(()=>({}));g.bp[f]=bp}
+    if(phase==='place')g.place[f]=pl;else{g.orders[f]=asg.concat(d);g.bp=g.bp||g.players.map(()=>({}));g.bp[f]=bp}
     g.submitted[f]=true;advance(g);
   });
   UI.busy=false;
@@ -1956,7 +1909,7 @@ async function editOrders(){
   UI.busy=true;render();
   const ok=await mutate(g=>{if(g.turn!==turn||g.phase!==phase||!g.submitted[f]||g.players[f].uid!==ME)return false;g.submitted[f]=false});
   UI.busy=false;
-  if(ok){saveDraft(f);saveRally(f);savePlace(f);saveBP(f)}else toast('Too late — everyone had already submitted');
+  if(ok){saveDraft(f);saveAsg(f);savePlace(f);saveBP(f)}else toast('Too late — everyone had already submitted');
   render();
 }
 
@@ -1966,9 +1919,17 @@ let BPL={};
 function getBP(f){if(!BPL[f])BPL[f]=G.submitted[f]?JSON.parse(JSON.stringify((G.bp&&G.bp[f])||{})):LS.get(dkey(f)+'.b',{});return BPL[f]}
 const saveBP=f=>LS.set(dkey(f)+'.b',getBP(f));
 const myBattles=f=>Object.values(G.bt||{}).filter(b=>b.fs.includes(f));
-function btHomeIf(b,s){const Gb=JSON.parse(JSON.stringify(btSync(G,b),(k,v)=>k==='S'?undefined:v));Gb.S=BS;AB.endBattle(Gb,1-s,'retreat');return Math.min(armiesAt(G,b.h,b.fs[s]),Gb.home[s])}
-const btRetreat=(f,h)=>getDraft(f).some(o=>o.r&&o.from===h);
-function btNeed(f,b){if(btRetreat(f,b.h))return 0;const s=b.fs.indexOf(f);return AB.minLeft(btPreview(G,b,s,getBP(f)[b.h]).G,s)}
+// MP a retreat would bring back to your front now: your field × your morale
+function btHomeIf(b,s){const G2=JSON.parse(JSON.stringify(b.G,(k,v)=>k==='S'?undefined:v));G2.S=BS;btSync(G,Object.assign({},b,{G:G2}));AB.endBattle(G2,1-s,'retreat');return Math.max(0,Math.round(G2.home[s]-G2.sides[s].mp))}
+const btRetreat=(f,h)=>getDraft(f).some(o=>o.k==='ret'&&o.h===h);
+// MP of the same front already drafted elsewhere this turn (transfers out, and placements in your other battles there)
+function btUsed(f,b){
+  const s=b.fs.indexOf(f);if(s<0)return 0;const F=btFront(G,b,s);if(!F)return 0;let u=tfOut(f,F.id);
+  myBattles(f).forEach(b2=>{if(b2===b||b2.t0>=G.turn||btRetreat(f,b2.h))return;const s2=b2.fs.indexOf(f);if(btFront(G,b2,s2)!==F)return;
+    const P=getBP(f)[b2.h];if(P&&(P.cards.length||P.ups.length))u+=btPreview(G,b2,s2,P).G.sides[s2].committedNow});
+  return u;
+}
+function btNeed(f,b){if(btRetreat(f,b.h))return 0;const s=b.fs.indexOf(f);return AB.minLeft(btPreview(G,b,s,getBP(f)[b.h],btUsed(f,b)).G,s)}
 // your battles still waiting for units this turn (only battles that fight a round this turn)
 const btWaiting=f=>myBattles(f).filter(b=>b.t0<G.turn&&btNeed(f,b)>0);
 const sideCol=f=>f<0?'#b9b3a3':pcol(f);
@@ -1977,9 +1938,9 @@ function closeBattle(){stopWatch();UI.bh=null;hideOverlay();render()}
 function renderBattle(){
   const b=btOf(G,UI.bh);if(!b){closeBattle();return}
   const f=UI.as,s=b.fs.indexOf(f),mine=s>=0,can=mine&&canPlot(),me=mine?s:0,P=mine?getBP(f)[b.h]:null;
-  const Gp=btPreview(G,b,me,P).G,sd=Gp.sides[me],need=mine?AB.minLeft(Gp,me):0;
+  const Gp=btPreview(G,b,me,P,mine?btUsed(f,b):0).G,sd=Gp.sides[me],need=mine?AB.minLeft(Gp,me):0,BF0=mine?btFront(G,b,me):null;
   UI.bG=Gp;UI.bs=me;
-  const bar=k=>{const x=Gp.sides[k],c=sideCol(b.fs[k]);return`<div class="mrow"><span style="color:${c}">${esc(PN(G,b.fs[k]))}</span><div class="mbar"><div style="width:${Math.max(0,x.morale)/BS.moraleStart*100}%;background:${c}"></div></div><b>${Math.round(x.morale)}</b><span class="rd">morale · ${k===me||!mine?x.mp:x.mpAtStart} MP reserve · ${AB.fieldWorthOf(Gp,k)} on field</span></div>`};
+  const bar=k=>{const x=Gp.sides[k],c=sideCol(b.fs[k]);return`<div class="mrow"><span style="color:${c}">${esc(PN(G,b.fs[k]))}</span><div class="mbar"><div style="width:${Math.max(0,x.morale)/BS.moraleStart*100}%;background:${c}"></div></div><b>${Math.round(x.morale)}</b><span class="rd">morale · ${Math.floor(k===me||!mine?x.mp:x.mpAtStart)} MP ${b.fs[k]<0?'garrison reserve':'in its front'} · ${AB.fieldWorthOf(Gp,k)} on field</span></div>`};
   const L=b.last,lastTxt=L?`Last round (${L.blitz?'Blitzkrieg':'round '+L.round}, turn ${L.turn}): ${b.fs.map((x,k)=>`${esc(PN(G,x))} lost ${Math.round(L.share[k]*100)}%${L.blitz?'':` of its units, morale −${Math.round(L.part[k])}`}`).join('; ')}.`:'The first round is fought when this turn plays out.';
   let info='';const ck=UI.bcell&&AB.cardAt(Gp,UI.bcell[0],UI.bcell[1]);
   if(ck&&ck.side===me&&can){
@@ -1991,16 +1952,16 @@ function renderBattle(){
   }else if(ck){const U=AB.UNITS[ck.t];info=`<div class="info">${esc(PN(G,b.fs[ck.side]))}'s <b>${U.sym} ${esc(U.name)}</b>, placed in round ${ck.round}.</div>`}
   else if(UI.bsel&&can)info=`<div class="sub">${esc(AB.UNITS[UI.bsel].tip)} Tap a square in your zone (the bottom 5 rows).</div>`;
   const units=can?`<div class="uchips">${AB.UNIT_ORDER.map(t=>{const U=AB.UNITS[t];return`<button class="uchip ${UI.bsel===t?'on':''}" data-act="bPick" data-t="${t}" ${sd.mp>=AB.price(BS,t)?'':'disabled'}>${U.sym} ${esc(U.short)}<small>${AB.price(BS,t)} MP${U.count>1?' · ×'+U.count:''}</small></button>`}).join('')}</div>`:'';
-  const stat=mine?`<div class="sub"><b style="color:var(--text)">${sd.mp} MP</b> in reserve · ${Gp.blitz?'Blitzkrieg: no minimum, the winner takes the battle':need>0?`place <b style="color:#ffb03a">${need} MP</b> more (at least ${AB.minPlace(Gp,me)} MP this round)`:`placed ${sd.committedNow} MP ✓`} · ${Gp.blitz?'':`morale at stake: <b>${AB.stake(Gp)}</b>`}</div>`:'';
+  const stat=mine?`<div class="sub"><b style="color:var(--text)">${Math.floor(sd.mp)} MP</b> left in the ${BF0?esc(frontName(G,BF0)):''} front's pool · ${Gp.blitz?'Blitzkrieg: no minimum, the winner takes the battle':need>0?`place <b style="color:#ffb03a">${need} MP</b> more (at least ${AB.minPlace(Gp,me)} MP this round)`:`placed ${sd.committedNow} MP ✓`} · ${Gp.blitz?'':`morale at stake: <b>${AB.stake(Gp)}</b>`}</div>`:'';
   const html=`<div class="sheet bsheet"><div class="sh-h"><h2>⚔ ${esc(cname(G,b.h))}</h2><button class="ghost" data-act="bClose" aria-label="Close">✕</button></div>
     <div class="sub">${Gp.blitz?'<b>Blitzkrieg</b> next':'Round '+Gp.round+' next'} · ${esc(lastTxt)}</div>
     ${bar(1-me)}${bar(me)}
     <canvas id="bf"></canvas>
     ${stat}${units}${info}
     ${mine&&!can&&G.submitted[f]?'<div class="sub">Your placements are in with your orders.</div>':''}
-    ${mine&&btRetreat(f,b.h)?`<div class="info">↩ <b>Retreat ordered.</b> No round is fought: you take home about <b>${btHomeIf(b,me)} MP</b> (reserve plus field × morale). Cancel the order in the orders list to fight on.</div>`:''}
+    ${mine&&btRetreat(f,b.h)?`<div class="info">↩ <b>Retreat ordered.</b> No round is fought: about <b>${btHomeIf(b,me)} MP</b> (your field × your morale) go back to your front. Cancel the order in the orders list to fight on.</div>`:''}
     <div class="row">${L?`<button data-act="bWatch">${UI.bw?'Stop':'▶ Watch last round'}</button>`:''}${can&&P&&(P.cards.length||P.ups.length)?'<button data-act="bClear">Clear</button>':''}${can&&!btRetreat(f,b.h)&&b.t0<G.turn?'<button data-act="bRetreat">↩ Retreat</button>':''}<button class="primary" data-act="bClose">Done</button></div>
-    ${mine?`<div class="sub">Units stay where they're placed and come back every round. If you don't place the minimum, the computer fills it in. Retreat takes home your reserve plus your field × your morale (about ${btHomeIf(b,me)} MP now); the other side keeps the region.</div>`:''}</div>`;
+    ${mine?`<div class="sub">Units come from your front's pool, which every battle on that front shares. They stay where they're placed and come back every round. If you don't place the minimum, the computer fills it in. A retreat brings your field × your morale back to the front (about ${btHomeIf(b,me)} MP now), and the other side keeps the region.</div>`:''}</div>`;
   showOverlay(html,'full','battle');
   const cv=$('bf');cv.onclick=battleTap;bfResize();
 }
@@ -2096,7 +2057,7 @@ function battleAct(a,ds){
   if(a==='bClose'){closeBattle();return}
   if(a==='bWatch'){if(UI.bw){stopWatch();renderBattle()}else startWatch();return}
   if(!canPlot()||!b.fs.includes(f))return;
-  if(a==='bRetreat'){const h=b.h;closeBattle();select(h);UI.cnt=Math.max(1,canSend(f,h));panTo(h);render();toast('Tap a highlighted region to retreat into');return}
+  if(a==='bRetreat'){getDraft(f).push({k:'ret',h:b.h});saveDraft(f);renderBattle();toast('Retreat ordered: no round is fought here this turn');return}
   const P=getBP(f)[b.h]=getBP(f)[b.h]||{cards:[],ups:[]},Gp=UI.bG,ck=UI.bcell&&AB.cardAt(Gp,UI.bcell[0],UI.bcell[1]);
   if(a==='bPick')UI.bsel=UI.bsel===ds.t?null:ds.t,UI.bcell=null;
   else if(a==='bClear'){P.cards=[];P.ups=[];UI.bcell=null}
@@ -2109,7 +2070,7 @@ function battleAct(a,ds){
 // ================= replay =================
 let playT=0;
 function stopPlay(){clearInterval(playT);playT=0;if(UI.rp)UI.rp.playing=false}
-function startReplay(){LS.set('wc.seen.'+GID,G.replay.turn);UI.rp={i:0,playing:false};UI.sel=null;hideOverlay();playPause()}
+function startReplay(){LS.set('wc.seen.'+GID,G.replay.turn);UI.rp={i:0,playing:false};UI.info=null;UI.fsel=null;hideOverlay();playPause()}
 function playPause(){
   if(!UI.rp)return;
   if(UI.rp.playing){stopPlay();render();return}
@@ -2121,50 +2082,43 @@ function playPause(){
 }
 function rpStep(d){if(!UI.rp)return;stopPlay();const n=G.replay.frames.length;UI.rp.i=Math.max(0,Math.min(n-1,UI.rp.i+d));render()}
 function rpView(){
-  const r=G.replay,i=UI.rp.i,owner=r.so.slice();let before=null;
-  for(let k=0;k<=i;k++){if(k===i)before=owner.slice();(r.frames[k].fl||[]).forEach(([h,o])=>owner[h]=o)}
-  const fr=r.frames[i],vf=viewer();let armies=fr.st.map(([f,c,n])=>({f,c,n})),vis=null,ev=null;
-  if(vf!=null){const N=G.map.cells.length;
-    if(vf<0){vis=new Uint8Array(N);ev=vis}
-    else{vis=visionOf(G.map,owner,fr.st,vf);ev=vis.slice();
-      if(i>0){const pv=visionOf(G.map,before,r.frames[i-1].st,vf);for(let h=0;h<N;h++)if(pv[h])ev[h]=1}}
-    armies=armies.filter(a=>a.f===vf||a.f<0||vis[a.c])}
-  // vis: what you see in this frame; ev: what you saw just before or after it (for moves and losses)
-  const sees=h=>!ev||ev[h];
-  return{owner,armies,fr,vis,sees,vf};
+  const r=G.replay,i=UI.rp.i,owner=r.so.slice();
+  for(let k=0;k<=i;k++)(r.frames[k].fl||[]).forEach(([h,o])=>owner[h]=o);
+  const fr=r.frames[i],vf=viewer(),N=G.map.cells.length;
+  let vis=null;if(vf!=null)vis=vf<0?new Uint8Array(N):visionOf(G.map,owner,vf);
+  // what you saw this frame or the one before (so a region that changed hands still shows how)
+  let ev=vis;if(vis&&i>0&&vf>=0){const ow0=r.so.slice();for(let k=0;k<i;k++)(r.frames[k].fl||[]).forEach(([h,o])=>ow0[h]=o);const pv=visionOf(G.map,ow0,vf);ev=vis.slice();for(let h=0;h<N;h++)if(pv[h])ev[h]=1}
+  const sees=h=>!ev||!!ev[h];
+  return{owner,fronts:(fr.fp||[]).map(([f,k,n,regs,foe])=>({f,k,n,regs,foe})),gars:(fr.st||[]).map(([f,c,n])=>({f,c,n})),bh:fr.bh||[],vis:ev,sees,vf,fr};
 }
 function rpText(v){
-  const fr=v.fr,sees=v.sees,r=G.replay,P=f=>PN(G,f),cn=h=>esc(G.map.cells[h].name);
+  const fr=v.fr,sees=v.sees,r=G.replay,P=f=>esc(PN(G,f)),cn=h=>esc(G.map.cells[h].name),mine=f=>v.vf==null||f===v.vf;
   if(fr.k==='start')return`Start of turn ${r.turn}.`;
-  if(fr.k==='retreat')return'Retreats: '+(fr.mv.filter(([a,b])=>sees(a)||sees(b)).map(([a,b,f,n])=>`${P(f)} ${n} from ${cn(a)}`).join(' · ')||'out of sight');
-  if(fr.k==='auto'){const p=[];
-    (fr.mv||[]).filter(([a,b])=>sees(a)||sees(b)).forEach(([a,b,f,n])=>p.push(`${P(f)} ${n} pull back from ${cn(a)}`));
-    (fr.gone||[]).filter(([h])=>sees(h)).forEach(([h,f,n])=>p.push(`${P(f)} ${n} lost at ${cn(h)}`));
-    (fr.cut||[]).filter(([a,fa,b])=>sees(a)||sees(b)).forEach(([a,fa,b,fb,n])=>p.push(`${P(fa)} ${n} break off at ${cn(a)}`));
+  if(fr.k==='orders'){const p=[];
+    (fr.ret||[]).filter(([h])=>sees(h)).forEach(([h,f])=>p.push(`↩ ${P(f)} retreats from ${cn(h)}`));
+    (fr.tf||[]).filter(([a,b,f])=>mine(f)).forEach(([a,b,f,n])=>p.push(`↔ ${P(f)} moves ${n} MP between fronts`));
+    (fr.ad||[]).filter(([a,h])=>sees(h)).forEach(([a,h,f])=>p.push(`➜ ${P(f)} advances into ${cn(h)}`));
+    (fr.at||[]).filter(([a,h])=>sees(h)).forEach(([a,h,f])=>p.push(`⚔ ${P(f)} attacks ${cn(h)}`));
+    (fr.fall||[]).filter(([a,h])=>sees(h)).forEach(([a,h,f,o])=>p.push(`💨 ${cn(h)} falls to ${P(f)} without a fight`));
     (fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
-    return`Under ${MIN_ATTACK} MP, no fight: `+(p.join(' · ')||'out of sight')}
-  if(fr.k==='move'){const p=[];const by={};(fr.mv||[]).forEach(([a,b,f,n])=>{if(sees(a)||sees(b))by[f]=(by[f]||0)+1});
-    Object.keys(by).forEach(f=>p.push(`${P(f)}: ${by[f]} group${by[f]>1?'s':''} move`));
-    (fr.cross||[]).filter(([a,fa,b])=>sees(a)||sees(b)).forEach(([a,fa,b,fb])=>p.push(`⚔ ${P(fa)} and ${P(fb)} collide between ${cn(a)} and ${cn(b)}`));
-    (fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
-    return'Movement · '+(p.join(' · ')||'…')}
-  if(fr.k==='battle'){const l={};(fr.hits||[]).forEach(([h,f,n])=>{if(sees(h))l[f]=(l[f]||0)+n});
+    return'Orders · '+(p.join(' · ')||'nothing you could see')}
+  if(fr.k==='battle'){
     const p=[];(fr.bt||[]).filter(x=>sees(x.h)).forEach(x=>{const vs=`${P(x.fs[0])} v ${P(x.fs[1])} at ${cn(x.h)}`;
-      if(x.start)p.push(`⚔ New battle: ${vs}`);
-      else if(x.end==='retreat')p.push(`↩ ${P(x.fs[0]===x.w?x.fs[1]:x.fs[0])} retreats from ${cn(x.h)}`);
-      else{p.push(`⚔ ${vs}, ${x.blitz?'Blitzkrieg':'round '+x.round}: morale ${x.morale.map(Math.round).join(' v ')}`+(x.end?` · ${P(x.w)} wins`:''))}});
-    Object.keys(l).forEach(f=>p.push(`${P(f)} −${l[f]} MP`));(fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
+      if(x.start)return;
+      if(x.end==='retreat')p.push(`↩ ${P(x.fs[0]===x.w?x.fs[1]:x.fs[0])} retreats from ${cn(x.h)}`);
+      else p.push(`⚔ ${vs}, ${x.blitz?'Blitzkrieg':'round '+x.round}: morale ${x.morale.map(Math.round).join(' v ')}`+(x.end?` · ${P(x.w)} wins`:''))});
+    (fr.el||[]).forEach(f=>p.push(`☠ ${P(f)} eliminated`));
     return`Battles: `+(p.join(' · ')||(v.vis?'out of sight':'none'))}
   if(fr.k==='end'){const p=[];
-    const at={};(fr.att||[]).forEach(([h,f,n])=>{if(sees(h))at[f]=(at[f]||0)+n});Object.keys(at).forEach(f=>p.push(`🍂 ${P(f)} −${at[f]} (attrition)`));
-    const b={};(fr.built||[]).forEach(([f,c,n])=>{if(!v.vis||v.vis[c])b[f]=(b[f]||0)+n});Object.keys(b).forEach(f=>p.push(`${P(f)}'s cities +${b[f]} MP`));
+    const b={};(fr.pr||[]).forEach(([h,f,n])=>{if(mine(f))b[f]=(b[f]||0)+n});Object.keys(b).forEach(f=>p.push(`${P(+f)}'s fronts +${b[f]} MP from its cities`));
+    const at={};(fr.att||[]).forEach(([h,f,n])=>{if(mine(f))at[f]=(at[f]||0)+n});Object.keys(at).forEach(f=>p.push(`🍂 ${P(+f)} −${at[f]} (fronts cut off)`));
     return'End of turn. '+(p.join(' · ')||'')}
   return'';
 }
 
 // ================= input =================
 let toastT=0;
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function act(a,ds){
   const f=UI.as;
   if(a==='bvOpen'){openRoundView(+ds.k);return}
@@ -2173,27 +2127,37 @@ function act(a,ds){
   if(a[0]==='b'&&a.length>1&&a[1]===a[1].toUpperCase()&&a[1]!==a[1].toLowerCase()){battleAct(a,ds);return}
   switch(a){
     case 'battle':openBattle(ds.h);return;
-    case 'next':{if(!canPlot())return;const hs=waitingHexes(f);if(!hs.length){const bw=btWaiting(f);if(bw.length){panTo(bw[0].h);openBattle(bw[0].h)}return}const k=hs.findIndex(h=>h>(UI.sel==null?-1:UI.sel));const h=hs[k<0?0:k];select(h);panTo(h);render();return}
-    case 'done':UI.sel=null;render();return;
-    case 'less':{const m=UI.sel!=null?canSend(f,UI.sel):0;UI.cnt=Math.max(Math.min(10,m),UI.cnt%10?UI.cnt-UI.cnt%10:UI.cnt-10);render();return}
-    case 'more':if(UI.sel!=null)UI.cnt=Math.min(canSend(f,UI.sel),UI.cnt-UI.cnt%10+10);render();return;
-    case 'half':if(UI.sel!=null)UI.cnt=Math.max(1,Math.round(canSend(f,UI.sel)/20)*10);render();return;
-    case 'all':if(UI.sel!=null)UI.cnt=canSend(f,UI.sel);render();return;
-    case 'delord':{if(!canPlot())return;getDraft(f).splice(+ds.k,1);saveDraft(f);if(UI.sel!=null)UI.cnt=Math.max(1,canSend(f,UI.sel));render();return}
+    case 'next':{if(!canPlot())return;const bw=btWaiting(f);if(bw.length){panTo(bw[0].h);openBattle(bw[0].h)}return}
+    case 'done':UI.info=null;UI.fsel=null;render();return;
+    case 'front':onFrontTap(+ds.fr);{const F=frontById(G,+ds.fr);if(F)panTo(anchorOf(G,F))}return;
+    case 'atk':if(canPlot())addOrder('atk',+ds.fr,+ds.h);return;
+    case 'adv':if(canPlot())addOrder('adv',+ds.fr,+ds.h);return;
+    case 'delord':{if(!canPlot())return;getDraft(f).splice(+ds.k,1);saveDraft(f);render();return}
     case 'undo':{if(!canPlot())return;
-      if(G.phase==='place'){const pl=getPlace(f),last=pl[pl.length-1];if(last){last.n-=Math.min(last.n,last.n%PLACE_STEP||PLACE_STEP);if(!last.n)pl.pop()}savePlace(f);render();return}
-      getDraft(f).pop();saveDraft(f);if(UI.sel!=null)UI.cnt=Math.max(1,canSend(f,UI.sel));render();return}
-    case 'rally':{if(!canPlot())return;const c=+ds.c;UI.sel=null;UI.rally={c,path:(rallyOf(f,c)||[c]).slice()};UI.info=c;render();return}
-    case 'rallyBack':if(UI.rally&&UI.rally.path.length>1){UI.rally.path.pop();render()}return;
-    case 'rallySave':{if(!UI.rally||!canPlot())return;const {c,path}=UI.rally;getRally(f)[c]=path.length>1?path.slice():null;saveRally(f);UI.rally=null;render();return}
-    case 'rallyDel':{if(!canPlot())return;const c=UI.rally?UI.rally.c:+ds.c;getRally(f)[c]=null;saveRally(f);UI.rally=null;render();return}
-    case 'rallyCancel':UI.rally=null;render();return;
+      if(G.phase==='place'){const pl=getPlace(f);pl.pop();savePlace(f);render();return}
+      getDraft(f).pop();saveDraft(f);render();return}
+    case 'pl':{if(!canPlot()||G.phase!=='place')return;const id=+ds.fr,d=+ds.d,pl=getPlace(f);
+      if(d>0){const left=START_MP-placed(f);if(left<=0){toast(`All ${START_MP} MP are placed`);return}pl.push({fr:id,n:Math.min(PLACE_STEP,left)})}
+      else{for(let i=pl.length-1;i>=0;i--)if(pl[i].fr===id){pl.splice(i,1);break}}
+      savePlace(f);render();return}
+    case 'city':openCity(+ds.c);return;
+    case 'cityPick':{if(!UI.cs)return;const id=+ds.fr,s=UI.cs.s,d=+ds.d,ids=UI.cs.ids;
+      if(d===100){for(const k in s)s[k]=0;s[id]=100}
+      else if(d>0){if(s[id]>=100)return;const from=ids.filter(x=>x!==id&&s[x]>0).sort((a,b)=>s[b]-s[a]||ids.indexOf(b)-ids.indexOf(a))[0];if(from==null)return;s[from]-=10;s[id]+=10}
+      else{if(s[id]<=0)return;const to=ids.find(x=>x!==id);if(to==null)return;s[id]-=10;s[to]+=10}
+      renderCity();return}
+    case 'citySave':{if(!UI.cs||!canPlot())return;const s={};for(const k in UI.cs.s)if(UI.cs.s[k]>0)s[k]=UI.cs.s[k];getAsg(f)[UI.cs.c]=s;saveAsg(f);UI.cs=null;hideOverlay();render();return}
+    case 'cityClose':UI.cs=null;hideOverlay();render();return;
+    case 'tf':openTransfer(+ds.fr);return;
+    case 'tfAmt':{if(!UI.tf)return;const max=UI.tf.max,v=ds.v;UI.tf.n=v==='all'?max:v==='half'?Math.round(max/20)*10:Math.max(10,Math.min(max,UI.tf.n+(+v)));renderTransfer();return}
+    case 'tfTo':{if(!UI.tf||!canPlot())return;const n=Math.min(UI.tf.n,UI.tf.max);if(n>0){getDraft(f).push({k:'tf',from:UI.tf.fr,to:+ds.fr,n});saveDraft(f)}UI.tf=null;hideOverlay();render();return}
+    case 'tfClose':UI.tf=null;hideOverlay();render();return;
     case 'cities':if(G&&UI.as!=null)openCities();return;
-    case 'goto':{const h=+ds.c;hideOverlay();UI.info=h;const c=G.map.cells[h];VIEW.w=Math.min(VIEW.w,320);VIEW.x=c.x-VIEW.w/2;VIEW.y=c.y-VIEW.h/2;applyView();render();return}
-    case 'clear':if(!canPlot())return;if(G.phase==='place'){getPlace(f).length=0;savePlace(f)}else{getDraft(f).length=0;saveDraft(f)}UI.sel=null;render();return;
+    case 'goto':{const h=+ds.c;hideOverlay();UI.info=h;UI.fsel=null;const c=G.map.cells[h];VIEW.w=Math.min(VIEW.w,320);VIEW.x=c.x-VIEW.w/2;VIEW.y=c.y-VIEW.h/2;applyView();render();return}
+    case 'clear':if(!canPlot())return;if(G.phase==='place'){getPlace(f).length=0;savePlace(f)}else{getDraft(f).length=0;saveDraft(f)}UI.info=null;render();return;
     case 'submit':if(canPlot())submitOrders();return;
     case 'edit':editOrders();return;
-    case 'as':UI.as=+ds.f;UI.sel=null;render();return;
+    case 'as':UI.as=+ds.f;UI.info=null;UI.fsel=null;render();return;
     case 'zin':{const r=mapRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/1.4);return}
     case 'zout':{const r=mapRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1.4);return}
     case 'zfit':{const r=mapRect(),all=VIEW.w>=G.map.vb[2]*0.95;fitView(all?(UI.as!=null?UI.as:viewer()):null);return}
@@ -2228,86 +2192,239 @@ function act(a,ds){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act,b.dataset)});
 
 // ================= rendering =================
+// ---- front lines ----
+// A front's line is the border between its regions and its neighbour's. The map's border pieces are joined into
+// continuous lines, then simplified and smoothed so they don't follow every wiggle of a coast. Short pieces where
+// the land only touches across water (when the front also has a longer stretch) are drawn dotted, like sea links.
+const FL_SIMPLIFY=0.7, FL_MINOR=7, FL_MAJOR=18;
+const EDGE_PTS=new Map(),FGEO=new Map();
+function edgePts(M,k){let p=EDGE_PTS.get(k);if(!p){p=M.edges[k].d.slice(1).split('L').map(q=>q.split(',').map(Number));EDGE_PTS.set(k,p)}return p}
+function joinLines(segs){
+  const used=segs.map(()=>false),out=[],near=(a,b)=>Math.abs(a[0]-b[0])<0.2&&Math.abs(a[1]-b[1])<0.2;
+  for(let i=0;i<segs.length;i++){if(used[i])continue;used[i]=true;let L=segs[i].slice(),grown=true;
+    while(grown){grown=false;
+      for(let j=0;j<segs.length;j++){if(used[j])continue;const q=segs[j],e=L[L.length-1],b=L[0];
+        if(near(e,q[0]))L=L.concat(q.slice(1));else if(near(e,q[q.length-1]))L=L.concat(q.slice(0,-1).reverse());
+        else if(near(b,q[q.length-1]))L=q.slice(0,-1).concat(L);else if(near(b,q[0]))L=q.slice(1).reverse().concat(L);else continue;
+        used[j]=true;grown=true}}
+    out.push(L)}
+  return out;
+}
+function simplify(P,eps){
+  if(P.length<3)return P;const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const [i,j]=st.pop();const [ax,ay]=P[i],[bx,by]=P[j],L=Math.hypot(bx-ax,by-ay)||1e-9;let m=-1,md=eps;
+    for(let k=i+1;k<j;k++){const d=Math.abs((bx-ax)*(ay-P[k][1])-(ax-P[k][0])*(by-ay))/L;if(d>md){md=d;m=k}}
+    if(m>=0){keep[m]=1;st.push([i,m],[m,j])}}
+  return P.filter((q,i)=>keep[i]);
+}
+function smooth(P){for(let it=0;it<2;it++){if(P.length<3)return P;const o=[P[0]];
+  for(let i=0;i<P.length-1;i++){const [ax,ay]=P[i],[bx,by]=P[i+1];if(i>0)o.push([ax*0.75+bx*0.25,ay*0.75+by*0.25]);if(i<P.length-2)o.push([ax*0.25+bx*0.75,ay*0.25+by*0.75])}
+  o.push(P[P.length-1]);P=o}return P}
+const lineLen=P=>{let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return L};
+const ptsD=P=>'M'+P.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join('L');
+// {d: solid line, dd: dotted (water), at: [x,y] for its MP token}
+function frontGeo(M,F){
+  const key=F.f+'|'+F.regs.join(',')+'|'+F.foe.join(',');let G0=FGEO.get(key);if(G0)return G0;
+  if(FGEO.size>600)FGEO.clear();
+  const Rs=new Set(F.regs),Es=new Set(F.foe),[vx,,vw]=M.vb,segs=[];
+  M.edges.forEach((e,k)=>{if(e.a>=0&&(Rs.has(e.a)&&Es.has(e.b)||Rs.has(e.b)&&Es.has(e.a)))segs.push(edgePts(M,k))});
+  const lines=joinLines(segs).map(P=>{const Q=smooth(simplify(P,FL_SIMPLIFY));return{P:Q,L:lineLen(Q)}});
+  const big=lines.reduce((m,l)=>Math.max(m,l.L),0);
+  let d='',dd='';
+  lines.forEach(l=>{if(l.L<FL_MINOR&&big>=FL_MAJOR)dd+=ptsD(l.P);else d+=ptsD(l.P)});
+  M.links.forEach(l=>{if(!(Rs.has(l.a)&&Es.has(l.b)||Rs.has(l.b)&&Es.has(l.a)))return;
+    if(!l.wrap){dd+=`M${l.x1},${l.y1}L${l.x2},${l.y2}`;return}
+    const [lx,ly,rx,ry]=l.x1<l.x2?[l.x1,l.y1,l.x2,l.y2]:[l.x2,l.y2,l.x1,l.y1];dd+=`M${lx},${ly}L${vx-30},${(ly+ry)/2}M${rx},${ry}L${vx+vw+30},${(ly+ry)/2}`});
+  // the token sits at the middle of the longest stretch, nudged towards the front's own side
+  let at=null;const top=lines.slice().sort((a,b)=>b.L-a.L)[0];
+  if(top&&top.L>=FL_MINOR){let half=top.L/2,P=top.P;
+    for(let i=1;i<P.length;i++){const s=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(half<=s||i===P.length-1){const t=s?Math.min(1,half/s):0;at=[P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t];break}half-=s}
+    let best=null,bd=1e9;for(const r of F.regs){const c=M.cells[r],dd2=Math.hypot(c.x-at[0],c.y-at[1]);if(dd2<bd){bd=dd2;best=c}}
+    if(best&&bd>0){const k=Math.min(4.5,bd*0.4)/bd;at=[at[0]+(best.x-at[0])*k,at[1]+(best.y-at[1])*k]}}
+  if(!at)at=frontXY(M,F);
+  G0={d,dd,at};FGEO.set(key,G0);return G0;
+}
+// fallback token spot: on its own side of the border, in the middle of it
+function frontXY(M,F){
+  let x=0,y=0,n=0;const Es=new Set(F.foe);
+  for(const r of F.regs)for(const j of M.cells[r].nb){if(!Es.has(j))continue;const a=M.cells[r],b=M.cells[j];if(Math.abs(a.x-b.x)>M.vb[2]/2)continue;x+=a.x*0.62+b.x*0.38;y+=a.y*0.62+b.y*0.38;n++}
+  if(!n){const a=M.cells[F.regs[0]];return[a.x,a.y]}return[x/n,y/n];
+}
+function drawFronts(list,vf,sel,place){
+  const M=G.map,gL=R.paths;
+  // other factions' lines first (wider), then yours on top
+  const ord=list.slice().sort((a,b)=>(a.f===vf?1:0)-(b.f===vf?1:0));
+  ord.forEach(F=>{const {d,dd}=frontGeo(M,F),mine=F.f===vf,on=F.id!=null&&F.id===sel;
+    const col=`hsl(${PCOL[F.f].h} 90% ${mine?50:60}%)`;
+    // yours: white edge, your colour inside; theirs: a dark edge, so where two fronts meet both show
+    if(d){el('path',{d,class:'fline',stroke:mine?'#fff':'rgba(0,0,0,.7)','stroke-width':mine?3.2:3.6},gL);
+      el('path',{d,class:'fline'+(on?' sel':''),stroke:col,'stroke-width':mine?2:2.4},gL)}
+    if(dd)el('path',{d:dd,class:'fline fdot'+(on?' sel':''),stroke:col,'stroke-width':mine?1.6:1.8},gL)});
+  const used=[];
+  list.forEach(F=>{let [x,y]=frontGeo(M,F).at;
+    for(const [ux,uy] of used)if(Math.hypot(ux-x,uy-y)<8){y+=8}
+    used.push([x,y]);
+    const n=place?placedOn(UI.as,F.id):Math.floor(F.n),t=''+n,w=3.4*t.length+3.4;
+    const g=el('g',{class:'tok ftok'+(F.id!=null&&F.id===sel?' sel':'')+(F.f===vf&&n<MIN_ATTACK&&F.k>=0&&!place?' low':''),transform:`translate(${x.toFixed(2)},${y.toFixed(2)}) scale(1.25)`},R.unitsG);
+    if(F.id!=null&&F.f===vf)g.setAttribute('data-fr',F.id);
+    el('rect',{x:-w/2,y:-3.8,width:w,height:7.6,rx:3.8,fill:ucol(F.f)},g);
+    el('text',{x:0,y:0.1},g).textContent=t});
+}
+// supply lines: from each city through your land to a front it sends MP to (shown when a front or a city is picked)
+function supplyRoute(c,F){
+  const M=G.map,f=G.owner[c],goal=new Set(F.regs),prev=new Map([[c,-1]]),q=[c];let end=-1;
+  for(let i=0;i<q.length&&end<0;i++){const x=q[i];if(goal.has(x)){end=x;break}
+    for(const y of M.cells[x].nb)if(!prev.has(y)&&G.owner[y]===f){prev.set(y,x);q.push(y)}}
+  if(end<0)return null;const path=[];for(let x=end;x>=0;x=prev.get(x))path.unshift(x);return path;
+}
+function drawSupply(f,F,c){
+  const M=G.map;if(f==null||f<0)return;
+  const feeds=[];
+  if(F)M.cells.forEach((cell,i)=>{if(!cell.city||G.owner[i]!==f)return;const x=splitOf(f,i).find(x=>x.F===F&&x.p>0);if(x)feeds.push({c:i,F,x})});
+  else if(c!=null&&G.owner[c]===f&&M.cells[c].city)splitOf(f,c).filter(x=>x.p>0).forEach(x=>feeds.push({c,F:x.F,x}));
+  const col=`hsl(${PCOL[f].h} 100% 80%)`;
+  feeds.forEach(({c,F,x})=>{const path=supplyRoute(c,F);if(!path)return;
+    const P=path.map(h=>[M.cells[h].x,M.cells[h].y]),last=path[path.length-1],W=M.vb[2];
+    // end on the border, between the front's region and the land it faces
+    const fo=M.cells[last].nb.filter(j=>F.foe.includes(j)&&Math.abs(M.cells[j].x-M.cells[last].x)<W/2);
+    if(fo.length){const b=M.cells[fo[0]];P.push([M.cells[last].x*0.55+b.x*0.45,M.cells[last].y*0.55+b.y*0.45])}
+    if(P.length<2)P.unshift([P[0][0]-0.01,P[0][1]]);
+    // a step over the Bering Strait link is drawn off one edge of the map and back in at the other
+    const parts=[[P[0]]];
+    for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];
+      if(Math.abs(b[0]-a[0])>W/2){const out=a[0]<b[0]?-30:W+30,inn=a[0]<b[0]?W+30:-30,my=(a[1]+b[1])/2;parts[parts.length-1].push([out,my]);parts.push([[inn,my]])}
+      parts[parts.length-1].push(b)}
+    const d=parts.map(q=>ptsD(smooth(q))).join('');
+    el('path',{d,class:'sline',stroke:'rgba(0,0,0,.65)','stroke-width':2.2},R.paths);
+    el('path',{d,class:'sline flow',stroke:col,'stroke-width':1.2},R.paths);
+    const [ex,ey]=P[P.length-1];el('circle',{cx:ex,cy:ey,r:1.3,fill:col,stroke:'#fff','stroke-width':0.5},R.paths);
+    const cc=M.cells[c],n=r1(cityProd(G,c)*x.p/100*x.k);
+    el('text',{x:cc.x,y:cc.y-4.2,class:'qb'},R.fx).textContent=`${x.p}% → +${n}`});
+}
+// battles: a badge with each side's MP on the field and its morale
+function drawBattle(h,b){
+  const M=G.map,c=M.cells[h],g=el('g',{class:'bbadge',transform:`translate(${c.x.toFixed(1)},${(c.y-12).toFixed(1)})`,'data-bh':h},R.unitsG);
+  if(!b){el('rect',{x:-4.5,y:-4.5,width:9,height:9,rx:2.4,class:'bbg'},g);el('text',{x:0,y:0.3,class:'bsw'},g).textContent='⚔';return}
+  const Gb=btG(b),W=40,H=13.6;
+  el('rect',{x:-W/2,y:-H/2,width:W,height:H,rx:2.6,class:'bbg'},g);
+  el('text',{x:-W/2+4,y:0.3,class:'bsw'},g).textContent='⚔';
+  // attacker on top, defender below
+  [1,0].forEach((s,row)=>{const f=b.fs[s],sd=Gb.sides[s],y=-H/2+1.6+row*5.4,col=sideCol(f);
+    const fw=Math.round(AB.fieldWorthOf(Gb,s)),mo=Math.max(0,Math.round(sd.morale)),x0=-W/2+8;
+    el('rect',{x:x0,y,width:10.5,height:4.6,rx:1.2,fill:f<0?'#6d6a62':ucol(f)},g);
+    el('text',{x:x0+5.25,y:y+2.45,class:'bnum'},g).textContent=b.t0>=G.turn?'new':fw;
+    el('rect',{x:x0+12,y:y+1.1,width:10,height:2.4,rx:1.2,fill:'rgba(255,255,255,.18)'},g);
+    if(mo>0)el('rect',{x:x0+12,y:y+1.1,width:10*mo/BS.moraleStart,height:2.4,rx:1.2,fill:col},g);
+    el('text',{x:x0+23.6,y:y+2.45,class:'bmo'},g).textContent=mo});
+}
 function render(){
   if(!G||!R)return;
-  BSET=null;
-  const M=G.map;
-  let owner=G.owner,armies=G.st.map(a=>({f:a.f,c:a.c,n:a.n})),links=G.links||[],rv=null;
-  if(UI.rp){rv=rpView();owner=rv.owner;armies=rv.armies;links=[]}
-  // fog of war
+  const M=G.map,f=UI.as;
+  let owner=G.owner,fronts=G.fr||[],gars=G.st.map(a=>({f:a.f,c:a.c,n:a.n})),bh=Object.keys(G.bt||{}).map(Number),rv=null;
+  if(UI.rp){rv=rpView();owner=rv.owner;fronts=rv.fronts;gars=rv.gars;bh=rv.bh}
   const vf=viewer(),vis=rv?rv.vis:visNow();
-  if(vis&&!rv)armies=armies.filter(a=>a.f===vf||a.f<0||vis[a.c]);
-  if(vis&&!rv)links=links.filter(([a,fa,b,fb])=>fa===vf||fb===vf||(vis[a]&&vis[b]));
+  fronts=vf!=null&&vf<0?[]:fronts.filter(F=>frontSeen(F,vf,vis));
+  if(vis&&!rv)bh=bh.filter(h=>vis[h]||(G.bt[h]&&G.bt[h].fs.includes(vf)));
+  else if(vis)bh=bh.filter(h=>vis[h]);
   R.fog.setAttribute('d',vis?regionsPath(M,M.cells.map((c,i)=>i).filter(i=>!vis[i])):'');
-  const marks=vis&&!rv&&vf>=0&&G.phase==='orders'?((G.seen&&G.seen[vf])||[]).filter(([h,f])=>!vis[h]&&f>=0&&G.players[f].alive).map(([c,f,n])=>({f,c,n,seen:true})):[];
   M.cells.forEach((c,i)=>{R.poly[i].style.fill=ownerFill(owner[i],c.c)});
   R.own.setAttribute('d',M.edges.filter(e=>e.a>=0&&owner[e.a]!==owner[e.b]).map(e=>e.d).join(''));
   R.paths.innerHTML='';R.fx.innerHTML='';
-  const plotting=!UI.rp&&G.phase!=='over'&&UI.as!=null&&G.players[UI.as]&&G.players[UI.as].uid===ME&&G.players[UI.as].alive;
-  let hd='',rd='';
-  if(plotting&&G.phase==='place'){
-    if(!G.submitted[UI.as])hd=regionsPath(M,homeHexes(G,UI.as));
-    armies=getPlace(UI.as).map(p=>({f:UI.as,c:p.c,n:p.n})).concat(armies.filter(a=>a.f<0));
-  }else if(plotting&&G.phase==='orders'){
-    const f=UI.as,col=pcol(f);
-    // rally paths: dashed, with a flag at the rally point
-    M.cells.forEach((c,i)=>{if(!c.city||G.owner[i]!==f)return;const p=UI.rally&&UI.rally.c===i?UI.rally.path:rallyOf(f,i);if(!p||p.length<2)return;
-      arrow(p,'#fff',R.paths,'rpath');const e=M.cells[p[p.length-1]];el('text',{x:e.x+4,y:e.y-5,class:'flag'},R.paths).textContent='🚩'});
-    if(UI.rally){const p=UI.rally.path,e=M.cells[p[p.length-1]];if(p.length<2)el('text',{x:e.x+4,y:e.y-5,class:'flag'},R.paths).textContent='🚩';
-      rd=regionsPath(M,M.cells.map((c,i)=>i).filter(i=>G.owner[i]===f&&!p.includes(i)))}
-    // origin tokens show what stays; ghosts at the end of each arrow show what's on the way
-    const sent={};getDraft(f).forEach(o=>{sent[o.from]=(sent[o.from]||0)+o.n});
-    const bwH=new Set(btWaiting(f).map(b=>b.h));armies=armies.map(a=>a.f===f?{...a,n:a.n-(sent[a.c]||0),wait:waitingAt(f,a.c)>0||bwH.has(a.c),sel:a.c===UI.sel,keep:true}:a);
-    getDraft(f).forEach(o=>{arrow([o.from,...o.path],col,R.paths);armies.push({f,c:o.path[o.path.length-1],n:o.n,ghost:true})});
-    armies=armies.filter(a=>a.n>0||a.sel);
-    if(UI.sel!=null&&canPlot()&&!UI.rally){const rr=reachFor(reachView(f),f,UI.sel,inBattle(f,UI.sel));rd=regionsPath(M,[...rr.dist.keys()].filter(h=>h!==UI.sel))}
+  const plotting=!rv&&G.phase!=='over'&&f!=null&&G.players[f]&&G.players[f].uid===ME&&G.players[f].alive;
+  let rd='';
+  drawArmies(gars);
+  drawFronts(fronts,vf!=null?vf:f,plotting?UI.fsel:null,plotting&&G.phase==='place');
+  if(plotting&&G.phase==='orders'){
+    const col=pcol(f),weak=weakAttacks(f);
+    getDraft(f).forEach(o=>{
+      if(o.k==='atk'||o.k==='adv'){const F=frontById(G,o.fr);if(!F)return;arrow([F_from(G,F,o.h),o.h],weak.has(o)?'#ffb03a':col,R.paths,o.k==='adv'?'adv':'')}
+      else if(o.k==='tf'){const A=frontById(G,o.from),B=frontById(G,o.to);if(!A||!B)return;const a=anchorOf(G,A),b=anchorOf(G,B);arrow([a,b],'#fff',R.paths,'rpath');
+        const c1=M.cells[a],c2=M.cells[b];el('text',{x:(c1.x+c2.x)/2,y:(c1.y+c2.y)/2-2,class:'qb'},R.fx).textContent='↔'+o.n}
+      else if(o.k==='ret'){const c=M.cells[o.h];el('text',{x:c.x+5,y:c.y-5,class:'flag'},R.fx).textContent='↩'}});
+    // regions you can attack or advance into: the selected front's, or every front's
+    if(canPlot()){const V=fogView(G,f),fs=UI.fsel!=null?[frontById(G,UI.fsel)].filter(Boolean):frontsOf(G,f),set=new Set();
+      fs.forEach(F=>F.foe.forEach(h=>{const k=targetKind(V,F,h);if(k==='atk'||k==='adv')set.add(h)}));rd=regionsPath(M,[...set])}
+    // cities: a flag shows they send MP somewhere other than their nearest front
   }
-  R.home.setAttribute('d',hd);R.reach.setAttribute('d',rd);
-  drawArmies(armies.concat(marks));
-  if(!rv&&G.phase==='orders'&&vf!=null&&vf>=0){const su=supplyNow(vf);if(su)su.forEach((k,h)=>{const c=M.cells[h];el('text',{x:c.x,y:c.y+8.4,class:'sup'},R.fx).textContent='🍂−'+ATTRITION[k]})}
-  // battles: ⚔ on regions with more than one side, and on borders where armies collided
-  const fs={};armies.forEach(a=>{if(a.ghost||a.n<=0)return;(fs[a.c]=fs[a.c]||new Set()).add(a.f)});
-  Object.entries(fs).forEach(([h,s])=>{if(s.size>1){const c=M.cells[h];el('text',{x:c.x,y:c.y-5.4,class:'clash'},R.fx).textContent='⚔'}});
-  links.forEach(([a,fa,b,fb])=>{if(armiesAt(G,a,fa)>0&&armiesAt(G,b,fb)>0){const A=M.cells[a],Bc=M.cells[b];el('text',{x:(A.x+Bc.x)/2,y:(A.y+Bc.y)/2+1.6,class:'clash'},R.fx).textContent='⚔'}});
+  R.home.setAttribute('d',plotting&&G.phase==='place'&&!G.submitted[f]?regionsPath(M,[...new Set(frontsOf(G,f).flatMap(F=>F.regs))]):'');
+  R.reach.setAttribute('d',rd);
+  if(UI.info!=null&&!rv){const c=M.cells[UI.info];el('path',{d:c.d,class:'selreg'},R.paths)}
+  bh.forEach(h=>drawBattle(h,!rv&&G.bt?G.bt[h]:null));
+  if(!rv&&f!=null&&G.phase==='orders'&&(UI.fsel!=null||UI.info!=null))drawSupply(f,UI.fsel!=null?frontById(G,UI.fsel):null,UI.fsel!=null?null:UI.info);
   if(rv){
-    (rv.fr.mv||[]).forEach(([a,b,f])=>{if(rv.sees(a)||rv.sees(b))arrow([a,b],pcol(f),R.paths)});
-    (rv.fr.cross||[]).filter(([a,fa,b])=>rv.sees(a)||rv.sees(b)).forEach(([a,fa,b,fb])=>{const A=M.cells[a],Bc=M.cells[b];el('text',{x:(A.x+Bc.x)/2,y:(A.y+Bc.y)/2+1.6,class:'clash'},R.fx).textContent='⚔'});
-    const k={};(rv.fr.hits||[]).concat(rv.fr.att||[],rv.fr.gone||[]).forEach(([h,f,n])=>{if(!rv.sees(h))return;const c=M.cells[h],j=k[h]=(k[h]||0)+1;el('text',{x:c.x+3.5,y:c.y-4-j*3.6,class:'loss',fill:pcol(f)},R.fx).textContent='−'+n});
-    (rv.fr.built||[]).forEach(([f,h,n])=>{if(rv.vis&&!rv.vis[h])return;const c=M.cells[h];el('text',{x:c.x,y:c.y-9.6,class:'qb'},R.fx).textContent='+'+n});
+    const fv=rv.fr,mine=g=>vf==null||g===vf;
+    (fv.ad||[]).forEach(([a,h,g])=>{if(rv.sees(h))arrow([a,h],pcol(g),R.paths,'adv')});
+    (fv.at||[]).forEach(([a,h,g])=>{if(rv.sees(h))arrow([a,h],pcol(g),R.paths)});
+    (fv.fall||[]).forEach(([a,h,g])=>{if(!rv.sees(h))return;arrow([a,h],pcol(g),R.paths);const c=M.cells[h];el('text',{x:c.x+4,y:c.y-5,class:'flag'},R.fx).textContent='💨'});
+    (fv.tf||[]).forEach(([a,b,g,n])=>{if(mine(g))arrow([a,b],'#fff',R.paths,'rpath')});
+    (fv.ret||[]).forEach(([h])=>{if(!rv.sees(h))return;const c=M.cells[h];el('text',{x:c.x+5,y:c.y-5,class:'flag'},R.fx).textContent='↩'});
+    (fv.pr||[]).forEach(([h,g,n])=>{if(!mine(g))return;const c=M.cells[h];el('text',{x:c.x,y:c.y-9.6,class:'qb'},R.fx).textContent='+'+n});
+    (fv.att||[]).forEach(([h,g,n])=>{if(!mine(g))return;const c=M.cells[h];el('text',{x:c.x+3.5,y:c.y-7.6,class:'loss',fill:pcol(g)},R.fx).textContent='−'+n});
   }
   renderTop();renderPanel();
 }
 function renderTop(){
   const t=G.phase==='over'?Math.min(G.turn-1,G.maxTurns):G.turn;
-  $('ti').innerHTML=G.phase==='place'?'<b>Placing armies</b>':`<b>Turn ${t}</b><span class="rd">of ${G.maxTurns}</span>${UI.rp?'<span class="me">REPLAY</span>':''}`;
+  $('ti').innerHTML=G.phase==='place'?'<b>Manning the fronts</b>':`<b>Turn ${t}</b><span class="rd">of ${G.maxTurns}</span>${UI.rp?'<span class="me">REPLAY</span>':''}`;
   $('scores').innerHTML=G.players.map((p,f)=>{
     const st=!p.alive?'☠':G.phase==='over'?'':p.ai?'🤖':!p.uid?'·':G.submitted[f]?'✓':'…';
     return`<span class="sc ${p.alive?'':'out'} ${f===UI.as?'as':''}"><i style="background:${pcol(f)}"></i>${esc(p.name.replace(' (CPU)',''))} <b>🏙${cityCount(G,f)}</b><em>${st}</em></span>`;
   }).join('');
 }
+const frontLbl=F=>`<span style="color:${pcol(F.f)}">${esc(frontName(G,F))}</span> front`;
+// what you know about a region, and (on your turn) what you can do there
 function infoHTML(){
-  const i=UI.info;if(i==null||!G)return'';const c=G.map.cells[i];
-  const vis=visNow(),vf=viewer(),hid=vis&&!vis[i];
-  const fogNote=hid?(()=>{const m=vf>=0&&G.phase==='orders'?((G.seen&&G.seen[vf])||[]).filter(([h,f])=>h===i&&f>=0&&G.players[f].alive):[];
-    return'<br><span class="rd">🌫 Out of sight'+(m.length?' · last seen here: '+esc(m.map(([h,f,n])=>`${G.players[f].name} ~${n} MP`).join(', '))+' (they may have moved)':'')+'</span>'})():'';
-  const supLine=(()=>{if(!G.supply||vf==null||vf<0||G.phase!=='orders'||!armiesAt(G,i,vf))return'';const su=supplyNow(vf);if(!su)return'';const k=su.get(i)||0;
-    return'<br>'+(k===0?'<span class="rd">✓ In supply</span>':`<span style="color:#ffb03a">⚠ Cut off from all your cities: −${ATTRITION[1]} MP at the end of the turn</span>`)})();
-  const armyList=()=>G.st.filter(a=>a.c===i&&(!vis||a.f===vf||a.f<0||vis[i])).map(a=>`${a.f<0?'Neutral garrison':G.players[a.f].name}: ${a.n} MP`);
-  const k=G.map.countries[c.c],o=G.owner[i],tags=[];
+  const i=UI.info;if(i==null||!G)return'';const c=G.map.cells[i],M=G.map;
+  const vis=visNow(),vf=viewer(),f=UI.as,hid=vis&&!vis[i];
+  const k=M.countries[c.c],o=G.owner[i],tags=[];
   if(c.city){const p=cityProd(G,i)||PROD[c.city.size];tags.push(`${CITY_WORD[c.city.size]} <b>${esc(c.city.name)}</b> · makes ${p} MP a turn${o>=0&&p>PROD[c.city.size]?' (province bonus)':''}`)}
-  const us=armyList(),f=UI.as;
-  let rally='';
-  if(c.city&&f!=null&&o===f&&G.phase==='orders'&&G.players[f].uid===ME){
-    const p=rallyOf(f,i),tr=(G.tr||[]).filter(t=>t.k===i&&t.f===f),stuck=tr.some(t=>t.wait);
-    rally=`<br>🚩 ${p?`Rally point: <b>${esc(cname(G,p[p.length-1]))}</b> (${p.length-1} region${p.length>2?'s':''} away)${stuck?' · <span style="color:#ffb03a">⚠ path blocked, new MP are waiting</span>':''}`:'No rally point: new MP stay in the city'}
-      ${canPlot()&&!UI.rally?`<div class="row" style="margin-top:6px"><button class="chip" data-act="rally" data-c="${i}">🚩 ${p?'Change':'Set'} rally point</button>${p?`<button class="chip" data-act="rallyDel" data-c="${i}">Remove</button>`:''}</div>`:''}`;
-  }
+  const gar=armiesAt(G,i,-1);if(gar)tags.push(`Neutral garrison: <b>${gar} MP</b>`);
+  else if(o<0)tags.push('Empty: any front next to it can advance in');
   const b=btOf(G,i),bline=b&&(!vis||vis[i]||b.fs.includes(vf))?`<br>⚔ Battle: ${b.fs.map(x=>`<span style="color:${sideCol(x)}">${esc(PN(G,x))}</span> morale ${Math.round(b.G.sides[b.fs.indexOf(x)].morale)}`).join(' v ')} · ${b.G.blitzNext?'Blitzkrieg':'round '+(b.G.round+1)} next <button class="chip" data-act="battle" data-h="${i}">Open battle</button>`:'';
-  return`<div class="info"><b>${esc(c.name)}</b> <span class="rd">· ${esc(k.name)}</span> · ${o>=0?`held by <span style="color:${pcol(o)}">${esc(G.players[o].name)}</span>`:'<span style="color:#b9b3a3">neutral</span>'}${tags.length?'<br>'+tags.join(' · '):''}${us.length?'<br>'+esc(us.join(', ')):''}${bline}${supLine}${fogNote}${rally}</div>`;
+  // fronts this region is on, or faces
+  const fr=(G.fr||[]).filter(F=>frontSeen(F,vf,vis)&&(F.regs.includes(i)||F.foe.includes(i)));
+  const fl=fr.length?'<br>'+fr.map(F=>`<button class="chip" ${F.f===f?`data-act="front" data-fr="${F.id}"`:'disabled'}>${esc(PN(G,F.f).replace(' (CPU)',''))}: ${frontLbl(F)} ${Math.floor(F.n)} MP</button>`).join(' '):'';
+  let acts='';
+  if(canPlot()&&G.phase==='orders'&&f!=null){
+    const ex=orderAt(f,i);
+    if(ex){acts=`<div class="row" style="margin-top:6px"><span class="sub" style="flex:1;margin:0">${ex.k==='atk'?'⚔ Attack':'➜ Advance'} ordered from the ${frontById(G,ex.fr)?frontLbl(frontById(G,ex.fr)):'front'}</span><button class="chip" data-act="delord" data-k="${getDraft(f).indexOf(ex)}">✕ Cancel</button></div>`}
+    else{const A=actsAt(f,i);
+      if(A.some(x=>x.kind==='busy'))acts=`<div class="sub">Two sides are already fighting here, so nobody else can attack it.</div>`;
+      else if(A.length)acts=`<div class="row" style="margin-top:6px">${A.map(({F,kind})=>kind==='adv'
+        ?`<button class="chip" data-act="adv" data-fr="${F.id}" data-h="${i}">➜ Advance from ${esc(frontName(G,F))}</button>`
+        :`<button class="chip" data-act="atk" data-fr="${F.id}" data-h="${i}" ${freeOf(f,F)<MIN_ATTACK?'disabled':''}>⚔ Attack from ${esc(frontName(G,F))} (${freeOf(f,F)} MP)</button>`).join('')}</div>`+
+        (A.some(x=>x.kind==='atk'&&freeOf(f,x.F)<MIN_ATTACK)?`<div class="sub">An attack takes ${MIN_ATTACK} MP in the front's pool.</div>`:'');
+    }
+    if(c.city&&o===f){const sp=splitOf(f,i).filter(x=>x.p>0);
+      acts+=`<div class="sub" style="margin-top:6px">🏭 Sends its MP to: ${sp.map(x=>`${esc(frontName(G,x.F))} ${x.p}% (${Math.round(x.k*100)}% arrives)`).join(', ')||'nowhere'}</div><div class="row" style="margin-top:4px"><button class="chip" data-act="city" data-c="${i}">🏭 Change where its MP go</button></div>`}
+  }else if(c.city&&o===vf&&vf!=null&&vf>=0){const sp=splitOf(vf,i).filter(x=>x.p>0);acts=`<div class="sub">🏭 Sends its MP to: ${sp.map(x=>`${esc(frontName(G,x.F))} ${x.p}%`).join(', ')}</div>`}
+  return`<div class="info"><b>${esc(c.name)}</b> <span class="rd">· ${esc(k.name)}</span> · ${o>=0?`held by <span style="color:${pcol(o)}">${esc(G.players[o].name)}</span>`:'<span style="color:#b9b3a3">neutral</span>'}${tags.length?'<br>'+tags.join(' · '):''}${bline}${fl}${hid?'<br><span class="rd">🌫 Out of sight</span>':''}${acts}</div>`;
+}
+// the selected front: its pool, what it gets each turn, its battles, transfer button
+function frontHTML(){
+  const f=UI.as,F=frontById(G,UI.fsel);if(!F||F.f!==f){UI.fsel=null;return''}
+  const inc=incomeOf(f,F.id),bs=myBattles(f).filter(b=>btFront(G,b,b.fs.indexOf(f))===F),out=tfOut(f,F.id);
+  const cut=!F.regs.some(r=>ownDistFrom(G,f,G.map.cells.map((c,i)=>c.city&&G.owner[i]===f?i:-1).filter(i=>i>=0)).has(r));
+  const foe=F.k>=0?(G.fr||[]).filter(E=>E.f===F.k&&E.k===f&&E.regs.some(r=>F.foe.includes(r))):[];
+  const feeds=[];G.map.cells.forEach((c,i)=>{if(!c.city||G.owner[i]!==f)return;const x=splitOf(f,i).find(x=>x.F===F&&x.p>0);if(x)feeds.push({i,x,n:r1(cityProd(G,i)*x.p/100*x.k)})});
+  feeds.sort((a,b)=>b.n-a.n);
+  const fed=feeds.length?`<div class="fed"><span class="rd">Fed by</span>${feeds.map(({i,x,n})=>`<button class="chip" ${canPlot()?`data-act="city" data-c="${i}"`:'disabled'}>🏭 ${esc(G.map.cells[i].city.name)} <span class="rd">${x.p}% · ${x.d} region${x.d===1?'':'s'}</span> <b>+${n}</b></button>`).join('')}</div>`:'<br><span class="rd">No city sends MP here yet: tap a city to send some.</span>';
+  return`<div class="info"><b>${frontLbl(F)}</b> · <b>${Math.floor(F.n)} MP</b>${out?` <span class="rd">(${out} leaving)</span>`:''}<br>
+    <span class="rd">${F.regs.length} region${F.regs.length>1?'s':''} on it: ${F.regs.map(r=>esc(cname(G,r))).join(', ')}</span><br>
+    🏭 +${Math.round(inc)} MP a turn from your cities${bs.length?` · ⚔ ${bs.length} battle${bs.length>1?'s':''}: ${bs.map(b=>esc(cname(G,b.h))).join(', ')}`:''}${fed}
+    ${foe.length?`<br>Facing: ${foe.map(E=>`<span style="color:${pcol(E.f)}">${esc(PN(G,E.f))}</span> ${Math.floor(E.n)} MP`).join(', ')}`:''}
+    ${cut?`<br><span style="color:#ffb03a">⚠ None of your cities can reach this front: it loses ${POCKET_LOSS} MP a turn</span>`:''}
+    ${canPlot()?`<div class="row" style="margin-top:6px"><button class="chip" data-act="tf" data-fr="${F.id}" ${freeOf(f,F)>0&&frontsOf(G,f).length>1?'':'disabled'}>↔ Transfer MP to another front</button></div>`:''}</div>`;
 }
 function prodHTML(f){
   const n=prodOf(G,f),k=G.map.cells.filter((c,i)=>c.city&&G.owner[i]===f).length;
-  return`<div class="cash">🏭 <b>+${n} MP</b><span class="rd">a turn from ${k} cit${k>1?'ies':'y'}</span>${G.phase==='orders'?`<button class="chip" data-act="cities">🏙 Cities</button>`:''}</div>`;
+  let arr=0;frontsOf(G,f).forEach(F=>arr+=incomeOf(f,F.id));
+  return`<div class="cash">🏭 <b>+${n} MP</b><span class="rd">a turn from ${k} cit${k>1?'ies':'y'}, ${Math.round(arr)} reach the fronts</span>${G.phase==='orders'?`<button class="chip" data-act="cities">🏙 Cities</button>`:''}</div>`;
+}
+function frontsRow(f,place){
+  const fs=frontsOf(G,f).slice().sort((a,b)=>(b.k>=0)-(a.k>=0)||b.n-a.n);
+  if(place)return`<div class="flist">${fs.map(F=>`<div class="frow"><span>${frontLbl(F)}</span><button class="chip" data-act="pl" data-fr="${F.id}" data-d="-1" ${placedOn(f,F.id)?'':'disabled'}>−</button><b>${placedOn(f,F.id)}</b><button class="chip" data-act="pl" data-fr="${F.id}" data-d="1" ${placed(f)<START_MP?'':'disabled'}>+${PLACE_STEP}</button></div>`).join('')}</div>`;
+  return`<div class="row fchips" style="margin-top:6px"><span class="lbl">Fronts</span>${fs.map(F=>`<button class="chip ${UI.fsel===F.id?'on':''} ${F.k>=0&&F.n<MIN_ATTACK?'lowc':''}" data-act="front" data-fr="${F.id}"><i class="sw" style="background:${F.k>=0?pcol(F.k):'#9a9484'}"></i>${esc(frontName(G,F))} <b>${Math.floor(F.n)}</b></button>`).join('')}</div>`;
 }
 function renderPanel(){
   let h='';
@@ -2324,42 +2441,37 @@ function renderPanel(){
     ${infoHTML()}<div class="row">${G.replay?'<button data-act="replay">Watch last turn</button>':''}<button data-act="menu">Log</button><button class="primary" data-act="openSetup">New game</button></div>`;
   }else if(UI.as==null){
     const wait=G.players.map((p,f)=>p.alive&&!G.submitted[f]?f:-1).filter(f=>f>=0);
-    h=`<div class="msg">${G.phase==='place'?'Placing armies':'Turn '+G.turn} — waiting for ${wait.map(f=>`<b style="color:${pcol(f)}">${esc(G.players[f].name)}</b>`).join(', ')}</div>${infoHTML()}
+    h=`<div class="msg">${G.phase==='place'?'Manning the fronts':'Turn '+G.turn} — waiting for ${wait.map(f=>`<b style="color:${pcol(f)}">${esc(G.players[f].name)}</b>`).join(', ')}</div>${infoHTML()}
     <div class="row"><button data-act="share">Invite link</button>${G.replay?'<button data-act="replay">Watch last turn</button>':''}</div>
-    ${viewer()===-1?'<div class="sub">🌫 Fog of war: armies stay hidden until you take a seat.</div>':''}
+    ${viewer()===-1?'<div class="sub">🌫 Fog of war: fronts stay hidden until you take a seat.</div>':''}
     ${mySeats().length?'':'<div class="row"><button class="primary" data-act="seats">Pick a seat</button></div>'}`;
   }else{
     const f=UI.as,mine=mySeats().filter(x=>G.players[x].alive);
     const asRow=mine.length>1?`<div class="row" style="margin-top:0"><span class="lbl">Orders for</span>${mine.map(x=>`<button class="chip ${x===f?'on':''}" data-act="as" data-f="${x}"><i class="sw" style="background:${pcol(x)}"></i>${esc(G.players[x].name)}${G.submitted[x]?' ✓':''}</button>`).join('')}</div>`:'';
     if(G.submitted[f]){
       const wait=G.players.map((p,k)=>p.alive&&!G.submitted[k]?k:-1).filter(k=>k>=0);
-      h=`${asRow}<div class="msg">✓ ${G.phase==='place'?'Armies placed.':`Orders in for turn ${G.turn}.`}</div>
+      h=`${asRow}<div class="msg">✓ ${G.phase==='place'?'Fronts manned.':`Orders in for turn ${G.turn}.`}</div>
       <div class="sub">Waiting for ${wait.map(k=>`<b style="color:${pcol(k)}">${esc(G.players[k].name)}</b>${G.players[k].uid?'':' (seat not taken)'}`).join(', ')}. The turn plays out as soon as everyone has submitted.${wait.some(k=>!G.players[k].uid)?' To test on your own, open ☰ Menu → <b>Computer plays open seats</b>.':''}</div>${infoHTML()}
       <div class="row"><button data-act="edit" ${UI.busy?'disabled':''}>Edit my ${G.phase==='place'?'placement':'orders'}</button>${G.replay?'<button data-act="replay">Watch last turn</button>':''}</div>`;
     }else if(G.phase==='place'){
-      const n=placed(f),homes=G.map.factions[f].homes.map(k=>esc(G.map.countries[k].name)).join(', ');
-      h=`${asRow}<div class="msg sm">Place your <b>${START_MP} MP</b> in your home provinces (${homes}), outlined in gold. Each tap on a region adds ${PLACE_STEP} MP there.</div>
-      <div class="sub"><b>${START_MP-n} MP</b> left to place. Any you don't place go on your ★ capital.</div>${infoHTML()}
-      <div class="row"><button data-act="undo" ${n?'':'disabled'}>↶ Undo</button><button data-act="clear" ${n?'':'disabled'}>Clear</button><button class="primary" data-act="submit" ${UI.busy?'disabled':''}>${n<START_MP?`Submit (${START_MP-n} to capital)`:'Submit'}</button></div>`;
-    }else if(UI.rally){
-      const p=UI.rally.path,c=UI.rally.c;
-      h=`${asRow}<div class="msg sm">🚩 Rally point for <b>${esc(cname(G,c))}</b>: tap your regions to draw the path new MP will walk, one region a turn. Tap a region already on the path to cut it back there.</div>
-      <div class="sub">${p.length>1?`Path: ${p.map(h=>esc(cname(G,h))).join(' → ')}`:'No path yet: new MP stay in the city.'} New MP never attack: if an enemy gets in the way, they wait in the last safe region.</div>
-      <div class="row"><button data-act="rallyCancel">Cancel</button><button data-act="rallyBack" ${p.length>1?'':'disabled'}>↶ Back</button>${rallyOf(f,c)?'<button data-act="rallyDel">Remove</button>':''}<button class="primary" data-act="rallySave">Save</button></div>`;
+      const n=placed(f);
+      h=`${asRow}<div class="msg sm">Put your <b>${START_MP} MP</b> on your fronts, ${PLACE_STEP} at a time. Each front is your border with one neighbour: a neutral province, or later another nation.</div>
+      ${frontsRow(f,true)}
+      <div class="sub"><b>${START_MP-n} MP</b> left to place. Any you don't place are split evenly between your fronts.</div>${infoHTML()}
+      <div class="row"><button data-act="undo" ${n?'':'disabled'}>↶ Undo</button><button data-act="clear" ${n?'':'disabled'}>Clear</button><button class="primary" data-act="submit" ${UI.busy?'disabled':''}>Submit</button></div>`;
     }else{
-      const d=getDraft(f),W=waitingTotal(f),sel=UI.sel,max=sel!=null?canSend(f,sel):0,ret=sel!=null&&inBattle(f,sel);
-      const msg=sel!=null?(ret?`<b>${armiesAt(G,sel,f)} MP</b> in battle at ${esc(cname(G,sel))}. To <b>retreat</b>, tap a highlighted region: they all leave together, taking home the reserve plus the field × morale. Otherwise they hold and keep fighting.`
-          :`Moving from <b>${esc(cname(G,sel))}</b>: tap a highlighted region. Armies move 1 region a turn.`)
-        :`Turn ${G.turn}: tap an army with a gold outline to move it, or use <b>Next ▶</b>. Armies without orders stay put.`;
-      const split=sel!=null&&max>1&&!ret?`<div class="split"><span class="lbl">Send</span><button data-act="less" ${UI.cnt>1?'':'disabled'}>−</button><b>${UI.cnt} of ${max} MP</b><button data-act="more" ${UI.cnt<max?'':'disabled'}>+</button><button data-act="half">½</button><button data-act="all" ${UI.cnt<max?'':'disabled'}>All</button></div>`:'';
-      const weak=weakTargets(reachView(f),f,d);
-      const list=d.length?`<div class="olist">${d.map((o,k)=>`<span${!o.r&&weak.has(o.path[o.path.length-1])?' class="weak" title="Under '+MIN_ATTACK+' MP: they will stay put"':''}>${o.r?'↩ ':!o.r&&weak.has(o.path[o.path.length-1])?'⚠ ':''}${o.n} → ${esc(cname(G,o.path[o.path.length-1]))}<button data-act="delord" data-k="${k}" aria-label="Remove">✕</button></span>`).join('')}</div>`:'';
-      const bl=myBattles(f),BW=btWaiting(f).length,btRow=bl.length?`<div class="row" style="margin-top:6px"><span class="lbl">Battles</span>${bl.map(b=>{const n=b.t0<G.turn?btNeed(f,b):0;return`<button class="chip" data-act="battle" data-h="${b.h}">⚔ ${esc(cname(G,b.h))} ${btRetreat(f,b.h)?'↩ retreat':b.t0>=G.turn?'<span class="rd">starts</span>':n>0?`<span class="bwarn">place ${n}</span>`:'✓'}</button>`}).join('')}</div>`:'';
-      h=`${asRow}<div class="msg sm">${msg}</div>${split}
-      ${prodHTML(f)}${btRow}
-      <div class="row" style="margin-top:6px"><span class="sub" style="flex:1;margin:0">${W?`<b>${W} MP</b> waiting for orders`:'All armies have orders'}${BW?` · <span class="bwarn">${BW} battle${BW>1?'s':''} need${BW>1?'':'s'} units</span>`:''}</span><button class="chip" data-act="next" ${W||BW?'':'disabled'}>Next ▶</button></div>
-      ${list}${weak.size?`<div class="sub warn">⚠ Under ${MIN_ATTACK} MP heading into ${[...weak.keys()].map(h=>esc(cname(G,h))).join(', ')}: they'll stay put unless you send more.</div>`:''}${infoHTML()}
-      <div class="row">${sel!=null?'<button data-act="done">Done</button>':''}<button data-act="undo" ${d.length?'':'disabled'}>↶ Undo</button><button data-act="clear" ${d.length?'':'disabled'}>Clear</button><button class="primary" data-act="submit" ${UI.busy?'disabled':''}>${W?`Submit (${W} MP not moving)`:BW?'Submit (computer places the rest)':'Submit orders'}</button></div>`;
+      const d=getDraft(f),weak=weakAttacks(f),BW=btWaiting(f).length;
+      const nm=o=>o.k==='atk'?`⚔ ${esc(cname(G,o.h))}`:o.k==='adv'?`➜ ${esc(cname(G,o.h))}`:o.k==='ret'?`↩ retreat from ${esc(cname(G,o.h))}`
+        :`↔ ${o.n} MP to ${frontById(G,o.to)?esc(frontName(G,frontById(G,o.to))):'a front'}`;
+      const list=d.length?`<div class="olist">${d.map((o,k)=>`<span${weak.has(o)?' class="weak"':''}>${weak.has(o)?'⚠ ':''}${nm(o)}<button data-act="delord" data-k="${k}" aria-label="Remove">✕</button></span>`).join('')}</div>`:'';
+      const ch=Object.keys(getAsg(f)).length;
+      const bl=myBattles(f),btRow=bl.length?`<div class="row" style="margin-top:6px"><span class="lbl">Battles</span>${bl.map(b=>{const n=b.t0<G.turn?btNeed(f,b):0;return`<button class="chip" data-act="battle" data-h="${b.h}">⚔ ${esc(cname(G,b.h))} ${btRetreat(f,b.h)?'↩ retreat':b.t0>=G.turn?'<span class="rd">starts</span>':n>0?`<span class="bwarn">place ${n}</span>`:'✓'}</button>`}).join('')}</div>`:'';
+      const msg=UI.fsel!=null||UI.info!=null?'':`<div class="msg sm">Turn ${G.turn}: tap a highlighted region to <b>attack</b> it or <b>advance</b> into it from one of your fronts. Tap one of your cities to choose which fronts its MP go to.</div>`;
+      h=`${asRow}${msg}${UI.fsel!=null?frontHTML():''}${infoHTML()}
+      ${prodHTML(f)}${frontsRow(f,false)}${btRow}
+      ${BW?`<div class="row" style="margin-top:6px"><span class="sub" style="flex:1;margin:0"><span class="bwarn">${BW} battle${BW>1?'s':''} need${BW>1?'':'s'} units</span></span><button class="chip" data-act="next">Next ▶</button></div>`:''}
+      ${list}${ch?`<div class="sub">🏭 ${ch} cit${ch>1?'ies':'y'} will change where their MP go.</div>`:''}${weak.size?`<div class="sub warn">⚠ Each new attack takes ${MIN_ATTACK} MP in its front's pool (2 attacks from one front take ${MIN_ATTACK*2}): the attacks marked ⚠ won't start.</div>`:''}
+      <div class="row">${UI.fsel!=null||UI.info!=null?'<button data-act="done">Done</button>':''}<button data-act="undo" ${d.length?'':'disabled'}>↶ Undo</button><button data-act="clear" ${d.length?'':'disabled'}>Clear</button><button class="primary" data-act="submit" ${UI.busy?'disabled':''}>${BW?'Submit (computer places the rest)':'Submit orders'}</button></div>`;
     }
   }
   $('panel').innerHTML=h;
@@ -2378,13 +2490,48 @@ function openReplayPrompt(){
 function openCities(){
   const f=UI.as,M=G.map,edit=canPlot();
   const rows=M.cells.map((c,i)=>i).filter(i=>M.cells[i].city&&G.owner[i]===f).sort((a,b)=>cityProd(G,b)-cityProd(G,a)).map(i=>{
-    const c=M.cells[i],p=rallyOf(f,i),bat=inBattle(f,i),stuck=(G.tr||[]).some(t=>t.k===i&&t.f===f&&t.wait);
+    const c=M.cells[i],bat=!!btOf(G,i),sp=splitOf(f,i).filter(x=>x.p>0),p=cityProd(G,i);
+    const arr=sp.reduce((s,x)=>s+p*x.p/100*x.k,0);
     return`<div class="brow ${bat?'off':''}"><span><b>${c.city.size==='c'?'★ ':''}${esc(c.city.name)}</b> <small>· ${esc(M.countries[c.c].name)}</small><br>
-      <small>${bat?'<span class="warn">⚔ Battle here: makes nothing while it lasts</span>':`+${cityProd(G,i)} MP a turn`} · ${p?`🚩 to ${esc(cname(G,p[p.length-1]))}${stuck?' <span class="warn">(blocked)</span>':''}`:'no rally point'}</small></span>
-      <button class="chip" data-act="goto" data-c="${i}">Show</button>${edit?`<button class="chip" data-act="rally" data-c="${i}" onclick="hideOverlay()">🚩</button>`:''}</div>`}).join('');
+      <small>${bat?'<span class="warn">⚔ Battle here: makes nothing while it lasts</span>':`+${p} MP a turn, ${Math.round(arr)} arrive`} · ${sp.map(x=>`${esc(frontName(G,x.F))} ${x.p}%`).join(', ')}${getAsg(f)[i]?' <span class="rd">(changed)</span>':''}</small></span>
+      <button class="chip" data-act="goto" data-c="${i}">Show</button>${edit?`<button class="chip" data-act="city" data-c="${i}">🏭</button>`:''}</div>`}).join('');
   showOverlay(`<div class="sheet"><div class="sh-h"><h2>🏙 Your cities</h2><button class="ghost" data-act="closeOv">✕</button></div>
-  <p class="sub">Every city makes MP at the end of each turn: small cities ${PROD.s}, large cities ${PROD.l}, your ★ capital ${PROD.c}. Hold every region of a province and its cities make 50% more. A city in a battle makes nothing that turn. With a 🚩 rally point, new MP walk the path you drew, one region a turn.</p>
+  <p class="sub">Every city makes MP at the end of each turn: small cities ${PROD.s}, large cities ${PROD.l}, your ★ capital ${PROD.c}; hold a whole province and its cities make 50% more. The MP go straight to the fronts you choose, losing ${Math.round(FALLOFF*100)}% for each region they cross on the way (never more than ${Math.round((1-FALLOFF_MIN)*100)}%). A city in a battle makes nothing that turn.</p>
   ${rows}<div class="row"><button class="primary" data-act="closeOv">Done</button></div></div>`,'','cities');
+}
+// one city: how its MP are split between the fronts it can reach (in steps of 10%)
+function openCity(c){
+  const f=UI.as;if(G.owner[c]!==f)return;
+  const sp=splitOf(f,c),s={};sp.forEach(x=>s[x.F.id]=x.p);
+  if(!sp.length){toast("This city can't reach any of your fronts");return}
+  if(Object.values(s).reduce((a,b)=>a+b,0)!==100){sp.forEach(x=>s[x.F.id]=0);s[sp[0].F.id]=100}
+  UI.cs={c,s,ids:sp.map(x=>x.F.id)};renderCity();
+}
+function renderCity(){
+  const f=UI.as,{c,s}=UI.cs,cell=G.map.cells[c],p=cityProd(G,c),edit=canPlot();
+  const sp=cityFronts(G,c);let arr=0;
+  const rows=sp.map(x=>{const v=s[x.F.id]||0;arr+=p*v/100*x.k;
+    return`<div class="frow"><span>${frontLbl(x.F)}<br><small class="rd">${x.d} region${x.d===1?'':'s'} away · ${Math.round(x.k*100)}% arrives${v?` · +${r1(p*v/100*x.k)} MP a turn`:''}</small></span>
+    ${edit?`<button class="chip" data-act="cityPick" data-fr="${x.F.id}" data-d="-1" ${v?'':'disabled'}>−</button>`:''}<b>${v}%</b>${edit?`<button class="chip" data-act="cityPick" data-fr="${x.F.id}" data-d="1" ${v<100?'':'disabled'}>+</button><button class="chip" data-act="cityPick" data-fr="${x.F.id}" data-d="100" ${v<100?'':'disabled'}>All</button>`:''}</div>`}).join('');
+  showOverlay(`<div class="sheet"><div class="sh-h"><h2>🏭 ${esc(cell.city.name)}</h2><button class="ghost" data-act="cityClose">✕</button></div>
+  <p class="sub">Makes <b>${p} MP</b> a turn. Choose which fronts they go to: they lose ${Math.round(FALLOFF*100)}% for each region crossed (never more than ${Math.round((1-FALLOFF_MIN)*100)}%). <b>+</b> takes 10% from the front getting the most.</p>
+  <div class="flist">${rows}</div>
+  <div class="sub">About <b>${Math.round(arr)} MP</b> a turn reach the fronts.</div>
+  <div class="row"><button data-act="cityClose">Cancel</button>${edit?'<button class="primary" data-act="citySave">Save</button>':''}</div></div>`,'','city');
+}
+// moving MP from one front to another: they arrive at the end of the turn, losing 10% a region
+function openTransfer(id){
+  const f=UI.as,F=frontById(G,id);if(!F)return;const max=freeOf(f,F);if(max<=0)return;
+  UI.tf={fr:id,max,n:Math.min(max,Math.max(10,Math.round(max/20)*10))};renderTransfer();
+}
+function renderTransfer(){
+  const f=UI.as,F=frontById(G,UI.tf.fr),t=UI.tf;if(!F){UI.tf=null;hideOverlay();return}
+  const dest=frontsOf(G,f).filter(X=>X!==F).map(X=>({X,d:frontGap(G,F,X)})).filter(x=>x.d!=null).sort((a,b)=>a.d-b.d);
+  showOverlay(`<div class="sheet"><div class="sh-h"><h2>↔ Transfer from the ${esc(frontName(G,F))} front</h2><button class="ghost" data-act="tfClose">✕</button></div>
+  <p class="sub">The MP leave at the start of the turn (so they can't defend this front) and arrive at the end of it, losing ${Math.round(FALLOFF*100)}% for each region crossed.</p>
+  <div class="split"><span class="lbl">Send</span><button data-act="tfAmt" data-v="-10" ${t.n>10?'':'disabled'}>−</button><b>${t.n} of ${t.max} MP</b><button data-act="tfAmt" data-v="10" ${t.n<t.max?'':'disabled'}>+</button><button data-act="tfAmt" data-v="half">½</button><button data-act="tfAmt" data-v="all">All</button></div>
+  <div class="flist">${dest.map(({X,d})=>`<div class="frow"><span>To the ${frontLbl(X)} (${Math.floor(X.n)} MP)<br><small class="rd">${d} region${d===1?'':'s'} · ${Math.round(t.n*fallK(d))} arrive</small></span><button class="chip" data-act="tfTo" data-fr="${X.id}">Send</button></div>`).join('')||'<p class="sub">No other front can be reached through your land.</p>'}</div>
+  <div class="row"><button data-act="tfClose">Cancel</button></div></div>`,'','transfer');
 }
 function openMenu(){
   const fv=viewer(),ac=i=>fv!=null&&i!==fv?'?':armyCount(G,i);
@@ -2398,19 +2545,19 @@ function openMenu(){
   <div class="row"><button data-act="share">Invite link</button>${open||!mySeats().length?'<button data-act="seats">Pick a seat</button>':''}</div>
   ${open&&G.phase!=='over'?'<div class="row"><button data-act="cpuSeats">🤖 Computer plays open seats</button></div>':''}
   <h3>How it works</h3>
-  <p class="sub"><b>MP:</b> armies are counted in MP (manpower). Every army can move every turn, but only ${MOVE} region, even through your own land. Tap an army, choose how many MP to send, then tap where they go. Lines of white dots across the sea are sea links: they work like a border.</p>
-  <p class="sub"><b>Attacking needs ${MIN_ATTACK} MP:</b> to move into a region that has another side's armies (a neutral garrison too), at least ${MIN_ATTACK} MP must arrive there in the same turn (groups from different regions add up). Smaller groups stay where they are. Empty regions can be entered with any number, and joining your own armies already fighting is always allowed.</p>
-  <p class="sub"><b>Auto-retreat:</b> when a battle starts, a side with under ${MIN_ATTACK} MP there doesn't fight: it pulls back 1 region into your own land, or is lost if it has nowhere to go. Once a battle is going, nobody pulls back automatically. Neutral garrisons and the defenders of a ★ capital always fight.</p>
-  <p class="sub"><b>Cities:</b> every city makes MP at the end of each turn: small cities ${PROD.s}, large cities ${PROD.l}, a ★ capital ${PROD.c}. Hold every region of a province and its cities make 50% more. A city in a battle makes nothing that turn. Tap one of your cities to set a 🚩 <b>rally point</b>: new MP then walk the path you drew, one region a turn. They never attack; if an enemy gets in the way they wait in the last safe region.</p>
-  <p class="sub"><b>Neutral cities</b> start with a garrison that defends but never moves: ${GARRISON.s[0]}–${GARRISON.s[1]} MP in a small city, ${GARRISON.l[0]}–${GARRISON.l[1]} in a large one, more the further the city is from every faction's home. Tap a city to see its garrison. Other neutral land is empty.</p>
-  <p class="sub"><b>Battles:</b> armies that end up in the same region as an enemy start a battle. Only two sides fight in a region: a third side can't move in while they fight. Each turn the battle fights <b>one round</b> on a battlefield: tap ⚔ in the orders panel (or Open battle on the region) to place units from your MP. You must place at least ${BS.minPlacePct}% of your armies' MP each round (the game tops it up if you don't); there is no maximum. Units stay on the field for later rounds, and you can add more or buy upgrades. Armies moving into the region join your reserve.</p>
-  <p class="sub"><b>Morale:</b> each side starts a battle with ${BS.moraleStart} morale. Each round puts some at stake (${BS.stakeBase}+${BS.stakePerRound}×round: ${AB.stakeFor(BS,1)}, ${AB.stakeFor(BS,2)}, ${AB.stakeFor(BS,3)}…), split by how much of its field each side lost. At 0 morale a side's armies break: the winner keeps the region. Both sides keep their reserve plus the MP they placed times their morale left (so the loser takes home only its reserve). If both reach 0 together, one last <b>Blitzkrieg</b> round decides it. Instead of fighting, you can <b>retreat</b> 1 region with the reserve plus your field times your morale.</p>
-  <p class="sub"><b>Crossing paths:</b> when armies of two factions move into each other's regions at the same time, the smaller group is turned back and the bigger carries on.</p>
-  ${G.fog?`<p class="sub"><b>Fog of war:</b> you see the regions you own, every region next to them, and the regions next to your armies. Regions out of sight are shaded darker; who owns them is still shown, but enemy armies there are hidden. If you lose sight of enemy armies, a faded <b>~</b> marker shows where you last saw them, for one turn.</p>`:''}
-  ${G.supply?`<p class="sub"><b>Supply:</b> at the end of each turn, armies must be able to trace a path through your own regions (with no enemy armies in the way) to a city you hold. Cut off from every city: −${ATTRITION[1]} MP a turn. Armies that will suffer show an orange 🍂 mark.</p>`:''}
-  <p class="sub"><b>Winning:</b> a region with only your armies in it becomes yours. Lose your ★ capital and you're out. After turn ${MAX_TURNS}, whoever holds the most cities wins.</p>
+  <p class="sub"><b>Fronts:</b> there are no armies to move. Your border with each neighbour (another nation, or one neutral province) along one stretch of land is a <b>front</b>, drawn as a thick line in your colour with its MP on it. All your MP are in your fronts' pools. Fronts are redrawn by themselves as land changes hands: a new front starts with 0 MP, fronts that join up add their MP together, a front that splits shares its MP out by length, and a front that's gone hands its MP to the front that took over its land. Lines of white dots across the sea are sea links: they work like a border.</p>
+  <p class="sub"><b>Cities:</b> every city makes MP at the end of each turn: small cities ${PROD.s}, large cities ${PROD.l}, a ★ capital ${PROD.c}. Hold every region of a province and its cities make 50% more. A city in a battle makes nothing that turn. The MP go straight to the fronts you choose (tap a city, or 🏙 Cities), split in steps of 10%, and lose ${Math.round(FALLOFF*100)}% for every region they cross on the way through your land (never more than ${Math.round((1-FALLOFF_MIN)*100)}%). New and captured cities send everything to their nearest front.</p>
+  <p class="sub"><b>Attacking:</b> tap a region next to one of your fronts and choose ⚔ Attack. Each new attack needs ${MIN_ATTACK} MP in that front's pool (two attacks from one front need ${MIN_ATTACK*2}, and so on). If the defending front has under ${MIN_ATTACK} MP, the region falls without a fight (a ★ capital with anyone at all always fights). Only two sides fight in a region: if two nations attack the same region, the bigger front attacks.</p>
+  <p class="sub"><b>Empty land:</b> neutral regions without a city are empty. Each front can <b>advance</b> into one of them a turn, with no MP needed.</p>
+  <p class="sub"><b>Transfers:</b> tap a front (its MP token or the Fronts row) and choose ↔ Transfer to move MP to another front. They leave at the start of the turn and arrive at the end of it, losing ${Math.round(FALLOFF*100)}% a region like new MP do.</p>
+  <p class="sub"><b>Neutral cities</b> start with a garrison that defends but never moves: ${GARRISON.s[0]}–${GARRISON.s[1]} MP in a small city, ${GARRISON.l[0]}–${GARRISON.l[1]} in a large one, more the further the city is from every nation's home. Tap a city to see its garrison.</p>
+  <p class="sub"><b>Battles:</b> each turn a battle fights <b>one round</b> on a battlefield: tap ⚔ in the orders panel (or Open battle on the region) to place units. <b>Your front's pool is your reserve</b>, shared by every battle on that front. You must place at least ${BS.minPlacePct}% of your field plus your share of the pool each round (the game tops it up if you don't); there is no maximum. Units stay on the field for later rounds, and you can add more or buy upgrades.</p>
+  <p class="sub"><b>Morale:</b> each side starts a battle with ${BS.moraleStart} morale. Each round puts some at stake (${BS.stakeBase}+${BS.stakePerRound}×round: ${AB.stakeFor(BS,1)}, ${AB.stakeFor(BS,2)}, ${AB.stakeFor(BS,3)}…), split by how much of its field each side lost. At 0 morale a side breaks: the winner holds or takes the region, and each side's field comes back to its front times its morale left (so the loser's field is lost). If both reach 0 together, one last <b>Blitzkrieg</b> round decides it. Instead of fighting a round you can <b>retreat</b>: your field × your morale go back to your front and the other side keeps the region.</p>
+  ${G.fog?`<p class="sub"><b>Fog of war:</b> you see the regions you own and every region next to them, your own fronts, and the fronts of other nations that face you or touch a region you can see. Regions out of sight are shaded darker.</p>`:''}
+  ${G.supply?`<p class="sub"><b>Cut off:</b> a front that none of your cities can reach through your own land gets no MP and loses ${POCKET_LOSS} MP a turn.</p>`:''}
+  <p class="sub"><b>Winning:</b> lose your ★ capital and you're out. After turn ${MAX_TURNS}, whoever holds the most cities wins.</p>
   <h3>Map key</h3>
-  <p class="sub">★ capital · large ● and small • cities · thick black lines: province borders · thin lines: region borders · white dots: sea links · the number on a token is its MP · gold outline: armies waiting for orders · white dashed line and 🚩: a rally path · ⚔ battle${G.supply?' · orange 🍂: armies out of supply':''}${G.fog?' · darker regions: out of sight · faded ~ token: enemy armies last seen there':''}</p>
+  <p class="sub">★ capital · large ● and small • cities · thick black lines: province borders · thin lines: region borders · white dots: sea links · thick coloured lines: fronts, with their MP on a round token (orange outline: under ${MIN_ATTACK} MP); dotted where the land only touches across water · pick a front or one of your cities to see its supply lines (moving dashes from each city to the front) and which cities feed it · ⚔ battle badge: each side's MP on the battlefield and its morale bar (attacker on top); tap it to open the battle · grey tokens: neutral garrisons · gold: regions you can attack or advance into · arrows: your orders (dashed: advance)${G.fog?' · darker regions: out of sight':''}</p>
   <h3>Provinces</h3>${cs}
   <h3>War log</h3><div class="log">${G.log.filter(logOK).slice(-80).reverse().map(logLine).join('')}</div>
   <div class="row"><button data-act="home">All my games</button><button data-act="openSetup">New game</button></div>
@@ -2495,7 +2642,7 @@ async function createGame(){
     const c=(e&&(e.code||e.message))||'';if(c)setTimeout(()=>toast('Error: '+c),2000);return;
   }
   history.replaceState(null,'','?g='+id+(MOCK?'&mock':''));
-  GID=id;REV=-1;mapFor=null;R=null;DRAFT={};RLY={};PLC={};BPL={};UI.watchOnly=false;UI.as=null;UI.rp=null;UI.rally=null;
+  GID=id;REV=-1;mapFor=null;R=null;DRAFT={};ASG={};PLC={};BPL={};UI.watchOnly=false;UI.as=null;UI.rp=null;UI.info=null;UI.fsel=null;
   rememberGame(id,(cpu?'vs computer':'3 players')+' · Earth');
   applyRemote({v:3,rev:0,state:stateJSON(g)},true);
   startWatching();

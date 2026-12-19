@@ -1,6 +1,6 @@
 # Warsea Conquest — Game Rules
 
-*Last updated: December 19, 2026 · Matches game version **v0.11.0***
+*Last updated: December 19, 2026 · Matches game version **v0.12.0***
 
 This file describes the game as it's actually built, plus ideas that aren't built yet (section 12).
 
@@ -9,9 +9,9 @@ This file describes the game as it's actually built, plus ideas that aren't buil
 ## 1. The basics
 - **3 factions:** Red, Blue and Green. Any seat can be played by the computer.
 - **50 turns.** Everyone plans orders at the same time, then the turn plays out for everyone together.
-- **Armies are counted in MP** (manpower). One old "army" is 10 MP.
+- **Armies are counted in MP** (manpower). Since v0.12.0 there are no armies to move: your MP sit in your **fronts** (section 4).
 - **Winning:** most **cities** held after turn 50, or the last faction left. Ties stay ties.
-- **Elimination:** lose your ★ capital and you're out. Your regions become neutral and your armies disband.
+- **Elimination:** lose your ★ capital and you're out. Your regions become neutral and your fronts disband.
 
 ## 2. The map
 One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own division of the world, not a copy of the Risk board, drawn from real country shapes with Europe a little enlarged so it's readable on a phone.
@@ -30,84 +30,86 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 
 - Everything else starts **neutral** (grey). **Neutral cities have a garrison** (since v0.9.0): **200–350 MP in a small city, 300–500 MP in a large one**, bigger the further the city is from every faction's ★ capital (in steps of 50), so each faction's nearest cities are the easiest. Garrisons defend but never move or grow. Neutral land without a city is empty.
 - **Garrisons now** (v0.11.0): Madrid, Novosibirsk and Ulaanbaatar 200; Bogotá 250; São Paulo, Buenos Aires and Nairobi 300; Vancouver, Mexico City, Rome, Stockholm, Moscow, Tokyo and Delhi 350; Cairo, Lagos, Johannesburg, Istanbul, Tehran and Jakarta 400; Sydney 450.
-- **Balance** (200 computer-only games, v0.11.0 with morale battles): Red 55%, Blue 20%, Green 25% of wins. Blue is eliminated in about 1 game in 4, almost always by Red. Each faction ends with about 6–11 of the 30 cities, and the first battle between two factions comes around turn 30.
+- **Balance** (120 computer-only games, v0.12.0 with fronts and the updated computer player): Red 47%, Blue 32%, Green 21% of wins. Green is knocked out in about 1 game in 4, Blue about 1 in 8. Red's edge comes from the New York start: the Americas connect to the rest of the world only through Greenland, Alaska and Brazil.
 
 ## 3. Setting up
-- Before turn 1, each faction places **300 MP** anywhere in its three home provinces. Each tap on a region adds 50 MP. MP not placed go on the ★ capital.
+- Before turn 1, each faction places **300 MP** on its starting fronts (section 4), 50 MP a tap (− / + on the Fronts row). MP not placed are split evenly between your fronts.
 - Everyone places at the same time; turn 1 starts when all have submitted.
+- **Starting fronts:** Red 3 (Canada & Alaska, Mexico & Caribbean, Nordic), Blue 4 (Nordic, Iberia, Mediterranean, Russia), Green 5 (Inner Asia, Siberia, India, Southeast Asia, Japan).
 
-## 4. Armies and orders
-- There's **one kind of army**. All of a faction's MP in one region form one army, shown as a token with its MP.
-- **Attacking needs 100 MP:** to move into a region that has another side's armies (a neutral garrison counts), at least **100 MP must arrive there in the same turn**. Groups coming from different regions add up. Smaller groups stay where they are (the order screen marks them ⚠, and the log tells you afterwards). **Empty regions can be entered with any number**, and joining your own armies already fighting in a region is always allowed.
-- **No order limit:** every army can move every turn. Send any amount of MP somewhere (− / + change it by 10, ½ sends half, All sends everything); the rest stay. Your armies that end up in the same region merge.
-- **Moving: 1 region per turn,** even through your own land. A sea link counts as a border.
-- Armies with no orders stay put.
+## 4. Fronts
+*(Since v0.12.0, replacing armies that move. Inspired by Hearts of Iron.)*
+- **A front** is your border with **one neighbour** along one connected stretch of land: a rival faction, or **one neutral province**. If you border the same neighbour in two separate places, those are two fronts (the second is named after its first region). Sea links count as borders.
+- **Each front has one pool of MP.** All your MP are in your fronts' pools; there are no army tokens and nothing to move by hand.
+- **Fronts are redrawn by themselves** whenever land changes hands, and the log says what happened:
+  - a **new** front starts with 0 MP;
+  - fronts that **join up** add their pools together;
+  - a front that **splits** shares its pool out by the number of regions in each piece;
+  - a front that **disappears** hands its pool to the front that took over most of its regions (or the nearest one).
+- **On screen:** each front is a thick line in your colour along the border (dotted where the land only touches across water), with its MP on a round token. An orange outline means a front against another faction has under 100 MP. Tap a front's token (or the Fronts row in the panel) to see its pool, which cities feed it and how much, its battles and what it faces. Picking a front or one of your cities also draws **supply lines**: moving dashes from each city to the front along the route through your land. Other factions' fronts are drawn the same way in their colour, when you can see them (section 8).
+
+## 5. Orders
+Each turn you can give these orders, all at the same time as everyone else:
+- **⚔ Attack** a region next to one of your fronts that belongs to another faction or has a neutral garrison: tap the region, then ⚔ Attack. **Each new attack needs 100 MP in that front's pool** (two attacks from one front need 200, and so on). The order screen marks attacks that won't start with ⚠. The battle (section 6) starts this turn and fights its first round next turn.
+- **➜ Advance** into an empty neutral region (no city, so no garrison) next to a front. **One advance per front per turn**, no MP needed, no fight.
+- **↔ Transfer** MP from one front to another: tap the front, then ↔ Transfer. They leave at the start of the turn (so they can't defend the old front this turn) and arrive at the end of it, **losing 10% for each region crossed** through your land (at most 50%).
+- **Production split** for each city (section 9).
+- **↩ Retreat** from a battle (section 6).
 - Submit whenever you're ready. You can **Edit my orders** until everyone else has submitted.
 
-**On screen:** armies waiting for orders have a gold outline. Tap one (or use **Next ▶**), choose how many MP to send, then tap a highlighted region. Planned moves show as arrows, with a dashed token where the armies will end up. Tap ✕ on an order to cancel it. Zoom in to see region names; the province names show at middle zoom. The ⤢ button switches between the whole world and your own land.
+## 6. How a turn plays out
+1. **Production splits** you changed take effect.
+2. **Retreats** from battles.
+3. **Transfers** leave their fronts.
+4. **Advances** into empty land. If two factions advance into the same region, the bigger front gets it.
+5. **New attacks.** Only two sides fight in a region: if two factions attack the same region, the bigger front attacks, and nobody can attack a region where two others are already fighting. **If the defending faction's front there has under 100 MP, the region falls without a fight**, except a ★ capital, which fights with whatever it has.
+6. **Battles:** every battle that was already going fights one round (section 7).
+7. **End of turn:** transfers arrive, cities send their MP to the fronts (section 9), and fronts cut off from every city lose MP (section 10). Fronts are redrawn after steps 5 and 6.
+8. Everyone gets a turn summary and a step-by-step replay.
 
-## 5. How a turn plays out
-1. **Retreats** happen first.
-2. **Movement:** every moving army (and new MP on a rally path) takes its step at the same time.
-   - **Crossing paths:** if armies of different factions try to move into each other's regions at the same time, the smaller group is turned back and the bigger one carries on (since v0.10.0).
-   - **Two sides per battle:** a faction can't move into a region where two other sides are already fighting.
-   - A region with armies of only one side becomes theirs.
-3. **Auto-retreats** for battles that just started, then **battles** (section 6): every battle that was already going fights one round.
-4. **End of turn:** attrition for armies out of supply (section 10), then cities make new MP (section 9).
-5. Everyone gets a turn summary and a step-by-step replay.
+## 7. Battles
+Since v0.10.0, battles are fought on a battlefield in rounds, with **morale** deciding who wins (the battle tester v0.12 rules). Since v0.12.0 they're fed by fronts.
 
-## 6. Battles
-Since v0.10.0, battles are fought on a battlefield in rounds, with **morale** deciding who wins (the battle tester v0.12 rules). The dice are gone.
-
-- **Starting a battle:** armies that end up in the same region as another side's armies start a battle. **Only two sides fight in a region.** If three sides would meet there in the same turn, the side that was there first (or else the owner, or else the biggest) and the biggest newcomer fight; the others pull back 1 region.
-- **Auto-retreat** (since v0.9.0): when a battle **starts**, a side with **under 100 MP** there doesn't fight. It pulls back 1 region into a region it owns with no enemy armies (the game picks one with your armies or a city, nearest your ★ capital). With nowhere to go, it's lost. If both sides are under 100 MP, both pull back. **Neutral garrisons and the defenders of a ★ capital always fight.**
-- **One round per turn.** A new battle fights its first round the turn after it starts. Each turn, open the battle (⚔ in the orders panel) and place units from your MP in your half of the field. Units stay on the field for later rounds; you can add more and buy upgrades for them. **You must place at least 15% of your armies' MP there each round** (or everything left); if you don't, the computer tops it up. There is no maximum. The MP you haven't placed is your **reserve**. Armies that move into the region join the reserve.
+- **Who fights:** the attacking front against the defending faction's front that includes the region (or the neutral garrison).
+- **Your front's pool is your reserve**, shared by every battle on that front. MP that reach the front during the battle join the reserve.
+- **One round per turn.** A new battle fights its first round the turn after it starts. Each turn, open the battle (⚔ in the orders panel, or Open battle on the region) and place units in your half of the field. Units stay on the field for later rounds; you can add more and buy upgrades for them. **You must place at least 15% of your field plus your share of the pool each round** (your share is the pool divided by the front's battles); if you don't, the computer tops it up. There is no maximum.
 - **Morale:** each side starts with **100 morale**. Each round puts **20 + 5 × round** morale at stake (25, 30, 35…). It's split between the sides by how much of its field each lost that round: your part = stake × your share lost ÷ (both shares added up). An empty field counts as 100% lost; if neither side lost anything, it's split evenly. Units destroyed in a round come back for the next one: only morale is lost during a battle.
-- **Winning:** a side at **0 morale** breaks. The winner holds the region. **Both sides take home their reserve plus the MP they placed (upgrades included) × their morale left**, so the loser keeps only its reserve. A losing faction pulls back 1 region with it (lost if there's nowhere to go); a losing neutral garrison is destroyed.
-- **Blitzkrieg:** if both sides reach 0 in the same round, one last round is fought next turn with no minimum and no stake: whoever wins that round wins the battle, keeping its reserve + 1 MP; the loser keeps its reserve. If nobody wins it, the side that lost the smaller share wins.
-- **Retreat:** instead of fighting the next round, give the armies a **retreat** order (1 region into a region you own with no enemy armies), from the map or with **↩ Retreat** in the battle screen. All your armies there leave together and take home your reserve plus your field × your morale. The other side holds the region.
-- **On the order screen** (since v0.10.1), battles that need units are outlined in gold like armies waiting for orders, and **Next ▶** opens them once your armies have orders. **In the turn replay**, the battle step has a ▶ button for each battle you can see, which plays that round.
-- **Computer factions and neutral garrisons** place their units with the battle tester's simple computer player, and retreat when they're doing worse and their morale is 40 or less.
-
-## 7. Land
-- A region with only your armies in it becomes yours. (Encirclement was dropped in v0.8.0.)
+- **Winning:** a side at **0 morale** breaks. The winner holds or takes the region. **Each side's field goes back to its front × its morale left**, so the loser's field is lost (its pool is untouched). A losing neutral garrison is destroyed.
+- **Blitzkrieg:** if both sides reach 0 in the same round, one last round is fought next turn with no minimum and no stake: whoever wins that round wins the battle and keeps 1 MP of its field; the loser keeps none. If nobody wins it, the side that lost the smaller share wins.
+- **Retreat:** instead of fighting the next round, choose **↩ Retreat** in the battle screen or on the region. Your field × your morale go back to your front, and the other side keeps the region.
+- **On the map**, each battle has a badge showing, for each side (attacker on top), the MP on the battlefield and its morale; tap it to open the battle.
+- **On the order screen**, battles that need units are outlined in gold, and **Next ▶** opens them. **In the turn replay**, the battle step has a ▶ button for each battle you can see, which plays that round.
+- **Computer factions and neutral garrisons** place their units with the battle tester's simple computer player, and retreat when they're doing worse and their morale is 40 or less (never from their own ★ capital).
 
 ## 8. Fog of war
-- **What you can see:** every region you own, every region next to your land, and every region next to one of your armies.
+- **What you can see:** every region you own and every region next to your land.
+- **Fronts you can see:** your own, other factions' fronts that face you, and any front that touches a region you can see. Other fronts and their MP are hidden.
 - **Regions out of sight are shaded darker.** The map and who owns each region are always visible, and so are neutral garrisons.
-- **Hidden in fog:** enemy armies, and battles between other factions. Your own battles are always shown.
+- **Hidden in fog:** battles between other factions out of sight. Your own battles are always shown.
 - **Secret:** other players' production and MP totals (the menu shows "?").
 - **Replay and war log** only show what you saw.
-- **Last-seen markers:** if enemy armies were in a region and you lose sight of it, a faded token like **~60** stays there showing what you last saw, **for one turn**.
-- **Moving into fog:** entering a region with enemy armies still starts a battle, whether you could see them or not.
 - **Computer players** see only what a human in their seat would see.
-- **Watchers** (on the game link without a seat) see no armies until the game ends. **When the game is over**, or once all your seats are out, you see everything.
+- **Watchers** (on the game link without a seat) see no fronts until the game ends. **When the game is over**, or once all your seats are out, you see everything.
 - **How hidden it is:** the game just doesn't draw what you shouldn't see. The whole game is still downloaded to every phone, so someone technical could dig it out.
 
-## 9. Cities, production and rally points
+## 9. Cities and production
 *(Since v0.8.0. Money and recruiting are gone until city upgrades are designed.)*
-- **Every city makes MP at the end of each turn,** in its own region: **small city 10, large city 20, ★ capital 30.**
+- **Every city makes MP at the end of each turn:** **small city 10, large city 20, ★ capital 30.**
 - **Province bonus:** hold every region of a province and its cities make **50% more** (15, 30, 45). Each faction starts holding all three of its home provinces, so it starts on **90 MP a turn**.
-- **A city in a battle makes nothing that turn** (a battle at the start of the turn, or one that starts during it).
-- A captured city makes MP for its new owner from the end of that turn.
-- **Rally points:** tap one of your cities and choose **🚩 Set rally point**, then tap your regions to draw the path; the game fills in the shortest route through your own land to each region you tap. Tap a region already on the path to cut it back there. **Save** keeps it; the change takes effect with your orders.
-  - From then on, each turn's new MP from that city walk the path, **one region a turn**, and join whatever is at the rally point.
-  - **They never attack.** If the next region on the path isn't yours, or has enemy armies in it, they wait where they are (the city shows a ⚠ warning) and carry on once the way is clear.
-  - MP walking a path don't count as waiting for orders, but you can still give them other orders: moving MP out of a region takes from the ones that aren't on the move first.
-  - If the city is captured, its rally point is gone and anything still walking stays where it is.
-- **🏙 Cities** (on the order screen) lists your cities with what each makes and where it rallies.
+- **The MP go straight to your fronts.** Each city sends its MP to the fronts you choose, **split in 10% steps** (tap a city, then *Change where its MP go*, or use **🏙 Cities**).
+- **Distance costs MP:** for every region the MP cross on the way through your own land, **10% is lost**, never more than 50% in all. A city in a region on the front itself loses nothing.
+- **New and captured cities** send everything to their nearest front. If a front a city was sending to splits, its share follows the nearest piece; if it disappears or can't be reached, its share goes to the city's nearest front.
+- **A city in a battle makes nothing that turn** (a battle at the start of the turn, or one there now).
+- The turn summary says how much your cities made and how much reached the fronts.
 
-## 10. Supply and attrition
-At the end of every turn, each army checks whether it can trace a path through **its own regions** (with **no enemy armies in them**) to **any city its faction holds**. The army's own region doesn't have to be yours, so an army that has just attacked into new land is supplied if the region behind it is.
-- **Cut off from every city: −20 MP per turn.**
-- Losses are per region, so a small group can be wiped out. If attrition removes the last defenders from a region with enemy armies in it, the enemy takes it.
-- **On screen:** your armies that would suffer if the turn ended now show an orange **🍂−20** below their token.
+## 10. Cut-off fronts
+- A front that **none of your cities can reach through your own land** gets no new MP and **loses 20 MP a turn**.
+- (Since v0.12.0 there's no supply for armies, because there are no armies; this replaces it.)
 
 ## 11. Computer players
 - Pick **Opponents: 🤖 Computer** when creating a game, or use **☰ Menu → Computer plays open seats** in a friends game. A human can take a seat back with **Pick a seat → Take over**.
-- **Computer player v2** plans each turn as a whole: it estimates where enemy armies could strike next turn, keeps guards on its cities, pools armies from several stacks into attacks it expects to win, grabs land, and marches spare armies toward the front over several turns. It plans in steps of 10 MP and varies its choices a little from game to game.
-- It plans only with the armies it can see, plus its last-seen markers.
-- It doesn't use rally points (it moves new MP by hand each turn), and it doesn't plan around supply.
+- **The computer player** (rewritten for fronts in v0.12.0) each turn: works out how big a threat each front faces from the enemy pools it can see, keeps at least 100 MP on every front against a faction, attacks regions it expects to win (with about 1.3× the defenders), advances into empty land, splits its cities' production toward the fronts that need it most (taking the distance loss into account), and moves spare MP from quiet fronts to threatened ones. It leans on a faction that is 2 or more cities ahead of everyone, goes easy on one that is 2 or more behind another rival, and keeps more MP on the front holding its own ★ capital.
+- It plans only with what it can see.
 - In battles it uses the battle tester's **simple** computer player (the smart one is too slow for whole games).
 
 ---
@@ -116,7 +118,6 @@ At the end of every turn, each army checks whether it can trace a path through *
 From my original design. To be reviewed; some may be dropped.
 
 - **City upgrades:** buy upgrades that raise a city's production (agreed in principle Dec 18; what pays for them is to be discussed).
-- **Faster movement** as an upgrade (movement is 1 region a turn for now).
 - **Naval units:** battleships (blockade ports), submarines (attack sea routes), aircraft carriers.
 - **Air power:** airfields; fighters, bombers and close air support.
 - **Guerrillas and secret police.**

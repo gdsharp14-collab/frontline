@@ -1,6 +1,6 @@
 # Warsea Conquest — Project Outline
 
-*Last updated: December 19, 2026 · Current version: **v0.11.0** (live)*
+*Last updated: December 19, 2026 · Current version: **v0.12.0** (live)*
 
 ## What this is
 A WWII-era strategy wargame on a map of the world, for me and 2 friends to play on our **Android phones**, from different places. Everyone submits orders, then the turn plays out for all three at once. Turns happen whenever we're all ready.
@@ -48,6 +48,7 @@ Each version's GitHub code is recorded in the changelog, and the version number 
 | 2c. Fog of war | Hide enemy armies you can't see; last-seen markers; computer player limited to its own sight | **Done** (v0.6.0, Nov 18) |
 | 2d. Supply | Attrition for armies cut off from their capitals (sieges); no recruiting at capitals in battle | **Done** (v0.7.0, Nov 25) |
 | 2e. Earth map | One Risk-style map of the world with provinces, regions and cities; MP; city production and rally points | **Done** (v0.8.0, Dec 18). Stage 3 (100 MP to attack, auto-retreat) built as v0.9.0 (Dec 18) |
+| 2f. Fronts | Fronts instead of moving armies: cities send MP straight to the fronts you pick | **Done** (v0.12.0, Dec 19) |
 | 3. Tune → v1.0 | Adjust the numbers (battle rounds, starting armies, costs, income) after real games | Not started |
 | 4. Add-ons, one at a time | Each one played before the next starts. Likely order: "your turn" notifications, ships, aircraft, technology | Not started |
 
@@ -61,7 +62,8 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 - **v0.10.0 is live** (Dec 19): morale battles replace the dice, one round per turn on a battlefield. In 70 computer games Red won 65%, Blue 30%, Green 6%, and armies grow to about 3,000 MP each by turn 30. The smaller map (PR 4) merges after it, then balance is re-checked.
 - **v0.10.1 is live** (Dec 19): stage 2 of the battles (rounds in the turn replay, battles in the order screen).
 - **v0.11.0 is live** (Dec 19): a smaller Earth map, 30 provinces and 80 regions with one city per province (30 cities). In 200 computer-only games with the morale battles: Red 55%, Blue 20%, Green 25%, and Blue is eliminated in about 1 game in 4, almost always by Red. (With the old dice it was Red 32%, Blue 33%, Green 35%.)
-- **Next:** play v0.11.0 against the computer. Red is too strong in computer games (about 55%); likely a battle or computer-player fix.
+- **v0.12.0 is live** (Dec 19): fronts replace army movement (Hearts of Iron style). Cities send MP straight to the fronts you choose, losing 10% a region on the way; attacks come from a front's pool. With the updated computer player, in 120 computer games: Red 47%, Blue 32%, Green 21%; the first battle between two factions comes around turn 21–26.
+- **Next:** play v0.12.0 against the computer and see whether fronts feel better than moving armies. Red still has an edge in computer games (about 47%), from the New York start; the likely fix is the map, after a game with friends.
 
 ## Progress so far
 | Date | What happened |
@@ -77,6 +79,7 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 | Dec 18, 2026 | Starting a battle needs 100 MP; a side under 100 MP when a battle starts pulls back without a fight (v0.9.0) |
 | Dec 19, 2026 | Morale battles replace the dice: one round per turn, placed on a battlefield, morale decides the winner (v0.10.0) |
 | Dec 19, 2026 | A smaller Earth map: 30 provinces, 80 regions, one city per province (v0.11.0) |
+| Dec 19, 2026 | Fronts replace army movement: cities send MP straight to fronts (v0.12.0) |
 
 ## Key decisions so far, and why
 **How the project is run (Nov 12)**
@@ -131,6 +134,13 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 - **An Earth map can't be fair by shape**, so balance comes from where the cities are: the first version gave Red 0% of computer wins, and moving a dozen cities fixed most of it.
 - **Stage 3 (v0.9.0):** 100 MP to start a battle (empty land is free to enter), so small raiders can't pick fights; a side under 100 MP when a battle starts pulls back without a fight, and once a battle is going nobody pulls back automatically. Neutral garrisons and ★ capital defenders always fight (my call), so small cities can't be taken for free and nobody is knocked out without a battle.
 
+**Fronts (Dec 19, built as v0.12.0)**
+- **Fronts instead of moving armies** (my idea, after finding moving armies tedious in testing), like Hearts of Iron: every border with a neighbour is a front with one pool of MP, and cities send their MP straight there. Each turn's orders become "where do my cities send MP, and where do I attack", not dozens of moves.
+- **Losing 10% a region on the way** (at most 50%) makes cities near a front worth more and gives a real choice about which fronts to feed, as "1 region a turn" did before. It's steep because the map is small: most cities are only 0–5 regions from a front.
+- **One front per neighbour per stretch of border**, with neutral provinces counted one by one, so you choose which neutral province to push into.
+- **Each attack needs 100 MP in the pool, and a front under 100 MP gives a region up**, carrying over the v0.9.0 idea that small groups can't pick fights or hold ground.
+- **Claude's concerns** (in the design doc): fronts can't be outflanked, so late games might grind; there are no weak spots to find on a front; and this is the third big rebuild without a full game with friends yet.
+
 **The order screen (Nov 12)**
 - Because every army can now move each turn, the screen shows what's left to do: gold outlines on armies waiting for orders, a **Next ▶** button, − / + / All for splitting, and a Submit button that says how many armies aren't moving.
 
@@ -146,7 +156,7 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 ## Technical details
 - **Firebase:** free Spark plan, Firestore database plus anonymous sign-in. The web config (apiKey etc.) is inside `index.html`. These values aren't secret; the database rules control access.
 - **Firebase SDK:** loaded from `https://www.gstatic.com/firebasejs/13.1.0/`.
-- **Saved games:** one Firestore document per game at `games/{gameId}`, holding `{v:3, rev, state}`, where `state` is the whole game as JSON text (game format 5 since v0.11.0; the map isn't saved in it, it's rebuilt from the copy inside `index.html`). Every change is a transaction. The last human to submit plays out the turn on their own phone.
+- **Saved games:** one Firestore document per game at `games/{gameId}`, holding `{v:3, rev, state}`, where `state` is the whole game as JSON text (game format 6 since v0.12.0; the map isn't saved in it, it's rebuilt from the copy inside `index.html`). Every change is a transaction. The last human to submit plays out the turn on their own phone.
 - **The Earth map** is made by `tools/earthmap/make_map.py` from Natural Earth country shapes (public domain). `provinces.py` lists the provinces, their cities and named regions, and the sea links; after a change, the tool's output goes into `index.html`. `tools/earthmap/balance.js` plays computer games on the map in `index.html` to check balance.
 - **Testing:** adding `?mock` to the game address uses a test-only stand-in for Firebase, shared between tabs in one browser.
 - **Firestore rules** that should be published:
