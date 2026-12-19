@@ -53,12 +53,13 @@ Each version's GitHub code is recorded in the changelog, and the version number 
 
 Fog of war is built as display-only fog (v0.6.0). True secrecy would need code on a server (Firebase Cloud Functions, which need the paid Blaze plan); that's parked. Guerrillas and other hidden units are parked too.
 
-## Status (Dec 18, 2026)
+## Status (Dec 19, 2026)
 - **v0.8.0 is live:** the Earth map (41 provinces, 128 regions, 72 cities), armies in MP, cities that make MP every turn, rally points, neutral garrisons, most cities wins. Fog of war and supply carry over; the hex maps, money and encirclement are gone.
 - Not played on real phones yet. v0.7.0 was never played by all three of us either.
 - **Balance** (600 computer games): Red 33%, Blue 41%, Green 26%. The first battle between two factions comes around turn 30 in those games.
 - **v0.9.0 is live** (Dec 18): 100 MP to start a battle; a side under 100 MP when a battle starts pulls back without a fight. Neutral city garrisons 200–500 MP. Balanced in computer games (Red 35%, Blue 31%, Green 34%), but slow: a neutral city takes about 8 turns of dice to fall.
-- **Next:** play v0.9.0. Dice battles stay as they are until the morale battle rounds replace them (Greg's call, Dec 18).
+- **v0.10.0 built** (Dec 19, not merged yet): morale battles replace the dice, one round per turn on a battlefield. In 70 computer games Red won 65%, Blue 30%, Green 6%, and armies grow to about 3,000 MP each by turn 30. The smaller map (PR 4) merges after it, then balance is re-checked.
+- **Next:** play v0.10.0 against the computer. Stage 2 of the battles: round replays inside the turn replay and a better order screen.
 
 ## Progress so far
 | Date | What happened |
@@ -72,6 +73,7 @@ Fog of war is built as display-only fog (v0.6.0). True secrecy would need code o
 | Nov 25, 2026 | Built supply and attrition, and no recruiting at capitals in battle (v0.7.0) |
 | Dec 18, 2026 | Replaced the hex maps with a map of the world: provinces, regions, cities that make MP, rally points (v0.8.0) |
 | Dec 18, 2026 | Starting a battle needs 100 MP; a side under 100 MP when a battle starts pulls back without a fight (v0.9.0) |
+| Dec 19, 2026 | Morale battles replace the dice: one round per turn, placed on a battlefield, morale decides the winner (v0.10.0) |
 
 ## Key decisions so far, and why
 **How the project is run (Nov 12)**
@@ -130,7 +132,7 @@ The goal: **keep the simplicity of Risk, which my friends and I enjoy, but add a
 - Because every army can now move each turn, the screen shows what's left to do: gold outlines on armies waiting for orders, a **Next ▶** button, − / + / All for splitting, and a Submit button that says how many armies aren't moving.
 
 ## Open questions for future stages
-- **Battle rounds:** are 3 rounds per turn right? A big army still rolls only 3 dice, so taking a well-defended capital takes several turns, and eliminations are rare before turn 25 in computer-only games.
+- **Battle pace:** a morale battle lasts about 4 rounds, so about 4 turns. Is that too slow? And with armies of thousands of MP, is the 15% minimum too much to fit on the field?
 - **Numbers:** are 300 MP to start, the city production rates (10 / 20 / 30, +50% for a whole province) and the neutral garrisons right?
 - **Pace on the Earth map:** with 200–500 MP garrisons (v0.9.0), a neutral city takes about 8 turns of dice to fall and the first battle between two factions comes around turn 38 in computer games, because a round compares at most 2 dice however big the armies. If it drags with people: starts closer together, more turns, or faster movement.
 - **What pays for city upgrades** (and faster movement as an upgrade), now that money is gone.

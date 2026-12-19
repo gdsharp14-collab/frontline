@@ -1,6 +1,6 @@
 # Warsea Conquest — Game Rules
 
-*Last updated: December 18, 2026 · Matches game version **v0.9.0***
+*Last updated: December 19, 2026 · Matches game version **v0.10.0***
 
 This file describes the game as it's actually built, plus ideas that aren't built yet (section 12).
 
@@ -47,21 +47,24 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 ## 5. How a turn plays out
 1. **Retreats** happen first.
 2. **Movement:** every moving army (and new MP on a rally path) takes its step at the same time.
-   - **Crossing paths:** if armies of different factions try to move into each other's regions at the same time, they collide. Both stop where they were and fight a **border battle** between the two regions. Armies that later move into either region join it.
+   - **Crossing paths:** if armies of different factions try to move into each other's regions at the same time, the smaller group is turned back and the bigger one carries on (since v0.10.0).
+   - **Two sides per battle:** a faction can't move into a region where two other sides are already fighting.
    - A region with armies of only one side becomes theirs.
-3. **Auto-retreats** for battles that just started, then **battles** (section 6).
+3. **Auto-retreats** for battles that just started, then **battles** (section 6): every battle that was already going fights one round.
 4. **End of turn:** attrition for armies out of supply (section 10), then cities make new MP (section 9).
 5. Everyone gets a turn summary and a step-by-step replay.
 
 ## 6. Battles
-Battles use Risk dice: each side rolls, the highest dice are compared, then the next highest. **Each die stands for up to 10 MP:** an army rolls one die per 10 MP it has (rounded up), up to the limit below, and **each lost comparison costs 10 MP.**
+Since v0.10.0, battles are fought on a battlefield in rounds, with **morale** deciding who wins (the battle tester v0.12 rules). The dice are gone.
 
-- **Defended battles:** the faction that held the region at the start of the turn, if it still has armies there, defends with **up to 2 dice and wins ties**. A **neutral garrison always defends** this way. The attacker rolls **up to 3 dice**.
-- **Meeting battles** (no defender: empty neutral land, or a border battle): both roll **up to 3 dice**, and **a tie costs both 10 MP**.
-- **Three-way battles:** every pair of sides rolls against each other each round. All losses in a round land at the same time.
-- **3 rounds per turn.** If both sides still have armies, the battle continues next turn.
-- **Auto-retreat** (since v0.9.0): when a battle **starts** (in a region with no battle at the start of the turn, or a new border clash), a side with **under 100 MP** there doesn't fight. It pulls back 1 region into a region it owns with no enemy armies (the game picks one with your armies or a city, nearest your ★ capital). With nowhere to go, it's lost. If both sides are under 100 MP, both pull back. In a border clash, the small side breaks off and stays where it is. **Once a battle is going, nobody pulls back automatically.** **Neutral garrisons and the defenders of a ★ capital always fight.**
-- **Armies in a battle at the start of a turn can:** hold (no order needed), be reinforced (other armies move in), or **retreat 1 region** into a region you own with no enemy armies.
+- **Starting a battle:** armies that end up in the same region as another side's armies start a battle. **Only two sides fight in a region.** If three sides would meet there in the same turn, the side that was there first (or else the owner, or else the biggest) and the biggest newcomer fight; the others pull back 1 region.
+- **Auto-retreat** (since v0.9.0): when a battle **starts**, a side with **under 100 MP** there doesn't fight. It pulls back 1 region into a region it owns with no enemy armies (the game picks one with your armies or a city, nearest your ★ capital). With nowhere to go, it's lost. If both sides are under 100 MP, both pull back. **Neutral garrisons and the defenders of a ★ capital always fight.**
+- **One round per turn.** A new battle fights its first round the turn after it starts. Each turn, open the battle (⚔ in the orders panel) and place units from your MP in your half of the field. Units stay on the field for later rounds; you can add more and buy upgrades for them. **You must place at least 15% of your armies' MP there each round** (or everything left); if you don't, the computer tops it up. There is no maximum. The MP you haven't placed is your **reserve**. Armies that move into the region join the reserve.
+- **Morale:** each side starts with **100 morale**. Each round puts **20 + 5 × round** morale at stake (25, 30, 35…). It's split between the sides by how much of its field each lost that round: your part = stake × your share lost ÷ (both shares added up). An empty field counts as 100% lost; if neither side lost anything, it's split evenly. Units destroyed in a round come back for the next one: only morale is lost during a battle.
+- **Winning:** a side at **0 morale** breaks. The winner holds the region. **Both sides take home their reserve plus the MP they placed (upgrades included) × their morale left**, so the loser keeps only its reserve. A losing faction pulls back 1 region with it (lost if there's nowhere to go); a losing neutral garrison is destroyed.
+- **Blitzkrieg:** if both sides reach 0 in the same round, one last round is fought next turn with no minimum and no stake: whoever wins that round wins the battle, keeping its reserve + 1 MP; the loser keeps its reserve. If nobody wins it, the side that lost the smaller share wins.
+- **Retreat:** instead of fighting the next round, give the armies a **retreat** order (1 region into a region you own with no enemy armies). You take home your reserve plus your field × your morale. The other side holds the region.
+- **Computer factions and neutral garrisons** place their units with the battle tester's simple computer player, and retreat when they're doing worse and their morale is 40 or less.
 
 ## 7. Land
 - A region with only your armies in it becomes yours. (Encirclement was dropped in v0.8.0.)
@@ -102,6 +105,7 @@ At the end of every turn, each army checks whether it can trace a path through *
 - **Computer player v2** plans each turn as a whole: it estimates where enemy armies could strike next turn, keeps guards on its cities, pools armies from several stacks into attacks it expects to win, grabs land, and marches spare armies toward the front over several turns. It plans in steps of 10 MP and varies its choices a little from game to game.
 - It plans only with the armies it can see, plus its last-seen markers.
 - It doesn't use rally points (it moves new MP by hand each turn), and it doesn't plan around supply.
+- In battles it uses the battle tester's **simple** computer player (the smart one is too slow for whole games).
 
 ---
 

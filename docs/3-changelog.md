@@ -1,6 +1,6 @@
 # Warsea Conquest — Changelog
 
-*Last updated: December 18, 2026 (v0.9.0 released)*
+*Last updated: December 19, 2026 (v0.10.0 built, waiting to merge)*
 
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
@@ -12,6 +12,7 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 
 | Version | Date | What changed | GitHub |
 |---|---|---|---|
+| **v0.10.0** | Dec 19, 2026 | **Morale battles replace the dice** (battle tester v0.12 rules, stage 1). Each turn a battle fights one round on a battlefield: you place units from your MP (at least 15% a round, no maximum), units stay for later rounds, and armies moving in join your reserve. Each side has 100 morale; each round puts 20 + 5 × round at stake, split by how much of its field each side lost. At 0 morale a side breaks and the winner holds the region. Both keep their reserve plus placed MP × morale left. Both at 0 together: one Blitzkrieg round. Retreat with the map retreat order. Only two sides per battle; crossing paths on a border no longer starts a border battle. Computer factions and neutral garrisons place their own units. Games started in v0.9.0 keep working. See details below | not merged yet |
 | **v0.9.0** | Dec 18, 2026 | **Attacking needs 100 MP, and auto-retreat** (Earth map stage 3). Moving into a region with another side's armies (a neutral garrison too) takes 100 MP arriving together; empty regions can be entered with any number. Neutral city garrisons are now 200–500 MP. When a battle starts, a side under 100 MP pulls back 1 region without a fight (lost if it can't); once a battle is going, no automatic retreats. Neutral garrisons and ★ capital defenders always fight. Games started in v0.8.0 keep working. See details below | `978bf4b` (PR 3) ← **live now** |
 | v0.8.0 | Dec 18, 2026 | **The Earth map.** One map of the world replaces the hex maps: 41 provinces split into 128 regions, 72 cities, sea links. Armies counted in MP (1 old army = 10 MP); 300 MP to start; 1 region per turn. Cities make MP each turn (small 10, large 20, ★ capital 30; +50% for holding a whole province) instead of money and recruiting. Rally points with a path you draw. Neutral cities have garrisons. Most cities wins. Encirclement dropped. Old games can't be opened. See details below | `e7eede9` (merged as `45cb44b`) |
 | **v0.7.0** | Nov 25, 2026 | **Supply.** Armies that can't trace a path through their own land or sea lanes (no enemy armies in the way) to a capital they hold lose armies each turn: −1 if joined only to a capital cut off from the ★ capital, −2 if joined to no capital. This makes sieges work. No recruiting at capitals in battle. Orange 🍂 marks warn of armies out of supply. New games only. See details below | `06b826d` |
@@ -25,6 +26,26 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 | v0.1.1 | Nov 1, 2026 | Stage 1 update (exact changes not recorded) | `e34c7b6` |
 | v0.1.0 | Nov 1, 2026 | **Stage 1, map and movement:** random hex map, terrain, simultaneous orders, replay, hex control, encirclement, capital capture, 50 turns. Renamed to Warsea Conquest | `3cda967` |
 | v0.0 | Oct 31, 2026 | "Frontline", the original Risk-style prototype with online play | `27b0fa1` |
+
+## v0.10.0 details
+**Agreed design (Dec 18–19).** The battle rules are the ones Greg agreed for battle tester v0.12 (design doc "Morale: battle rounds redesign"). Bringing them into the game, Greg accepted these proposals on Dec 19:
+- **One battle round per map turn.** Each turn you place units with your orders; the round is fought when the turn plays out. Armies that move into the battle region join your **reserve** as reinforcements.
+- **Retreat** uses the existing map retreat order (1 region, into your own land with no enemies). You take home your reserve plus your field × your morale, with **no extra penalty** (Greg: losing the region is penalty enough).
+- **Only two sides per battle.** A third faction can't move into a region where two others are fighting (the order is stopped and the log says why). Where three sides would meet in the same turn, the side that was there first (or the owner, or the biggest) and the biggest newcomer fight, and the others pull back.
+- **Crossing paths:** when armies of two factions move into each other's regions at once, the smaller group is turned back and the bigger carries on. There are no more border battles.
+- **Computer factions and neutral garrisons** place units with the battle tester's computer player. I used the **simple** one: the smart one made a 50-turn computer game take several minutes instead of about 10 seconds.
+- **Built in two stages.** Stage 1 (this version): the rules, the battle screen, playing against computer factions. Fields are saved with the game, so this already works in friends' games too. Stage 2 (later): each round shown in the turn replay, and a better order screen.
+
+**My calls:**
+- **A new battle fights its first round the turn after it starts**, so both sides get to see the field and place units. The turn a battle starts, nothing is lost.
+- **If you don't place the minimum (15% of your MP there), the computer tops it up for you.** Otherwise a player who forgets would lose by default.
+- **Upgrades** from the tester can be bought on your cards in the battle screen, paid from the reserve.
+- **The 100 MP rule and auto-retreat** stay as they were in v0.9.0: they apply when a battle starts.
+- **A neutral garrison that loses is destroyed** (it can't retreat). A faction that loses pulls back 1 region with what it takes home, or loses it if there's nowhere to go.
+
+**On screen:** your battles are listed in the orders panel (⚔ region, with "place N" until you've placed the minimum). Tap one, or **Open battle** on the region, to see the field, both morale bars, reserve and field MP, and the morale at stake. Tap a unit type, then a square in your half, to place it; tap a card to see it, remove a new one or buy upgrades. **Watch last round** plays the last round again. Placements are saved with your orders.
+
+**Balance** (70 computer-only games): Red 65%, Blue 30%, Green 6%; 5 Blue eliminations. Neutral cities fall faster than with dice (each faction wins about 13–16 battles per game, in about 4 rounds each, and has about 5 cities at turn 15), but armies grow large (about 3,000 MP per faction at turn 30) because battles destroy much less than dice did. The smaller map (PR 4) will change these numbers, so balance is re-checked after both are merged.
 
 ## v0.9.0 details
 **Agreed design (Dec 18)** — stage 3 of the strategic map. Greg asked for it to be built now, ahead of testing the battle-round redesign, then corrected the first version the same evening:
