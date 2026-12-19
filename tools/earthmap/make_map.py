@@ -111,7 +111,8 @@ def main():
     for pi, p in enumerate(P):
         for c in p['cc']:
             by_c[c].append(pi)
-    seeds = [proj(*p['seed']) for p in P]
+    # a province's seed can be one (lon, lat) or a list of them (for provinces made from several areas)
+    seeds = [[proj(*q) for q in (p['seed'] if isinstance(p['seed'], list) else [p['seed']])] for p in P]
     prov = np.full((H, W), -1, np.int32)
     unassigned = defaultdict(int)
     for ci, c in enumerate(codes):
@@ -128,7 +129,7 @@ def main():
             iy, ix = np.nonzero(m)
             best = None
             for pi in ps:
-                d = (XX[iy, ix] - seeds[pi][0]) ** 2 + (YY[iy, ix] - seeds[pi][1]) ** 2
+                d = np.minimum.reduce([(XX[iy, ix] - q[0]) ** 2 + (YY[iy, ix] - q[1]) ** 2 for q in seeds[pi]])
                 if best is None:
                     best, arg = d, np.full(len(iy), pi)
                 else:
