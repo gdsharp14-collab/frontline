@@ -1,6 +1,6 @@
 # Warsea Conquest — Changelog
 
-*Last updated: December 19, 2026 (v0.11.0 built, waiting to merge)*
+*Last updated: December 19, 2026 (v0.11.0 released)*
 
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
@@ -12,7 +12,7 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 
 | Version | Date | What changed | GitHub |
 |---|---|---|---|
-| **v0.11.0** | Dec 19, 2026 | **A smaller Earth map.** 30 provinces (was 41), 80 regions (was 128) and exactly one city per province, so 30 cities (was 72). Provinces merged into bigger ones (e.g. Northern + Southern India → India; Greenland joins Scandinavia as Nordic; Siberia + Russian Far East → Siberia). Home areas unchanged. Games from v0.10.0 and before can't be opened. See details below | PR 4 ← **live once merged** |
+| **v0.11.0** | Dec 19, 2026 | **A smaller Earth map.** 30 provinces (was 41), 80 regions (was 128) and exactly one city per province, so 30 cities (was 72). Provinces merged into bigger ones (e.g. Northern + Southern India → India; Greenland joins Scandinavia as Nordic; Siberia + Russian Far East → Siberia). Home areas unchanged. Games from v0.10.0 and before can't be opened. See details below | `56ae95d` (PR 4) ← **live now** |
 | v0.10.1 | Dec 19, 2026 | **Battles stage 2: replay and order screen.** In the turn replay, the battle step has a ▶ button for each battle you can see, which plays that round on the battlefield. On the order screen, armies in a battle that still need units get a gold outline, the "waiting" line counts battles that need units, **Next ▶** opens them once your armies have orders, and Submit says when the computer will place the rest. The battle screen has a **↩ Retreat** button and shows what a retreat would bring home. See details below | `ebf3680` (PR 6) |
 | **v0.10.0** | Dec 19, 2026 | **Morale battles replace the dice** (battle tester v0.12 rules, stage 1). Each turn a battle fights one round on a battlefield: you place units from your MP (at least 15% a round, no maximum), units stay for later rounds, and armies moving in join your reserve. Each side has 100 morale; each round puts 20 + 5 × round at stake, split by how much of its field each side lost. At 0 morale a side breaks and the winner holds the region. Both keep their reserve plus placed MP × morale left. Both at 0 together: one Blitzkrieg round. Retreat with the map retreat order. Only two sides per battle; crossing paths on a border no longer starts a border battle. Computer factions and neutral garrisons place their own units. Games started in v0.9.0 keep working. See details below | `f6ca161` (PR 5) |
 | **v0.9.0** | Dec 18, 2026 | **Attacking needs 100 MP, and auto-retreat** (Earth map stage 3). Moving into a region with another side's armies (a neutral garrison too) takes 100 MP arriving together; empty regions can be entered with any number. Neutral city garrisons are now 200–500 MP. When a battle starts, a side under 100 MP pulls back 1 region without a fight (lost if it can't); once a battle is going, no automatic retreats. Neutral garrisons and ★ capital defenders always fight. Games started in v0.8.0 keep working. See details below | `978bf4b` (PR 3) |
