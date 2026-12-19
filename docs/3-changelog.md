@@ -1,22 +1,19 @@
 # Warsea Conquest — Changelog
 
-*Last updated: December 18, 2026 (v0.8.0 released)*
+*Last updated: December 18, 2026 (v0.9.0 released)*
 
 ## Waiting for next build
 Agreed changes go here until I say "build". Each one is cleared once it's built.
 
-### Strategic map, stage 3 (agreed Dec 18, 2026; to build once the battle-round redesign is settled)
-Stages 1 and 2 of the Earth map were built in v0.8.0.
-
-- **Attacking needs 100MP:** an army needs at least 100MP to start a battle or to enter **any** region you don't own, empty or not (so small raiders can't slip behind your lines). Stacks arriving together count together.
-- **Auto-retreat:** the smaller side retreats automatically, without a battle, if it has under 10MP **or** under a fifth of the attacker's MP (the fraction is a setting). With nowhere to retreat to, it's destroyed.
+Nothing waiting. (Stage 3 of the Earth map was built in v0.9.0.)
 
 ## Versions
 Newest first. "GitHub" is the saved version on GitHub; the live game always shows the newest one there.
 
 | Version | Date | What changed | GitHub |
 |---|---|---|---|
-| **v0.8.0** | Dec 18, 2026 | **The Earth map.** One map of the world replaces the hex maps: 41 provinces split into 128 regions, 72 cities, sea links. Armies counted in MP (1 old army = 10 MP); 300 MP to start; 1 region per turn. Cities make MP each turn (small 10, large 20, ★ capital 30; +50% for holding a whole province) instead of money and recruiting. Rally points with a path you draw. Neutral cities have garrisons. Most cities wins. Encirclement dropped. Old games can't be opened. See details below | `e7eede9` ← **live now** |
+| **v0.9.0** | Dec 18, 2026 | **Attacking needs 100 MP, and auto-retreat** (Earth map stage 3). Moving into a region with another side's armies (a neutral garrison too) takes 100 MP arriving together; empty regions can be entered with any number. Neutral city garrisons are now 200–500 MP. When a battle starts, a side under 100 MP pulls back 1 region without a fight (lost if it can't); once a battle is going, no automatic retreats. Neutral garrisons and ★ capital defenders always fight. Games started in v0.8.0 keep working. See details below | `978bf4b` (PR 3) ← **live now** |
+| v0.8.0 | Dec 18, 2026 | **The Earth map.** One map of the world replaces the hex maps: 41 provinces split into 128 regions, 72 cities, sea links. Armies counted in MP (1 old army = 10 MP); 300 MP to start; 1 region per turn. Cities make MP each turn (small 10, large 20, ★ capital 30; +50% for holding a whole province) instead of money and recruiting. Rally points with a path you draw. Neutral cities have garrisons. Most cities wins. Encirclement dropped. Old games can't be opened. See details below | `e7eede9` (merged as `45cb44b`) |
 | **v0.7.0** | Nov 25, 2026 | **Supply.** Armies that can't trace a path through their own land or sea lanes (no enemy armies in the way) to a capital they hold lose armies each turn: −1 if joined only to a capital cut off from the ★ capital, −2 if joined to no capital. This makes sieges work. No recruiting at capitals in battle. Orange 🍂 marks warn of armies out of supply. New games only. See details below | `06b826d` |
 | v0.6.0 | Nov 18, 2026 | **Fog of war.** You see your land, the hexes next to it, and 2 hexes round your armies; the rest is shaded and enemy armies there are hidden. Faded ~ markers show armies you lost sight of, for one turn. Others' money, recruits and army totals are secret; replays and the log show only what you saw. Computer players see only what they would see. Display-only. See details below | `174feed` |
 | v0.5.0 | Nov 18, 2026 | **Map-making.** Sea lanes (cross freely, never owned, meeting battles at sea). Three named maps chosen for balance from 179 candidates × 200 computer games: **Symmetric**, **Archipelago** and **Continental**; plus 🎲 Random maps in seven styles. Computer player v2. See details below | `34acfd1` |
@@ -28,6 +25,27 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 | v0.1.1 | Nov 1, 2026 | Stage 1 update (exact changes not recorded) | `e34c7b6` |
 | v0.1.0 | Nov 1, 2026 | **Stage 1, map and movement:** random hex map, terrain, simultaneous orders, replay, hex control, encirclement, capital capture, 50 turns. Renamed to Warsea Conquest | `3cda967` |
 | v0.0 | Oct 31, 2026 | "Frontline", the original Risk-style prototype with online play | `27b0fa1` |
+
+## v0.9.0 details
+**Agreed design (Dec 18)** — stage 3 of the strategic map. Greg asked for it to be built now, ahead of testing the battle-round redesign, then corrected the first version the same evening:
+- **Attacking needs 100 MP:** you need at least 100 MP to start a battle. Groups arriving together count together. **Moving into an empty region needs no minimum.**
+- **Auto-retreat only when a battle starts:** a side with under 100 MP when a battle is first started pulls back automatically, without a fight. Once a battle has started, there are no automatic retreats. With nowhere to retreat to, it's destroyed.
+- **No fraction setting:** a hard limit of 100 MP. (The first version had "under 1/5 of the enemy" as a setting, checked every round; Greg dropped it.)
+- **Neutral city garrisons from 200 to 500 MP** (Greg, Dec 18: random or balanced, Claude's choice). Was 50 / 100.
+
+**Decisions Claude made while building** (tell me if any should change):
+- **"Starting a battle"** means moving into a region that had another side's armies at the start of the turn, where you had none. A group that's too small doesn't move: the MP stay where they were. The order screen marks it ⚠ with a warning, and the log tells you afterwards. (With fog, you only get the warning for armies you can see.)
+- **Joining your own armies already in a battle** is always allowed, whatever the size.
+- **Small groups can still meet by surprise** in an empty region, or cross paths on a border. Then the auto-retreat applies: any side under 100 MP pulls back (both, if both are small).
+- **Neutral garrisons always fight** (they never auto-retreat).
+- **Garrison sizes are balanced, not random:** small cities 200–350 MP, large cities 300–500 MP, bigger the further the city is from every faction's ★ capital (in steps of 50). Each faction's nearest cities are the easiest, and the contested ones in the middle are the hardest. Random sizes could hand one faction easy cities next door.
+- **★ Capital defenders always fight.** Otherwise a faction could be knocked out with no battle at all.
+- **Where they go:** 1 region into your own land with no enemy armies, preferring a region with your armies, then a city, then one nearer your ★ capital. In a border clash, the small side breaks off and stays put.
+- **The computer player** only attacks with 100 MP or more.
+
+**Balance and pace** (300 computer-only games): **Red 35%, Blue 31%, Green 34%**, and no faction was eliminated. But the game is now **much slower**: a neutral city takes about 8 turns of battle to fall (the attacker loses about 210 MP), each faction holds about 4 cities at turn 10 and 11 at the end (was 9 and 25), and the first battle between two factions comes around turn 38. The cause is the dice: however big the armies, each round compares at most 2 dice, so a 300 MP garrison loses about 60 MP a turn. (With 50 / 100 MP garrisons it was Red 36%, Blue 38%, Green 26%. The first version, with the 1/5 rule checked every round, gave Red 80%.)
+
+**Testing:** 300 computer-only games with no errors; a phone-sized browser run (a too-small attack on a neutral city showing the ⚠ warning and staying put while a small group walks into empty land, two small groups meeting and both pulling back in the replay, the rules in the menu, and a full game finished by the computer).
 
 ## v0.8.0 details
 **Agreed design (Dec 18)** — stages 1 and 2 of the strategic map:
