@@ -54,6 +54,12 @@ Newest first. "GitHub" is the saved version on GitHub; the live game always show
 
 **Balance** (200 computer-only games): **Red 58%, Blue 24%, Green 18%.** Blue is eliminated in about 1 game in 7 and Green in about 1 in 8; Red never is. Each faction ends with about 8 (Red), 5 (Blue) and 5–6 (Green) of the 30 cities, and the first battle between two factions comes around turn 21–26 (about turn 30 before). So Red is still too strong, about as much as in v0.11.0 (55%): its home is reached only across sea links, so it has the fewest fronts to hold and is rarely attacked. Earlier 40-game runs while tuning the computer player looked much more even (Red 37%), so small batches mislead here. My suggestion: fix Red after Greg has played the fronts, since the rules may change first.
 
+**Display changes after Greg played the preview (Dec 19):** Greg liked how it plays and asked for cleaner borders (especially in Europe), to see what supplies a front, supply lines from city to front, a legible battle graphic with morale, and the MP on the battlefield.
+- **Cleaner front lines:** the border pieces are joined into continuous, smoothed lines instead of following every wiggle of a coast; short bits where the land only touches across water (Corsica–Sardinia, the Strait of Otranto, Gibraltar…) are dotted, like sea links. Thinner lines for other factions' fronts. The MP token sits on the middle of the front's longest stretch, on its own side. (Claude read "messy borders" as the front lines; the region and province borders themselves are unchanged.)
+- **What feeds a front:** pick a front and the panel lists every city sending it MP (share, regions away, MP a turn); tap one to change its split.
+- **Supply lines:** pick a front or one of your cities and moving dashed lines show the route from each city to the front through your land, with "share → +MP" over the city. Shown on selection only, so the map stays readable.
+- **Battle badge:** the ⚔ is now a badge over the region with, for each side (attacker on top), the MP on the battlefield and a morale bar with the number. Tap it to open the battle. A battle that has just started shows "new".
+
 **Testing:** computer-only games through the whole 50 turns with no errors, and a phone-sized browser run against the computer: placing the starting MP, attack and advance buttons, the city split screen, transfers, the order list, submitting, the turn replay, placing units in a battle, and a game played to the end.
 
 ## v0.11.0 details

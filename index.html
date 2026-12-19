@@ -140,6 +140,16 @@ polygon.mtn{fill:#0b0b0b;stroke:#000;stroke-width:.35}
 .tok.seen{opacity:.5}.tok.seen rect{stroke-dasharray:1 .9;stroke:#ddd}
 .fline{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .fline.sel{stroke:#f2c14e}
+.fline.fdot{stroke-dasharray:.1 2.6}
+.sline{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;stroke-dasharray:2.2 1.6}
+.sline.flow{animation:sflow 1.2s linear infinite}
+@keyframes sflow{to{stroke-dashoffset:-3.8}}
+@media (prefers-reduced-motion:reduce){.sline.flow{animation:none}}
+.bbadge{pointer-events:auto;cursor:pointer}
+.bbg{fill:rgba(16,20,28,.94);stroke:#e0463a;stroke-width:.7}
+.bsw{font-size:6px;text-anchor:middle;dominant-baseline:central;fill:#fff}
+.bnum{font-size:3.5px;font-weight:800;text-anchor:middle;dominant-baseline:central;fill:#fff}
+.bmo{font-size:3.4px;font-weight:700;text-anchor:start;dominant-baseline:central;fill:#ddd}
 .unitsG .ftok{pointer-events:auto;cursor:pointer}
 .tok.low rect{stroke:#ffb03a;stroke-width:1.2}
 .arrow.adv{stroke-dasharray:1.6 1.2}
@@ -147,6 +157,7 @@ polygon.mtn{fill:#0b0b0b;stroke:#000;stroke-width:.35}
 .flist{margin-top:6px}.frow{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.frow>span{flex:1}.frow b{min-width:44px;text-align:center}.frow small{color:var(--muted)}.frow .chip{min-height:0;padding:6px 10px}
 .chip.lowc{border-color:#ffb03a}
 .fchips{flex-wrap:wrap}
+.fed{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:5px}.fed .chip{min-height:0;padding:5px 9px;font-size:13px}
 .fog{fill:rgba(3,7,13,.5);pointer-events:none}
 .sup{font-size:3.6px;font-weight:800;text-anchor:middle;fill:#ffb03a;paint-order:stroke;stroke:#000;stroke-width:.7px}
 .brow .warn{color:#ffb3a6}
@@ -1731,7 +1742,7 @@ function panTo(h){ // bring a region into view if it's off screen
   const up=e=>{
     if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);
     if(PT.size===0){
-      if(drag&&!drag.moved&&e.type==='pointerup'){const t=document.elementFromPoint(e.clientX,e.clientY),ft=t&&t.closest&&t.closest('[data-fr]'),c=t&&t.closest&&t.closest('[data-c]');if(ft)onFrontTap(+ft.dataset.fr);else if(c)onCellTap(+c.dataset.c)}
+      if(drag&&!drag.moved&&e.type==='pointerup'){const t=document.elementFromPoint(e.clientX,e.clientY),ft=t&&t.closest&&t.closest('[data-fr]'),bb=t&&t.closest&&t.closest('[data-bh]'),c=t&&t.closest&&t.closest('[data-c]');if(ft)onFrontTap(+ft.dataset.fr);else if(bb)act('battle',{h:bb.dataset.bh});else if(c)onCellTap(+c.dataset.c)}
       drag=null;pinch=null;
     }else if(PT.size===1){pinch=null;const p=[...PT.values()][0];drag={x:p.x,y:p.y,vx:VIEW.x,vy:VIEW.y,moved:true}}
   };
@@ -2170,16 +2181,59 @@ function act(a,ds){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act,b.dataset)});
 
 // ================= rendering =================
-// the border between a front's regions and its neighbour's (land borders and sea links)
-function frontLinePath(M,F){
-  const Rs=new Set(F.regs),Es=new Set(F.foe),[vx,,vw]=M.vb;let d='';
-  M.edges.forEach(e=>{if(e.a>=0&&(Rs.has(e.a)&&Es.has(e.b)||Rs.has(e.b)&&Es.has(e.a)))d+=e.d});
-  M.links.forEach(l=>{if(!(Rs.has(l.a)&&Es.has(l.b)||Rs.has(l.b)&&Es.has(l.a)))return;
-    if(!l.wrap){d+=`M${l.x1},${l.y1}L${l.x2},${l.y2}`;return}
-    const [lx,ly,rx,ry]=l.x1<l.x2?[l.x1,l.y1,l.x2,l.y2]:[l.x2,l.y2,l.x1,l.y1];d+=`M${lx},${ly}L${vx-30},${(ly+ry)/2}M${rx},${ry}L${vx+vw+30},${(ly+ry)/2}`});
-  return d;
+// ---- front lines ----
+// A front's line is the border between its regions and its neighbour's. The map's border pieces are joined into
+// continuous lines, then simplified and smoothed so they don't follow every wiggle of a coast. Short pieces where
+// the land only touches across water (when the front also has a longer stretch) are drawn dotted, like sea links.
+const FL_SIMPLIFY=0.7, FL_MINOR=7, FL_MAJOR=18;
+const EDGE_PTS=new Map(),FGEO=new Map();
+function edgePts(M,k){let p=EDGE_PTS.get(k);if(!p){p=M.edges[k].d.slice(1).split('L').map(q=>q.split(',').map(Number));EDGE_PTS.set(k,p)}return p}
+function joinLines(segs){
+  const used=segs.map(()=>false),out=[],near=(a,b)=>Math.abs(a[0]-b[0])<0.2&&Math.abs(a[1]-b[1])<0.2;
+  for(let i=0;i<segs.length;i++){if(used[i])continue;used[i]=true;let L=segs[i].slice(),grown=true;
+    while(grown){grown=false;
+      for(let j=0;j<segs.length;j++){if(used[j])continue;const q=segs[j],e=L[L.length-1],b=L[0];
+        if(near(e,q[0]))L=L.concat(q.slice(1));else if(near(e,q[q.length-1]))L=L.concat(q.slice(0,-1).reverse());
+        else if(near(b,q[q.length-1]))L=q.slice(0,-1).concat(L);else if(near(b,q[0]))L=q.slice(1).reverse().concat(L);else continue;
+        used[j]=true;grown=true}}
+    out.push(L)}
+  return out;
 }
-// where a front's MP token sits: on its own side of the border, in the middle of it
+function simplify(P,eps){
+  if(P.length<3)return P;const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const [i,j]=st.pop();const [ax,ay]=P[i],[bx,by]=P[j],L=Math.hypot(bx-ax,by-ay)||1e-9;let m=-1,md=eps;
+    for(let k=i+1;k<j;k++){const d=Math.abs((bx-ax)*(ay-P[k][1])-(ax-P[k][0])*(by-ay))/L;if(d>md){md=d;m=k}}
+    if(m>=0){keep[m]=1;st.push([i,m],[m,j])}}
+  return P.filter((q,i)=>keep[i]);
+}
+function smooth(P){for(let it=0;it<2;it++){if(P.length<3)return P;const o=[P[0]];
+  for(let i=0;i<P.length-1;i++){const [ax,ay]=P[i],[bx,by]=P[i+1];if(i>0)o.push([ax*0.75+bx*0.25,ay*0.75+by*0.25]);if(i<P.length-2)o.push([ax*0.25+bx*0.75,ay*0.25+by*0.75])}
+  o.push(P[P.length-1]);P=o}return P}
+const lineLen=P=>{let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return L};
+const ptsD=P=>'M'+P.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join('L');
+// {d: solid line, dd: dotted (water), at: [x,y] for its MP token}
+function frontGeo(M,F){
+  const key=F.f+'|'+F.regs.join(',')+'|'+F.foe.join(',');let G0=FGEO.get(key);if(G0)return G0;
+  if(FGEO.size>600)FGEO.clear();
+  const Rs=new Set(F.regs),Es=new Set(F.foe),[vx,,vw]=M.vb,segs=[];
+  M.edges.forEach((e,k)=>{if(e.a>=0&&(Rs.has(e.a)&&Es.has(e.b)||Rs.has(e.b)&&Es.has(e.a)))segs.push(edgePts(M,k))});
+  const lines=joinLines(segs).map(P=>{const Q=smooth(simplify(P,FL_SIMPLIFY));return{P:Q,L:lineLen(Q)}});
+  const big=lines.reduce((m,l)=>Math.max(m,l.L),0);
+  let d='',dd='';
+  lines.forEach(l=>{if(l.L<FL_MINOR&&big>=FL_MAJOR)dd+=ptsD(l.P);else d+=ptsD(l.P)});
+  M.links.forEach(l=>{if(!(Rs.has(l.a)&&Es.has(l.b)||Rs.has(l.b)&&Es.has(l.a)))return;
+    if(!l.wrap){dd+=`M${l.x1},${l.y1}L${l.x2},${l.y2}`;return}
+    const [lx,ly,rx,ry]=l.x1<l.x2?[l.x1,l.y1,l.x2,l.y2]:[l.x2,l.y2,l.x1,l.y1];dd+=`M${lx},${ly}L${vx-30},${(ly+ry)/2}M${rx},${ry}L${vx+vw+30},${(ly+ry)/2}`});
+  // the token sits at the middle of the longest stretch, nudged towards the front's own side
+  let at=null;const top=lines.slice().sort((a,b)=>b.L-a.L)[0];
+  if(top&&top.L>=FL_MINOR){let half=top.L/2,P=top.P;
+    for(let i=1;i<P.length;i++){const s=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(half<=s||i===P.length-1){const t=s?Math.min(1,half/s):0;at=[P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t];break}half-=s}
+    let best=null,bd=1e9;for(const r of F.regs){const c=M.cells[r],dd2=Math.hypot(c.x-at[0],c.y-at[1]);if(dd2<bd){bd=dd2;best=c}}
+    if(best&&bd>0){const k=Math.min(4.5,bd*0.4)/bd;at=[at[0]+(best.x-at[0])*k,at[1]+(best.y-at[1])*k]}}
+  if(!at)at=frontXY(M,F);
+  G0={d,dd,at};FGEO.set(key,G0);return G0;
+}
+// fallback token spot: on its own side of the border, in the middle of it
 function frontXY(M,F){
   let x=0,y=0,n=0;const Es=new Set(F.foe);
   for(const r of F.regs)for(const j of M.cells[r].nb){if(!Es.has(j))continue;const a=M.cells[r],b=M.cells[j];if(Math.abs(a.x-b.x)>M.vb[2]/2)continue;x+=a.x*0.62+b.x*0.38;y+=a.y*0.62+b.y*0.38;n++}
@@ -2189,19 +2243,68 @@ function drawFronts(list,vf,sel,place){
   const M=G.map,gL=R.paths;
   // other factions' lines first (wider), then yours on top
   const ord=list.slice().sort((a,b)=>(a.f===vf?1:0)-(b.f===vf?1:0));
-  ord.forEach(F=>{const d=frontLinePath(M,F);if(!d)return;
-    // yours: white edge, your colour inside; theirs: a wider dark edge, so where two fronts meet both show
-    el('path',{d,class:'fline',stroke:F.f===vf?'#fff':'rgba(0,0,0,.75)','stroke-width':F.f===vf?3:4.8},gL);
-    el('path',{d,class:'fline'+(F.id!=null&&F.id===sel?' sel':''),stroke:`hsl(${PCOL[F.f].h} 90% ${F.f===vf?48:60}%)`,'stroke-width':F.f===vf?1.8:3.4},gL)});
+  ord.forEach(F=>{const {d,dd}=frontGeo(M,F),mine=F.f===vf,on=F.id!=null&&F.id===sel;
+    const col=`hsl(${PCOL[F.f].h} 90% ${mine?50:60}%)`;
+    // yours: white edge, your colour inside; theirs: a dark edge, so where two fronts meet both show
+    if(d){el('path',{d,class:'fline',stroke:mine?'#fff':'rgba(0,0,0,.7)','stroke-width':mine?3.2:3.6},gL);
+      el('path',{d,class:'fline'+(on?' sel':''),stroke:col,'stroke-width':mine?2:2.4},gL)}
+    if(dd)el('path',{d:dd,class:'fline fdot'+(on?' sel':''),stroke:col,'stroke-width':mine?1.6:1.8},gL)});
   const used=[];
-  list.forEach(F=>{let [x,y]=frontXY(M,F);
-    for(const [ux,uy] of used)if(Math.hypot(ux-x,uy-y)<7){y+=6}
+  list.forEach(F=>{let [x,y]=frontGeo(M,F).at;
+    for(const [ux,uy] of used)if(Math.hypot(ux-x,uy-y)<8){y+=8}
     used.push([x,y]);
     const n=place?placedOn(UI.as,F.id):Math.floor(F.n),t=''+n,w=3.4*t.length+3.4;
-    const g=el('g',{class:'tok ftok'+(F.id!=null&&F.id===sel?' sel':'')+(F.f===vf&&n<MIN_ATTACK&&F.k>=0&&!place?' low':''),transform:`translate(${x.toFixed(2)},${y.toFixed(2)})`},R.unitsG);
+    const g=el('g',{class:'tok ftok'+(F.id!=null&&F.id===sel?' sel':'')+(F.f===vf&&n<MIN_ATTACK&&F.k>=0&&!place?' low':''),transform:`translate(${x.toFixed(2)},${y.toFixed(2)}) scale(1.25)`},R.unitsG);
     if(F.id!=null&&F.f===vf)g.setAttribute('data-fr',F.id);
     el('rect',{x:-w/2,y:-3.8,width:w,height:7.6,rx:3.8,fill:ucol(F.f)},g);
-    el('text',{x:0,y:0.1},g).textContent=t;g.setAttribute('transform',g.getAttribute('transform')+' scale(1.25)')});
+    el('text',{x:0,y:0.1},g).textContent=t});
+}
+// supply lines: from each city through your land to a front it sends MP to (shown when a front or a city is picked)
+function supplyRoute(c,F){
+  const M=G.map,f=G.owner[c],goal=new Set(F.regs),prev=new Map([[c,-1]]),q=[c];let end=-1;
+  for(let i=0;i<q.length&&end<0;i++){const x=q[i];if(goal.has(x)){end=x;break}
+    for(const y of M.cells[x].nb)if(!prev.has(y)&&G.owner[y]===f){prev.set(y,x);q.push(y)}}
+  if(end<0)return null;const path=[];for(let x=end;x>=0;x=prev.get(x))path.unshift(x);return path;
+}
+function drawSupply(f,F,c){
+  const M=G.map;if(f==null||f<0)return;
+  const feeds=[];
+  if(F)M.cells.forEach((cell,i)=>{if(!cell.city||G.owner[i]!==f)return;const x=splitOf(f,i).find(x=>x.F===F&&x.p>0);if(x)feeds.push({c:i,F,x})});
+  else if(c!=null&&G.owner[c]===f&&M.cells[c].city)splitOf(f,c).filter(x=>x.p>0).forEach(x=>feeds.push({c,F:x.F,x}));
+  const col=`hsl(${PCOL[f].h} 100% 80%)`;
+  feeds.forEach(({c,F,x})=>{const path=supplyRoute(c,F);if(!path)return;
+    const P=path.map(h=>[M.cells[h].x,M.cells[h].y]),last=path[path.length-1],W=M.vb[2];
+    // end on the border, between the front's region and the land it faces
+    const fo=M.cells[last].nb.filter(j=>F.foe.includes(j)&&Math.abs(M.cells[j].x-M.cells[last].x)<W/2);
+    if(fo.length){const b=M.cells[fo[0]];P.push([M.cells[last].x*0.55+b.x*0.45,M.cells[last].y*0.55+b.y*0.45])}
+    if(P.length<2)P.unshift([P[0][0]-0.01,P[0][1]]);
+    // a step over the Bering Strait link is drawn off one edge of the map and back in at the other
+    const parts=[[P[0]]];
+    for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];
+      if(Math.abs(b[0]-a[0])>W/2){const out=a[0]<b[0]?-30:W+30,inn=a[0]<b[0]?W+30:-30,my=(a[1]+b[1])/2;parts[parts.length-1].push([out,my]);parts.push([[inn,my]])}
+      parts[parts.length-1].push(b)}
+    const d=parts.map(q=>ptsD(smooth(q))).join('');
+    el('path',{d,class:'sline',stroke:'rgba(0,0,0,.65)','stroke-width':2.2},R.paths);
+    el('path',{d,class:'sline flow',stroke:col,'stroke-width':1.2},R.paths);
+    const [ex,ey]=P[P.length-1];el('circle',{cx:ex,cy:ey,r:1.3,fill:col,stroke:'#fff','stroke-width':0.5},R.paths);
+    const cc=M.cells[c],n=r1(cityProd(G,c)*x.p/100*x.k);
+    el('text',{x:cc.x,y:cc.y-4.2,class:'qb'},R.fx).textContent=`${x.p}% → +${n}`});
+}
+// battles: a badge with each side's MP on the field and its morale
+function drawBattle(h,b){
+  const M=G.map,c=M.cells[h],g=el('g',{class:'bbadge',transform:`translate(${c.x.toFixed(1)},${(c.y-12).toFixed(1)})`,'data-bh':h},R.unitsG);
+  if(!b){el('rect',{x:-4.5,y:-4.5,width:9,height:9,rx:2.4,class:'bbg'},g);el('text',{x:0,y:0.3,class:'bsw'},g).textContent='⚔';return}
+  const Gb=btG(b),W=40,H=13.6;
+  el('rect',{x:-W/2,y:-H/2,width:W,height:H,rx:2.6,class:'bbg'},g);
+  el('text',{x:-W/2+4,y:0.3,class:'bsw'},g).textContent='⚔';
+  // attacker on top, defender below
+  [1,0].forEach((s,row)=>{const f=b.fs[s],sd=Gb.sides[s],y=-H/2+1.6+row*5.4,col=sideCol(f);
+    const fw=Math.round(AB.fieldWorthOf(Gb,s)),mo=Math.max(0,Math.round(sd.morale)),x0=-W/2+8;
+    el('rect',{x:x0,y,width:10.5,height:4.6,rx:1.2,fill:f<0?'#6d6a62':ucol(f)},g);
+    el('text',{x:x0+5.25,y:y+2.45,class:'bnum'},g).textContent=b.t0>=G.turn?'new':fw;
+    el('rect',{x:x0+12,y:y+1.1,width:10,height:2.4,rx:1.2,fill:'rgba(255,255,255,.18)'},g);
+    if(mo>0)el('rect',{x:x0+12,y:y+1.1,width:10*mo/BS.moraleStart,height:2.4,rx:1.2,fill:col},g);
+    el('text',{x:x0+23.6,y:y+2.45,class:'bmo'},g).textContent=mo});
 }
 function render(){
   if(!G||!R)return;
@@ -2235,7 +2338,8 @@ function render(){
   R.home.setAttribute('d',plotting&&G.phase==='place'&&!G.submitted[f]?regionsPath(M,[...new Set(frontsOf(G,f).flatMap(F=>F.regs))]):'');
   R.reach.setAttribute('d',rd);
   if(UI.info!=null&&!rv){const c=M.cells[UI.info];el('path',{d:c.d,class:'selreg'},R.paths)}
-  bh.forEach(h=>{const c=M.cells[h];el('text',{x:c.x,y:c.y-5.4,class:'clash'},R.fx).textContent='⚔'});
+  bh.forEach(h=>drawBattle(h,!rv&&G.bt?G.bt[h]:null));
+  if(!rv&&f!=null&&G.phase==='orders'&&(UI.fsel!=null||UI.info!=null))drawSupply(f,UI.fsel!=null?frontById(G,UI.fsel):null,UI.fsel!=null?null:UI.info);
   if(rv){
     const fv=rv.fr,mine=g=>vf==null||g===vf;
     (fv.ad||[]).forEach(([a,h,g])=>{if(rv.sees(h))arrow([a,h],pcol(g),R.paths,'adv')});
@@ -2291,9 +2395,12 @@ function frontHTML(){
   const inc=incomeOf(f,F.id),bs=myBattles(f).filter(b=>btFront(G,b,b.fs.indexOf(f))===F),out=tfOut(f,F.id);
   const cut=!F.regs.some(r=>ownDistFrom(G,f,G.map.cells.map((c,i)=>c.city&&G.owner[i]===f?i:-1).filter(i=>i>=0)).has(r));
   const foe=F.k>=0?(G.fr||[]).filter(E=>E.f===F.k&&E.k===f&&E.regs.some(r=>F.foe.includes(r))):[];
+  const feeds=[];G.map.cells.forEach((c,i)=>{if(!c.city||G.owner[i]!==f)return;const x=splitOf(f,i).find(x=>x.F===F&&x.p>0);if(x)feeds.push({i,x,n:r1(cityProd(G,i)*x.p/100*x.k)})});
+  feeds.sort((a,b)=>b.n-a.n);
+  const fed=feeds.length?`<div class="fed"><span class="rd">Fed by</span>${feeds.map(({i,x,n})=>`<button class="chip" ${canPlot()?`data-act="city" data-c="${i}"`:'disabled'}>🏭 ${esc(G.map.cells[i].city.name)} <span class="rd">${x.p}% · ${x.d} region${x.d===1?'':'s'}</span> <b>+${n}</b></button>`).join('')}</div>`:'<br><span class="rd">No city sends MP here yet: tap a city to send some.</span>';
   return`<div class="info"><b>${frontLbl(F)}</b> · <b>${Math.floor(F.n)} MP</b>${out?` <span class="rd">(${out} leaving)</span>`:''}<br>
     <span class="rd">${F.regs.length} region${F.regs.length>1?'s':''} on it: ${F.regs.map(r=>esc(cname(G,r))).join(', ')}</span><br>
-    🏭 +${Math.round(inc)} MP a turn from your cities${bs.length?` · ⚔ ${bs.length} battle${bs.length>1?'s':''}: ${bs.map(b=>esc(cname(G,b.h))).join(', ')}`:''}
+    🏭 +${Math.round(inc)} MP a turn from your cities${bs.length?` · ⚔ ${bs.length} battle${bs.length>1?'s':''}: ${bs.map(b=>esc(cname(G,b.h))).join(', ')}`:''}${fed}
     ${foe.length?`<br>Facing: ${foe.map(E=>`<span style="color:${pcol(E.f)}">${esc(PN(G,E.f))}</span> ${Math.floor(E.n)} MP`).join(', ')}`:''}
     ${cut?`<br><span style="color:#ffb03a">⚠ None of your cities can reach this front: it loses ${POCKET_LOSS} MP a turn</span>`:''}
     ${canPlot()?`<div class="row" style="margin-top:6px"><button class="chip" data-act="tf" data-fr="${F.id}" ${freeOf(f,F)>0&&frontsOf(G,f).length>1?'':'disabled'}>↔ Transfer MP to another front</button></div>`:''}</div>`;
@@ -2439,7 +2546,7 @@ function openMenu(){
   ${G.supply?`<p class="sub"><b>Cut off:</b> a front that none of your cities can reach through your own land gets no MP and loses ${POCKET_LOSS} MP a turn.</p>`:''}
   <p class="sub"><b>Winning:</b> lose your ★ capital and you're out. After turn ${MAX_TURNS}, whoever holds the most cities wins.</p>
   <h3>Map key</h3>
-  <p class="sub">★ capital · large ● and small • cities · thick black lines: province borders · thin lines: region borders · white dots: sea links · thick coloured lines: fronts, with their MP on a round token (orange outline: under ${MIN_ATTACK} MP) · grey tokens: neutral garrisons · gold: regions you can attack or advance into · arrows: your orders (dashed: advance) · ⚔ battle${G.fog?' · darker regions: out of sight':''}</p>
+  <p class="sub">★ capital · large ● and small • cities · thick black lines: province borders · thin lines: region borders · white dots: sea links · thick coloured lines: fronts, with their MP on a round token (orange outline: under ${MIN_ATTACK} MP); dotted where the land only touches across water · pick a front or one of your cities to see its supply lines (moving dashes from each city to the front) and which cities feed it · ⚔ battle badge: each side's MP on the battlefield and its morale bar (attacker on top); tap it to open the battle · grey tokens: neutral garrisons · gold: regions you can attack or advance into · arrows: your orders (dashed: advance)${G.fog?' · darker regions: out of sight':''}</p>
   <h3>Provinces</h3>${cs}
   <h3>War log</h3><div class="log">${G.log.filter(logOK).slice(-80).reverse().map(logLine).join('')}</div>
   <div class="row"><button data-act="home">All my games</button><button data-act="openSetup">New game</button></div>

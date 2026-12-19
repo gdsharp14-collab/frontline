@@ -46,7 +46,7 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
   - fronts that **join up** add their pools together;
   - a front that **splits** shares its pool out by the number of regions in each piece;
   - a front that **disappears** hands its pool to the front that took over most of its regions (or the nearest one).
-- **On screen:** each front is a thick line in your colour along the border, with its MP on a round token. An orange outline means a front against another faction has under 100 MP. Tap a front's token (or the Fronts row in the panel) to see its pool, what it gets each turn, its battles and what it faces. Other factions' fronts are drawn the same way in their colour, when you can see them (section 8).
+- **On screen:** each front is a thick line in your colour along the border (dotted where the land only touches across water), with its MP on a round token. An orange outline means a front against another faction has under 100 MP. Tap a front's token (or the Fronts row in the panel) to see its pool, which cities feed it and how much, its battles and what it faces. Picking a front or one of your cities also draws **supply lines**: moving dashes from each city to the front along the route through your land. Other factions' fronts are drawn the same way in their colour, when you can see them (section 8).
 
 ## 5. Orders
 Each turn you can give these orders, all at the same time as everyone else:
@@ -77,6 +77,7 @@ Since v0.10.0, battles are fought on a battlefield in rounds, with **morale** de
 - **Winning:** a side at **0 morale** breaks. The winner holds or takes the region. **Each side's field goes back to its front × its morale left**, so the loser's field is lost (its pool is untouched). A losing neutral garrison is destroyed.
 - **Blitzkrieg:** if both sides reach 0 in the same round, one last round is fought next turn with no minimum and no stake: whoever wins that round wins the battle and keeps 1 MP of its field; the loser keeps none. If nobody wins it, the side that lost the smaller share wins.
 - **Retreat:** instead of fighting the next round, choose **↩ Retreat** in the battle screen or on the region. Your field × your morale go back to your front, and the other side keeps the region.
+- **On the map**, each battle has a badge showing, for each side (attacker on top), the MP on the battlefield and its morale; tap it to open the battle.
 - **On the order screen**, battles that need units are outlined in gold, and **Next ▶** opens them. **In the turn replay**, the battle step has a ▶ button for each battle you can see, which plays that round.
 - **Computer factions and neutral garrisons** place their units with the battle tester's simple computer player, and retreat when they're doing worse and their morale is 40 or less (never from their own ★ capital).
 
