@@ -1,6 +1,6 @@
 # Warsea Conquest — Game Rules
 
-*Last updated: December 19, 2026 · Matches game version **v0.10.1***
+*Last updated: December 19, 2026 · Matches game version **v0.11.0***
 
 This file describes the game as it's actually built, plus ideas that aren't built yet (section 12).
 
@@ -16,9 +16,10 @@ This file describes the game as it's actually built, plus ideas that aren't buil
 ## 2. The map
 One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own division of the world, not a copy of the Risk board, drawn from real country shapes with Europe a little enlarged so it's readable on a phone.
 
-- **41 provinces**, each split into **2–4 regions**: **128 regions** in all. Thick black lines are province borders, thin lines are region borders.
-- **72 cities**, at least one in every province: **★ capitals** (one per faction), **large cities** (●) and **small cities** (•). A region is named after its city if it has one.
-- **Sea links** (lines of white dots) join land across the water, like Alaska to Siberia, Iceland to Greenland, Brazil to West Africa or Australia to New Zealand. A sea link works exactly like a border between two regions. The Alaska–Siberia link runs off both edges of the map.
+- **30 provinces** (since v0.11.0; it was 41), each split into **2–3 regions**: **80 regions** in all. Thick black lines are province borders, thin lines are region borders.
+- **30 cities, exactly one in every province:** **★ capitals** (one per faction), **large cities** (●) and **small cities** (•). A region is named after its city if it has one.
+- **The 21 neutral provinces and their cities:** Canada & Alaska (Vancouver), Mexico & Caribbean (Mexico City), Andes (Bogotá), Brazil (São Paulo), Southern Cone (Buenos Aires), Nordic, with Greenland and Iceland (Stockholm), Iberia (Madrid), Mediterranean (Rome), Russia (Moscow), North Africa (Cairo), West Africa (Lagos), East Africa (Nairobi), Southern Africa (Johannesburg), Middle East (Istanbul), Persia & Central Asia (Tehran), Siberia (Novosibirsk), Inner Asia (Ulaanbaatar), Japan (Tokyo), India (Delhi), Southeast Asia (Jakarta), Australasia (Sydney).
+- **Sea links** (lines of white dots) join land across the water, like Alaska to Kamchatka, Iceland to Greenland, Brazil to West Africa or Australia to New Zealand. A sea link works exactly like a border between two regions. The Alaska–Kamchatka link runs off both edges of the map.
 - **Starting positions:**
 
 | Faction | Home provinces | Cities |
@@ -28,7 +29,8 @@ One map: **the Earth** (since v0.8.0; the hex maps are gone). It's our own divis
 | **Green** | Northern China, Southern China, Korea | ★ Beijing, Shanghai (large), Seoul (small) |
 
 - Everything else starts **neutral** (grey). **Neutral cities have a garrison** (since v0.9.0): **200–350 MP in a small city, 300–500 MP in a large one**, bigger the further the city is from every faction's ★ capital (in steps of 50), so each faction's nearest cities are the easiest. Garrisons defend but never move or grow. Neutral land without a city is empty.
-- **Balance** (300 computer-only games, v0.9.0): Red 35%, Blue 31%, Green 34% of wins; no faction was eliminated. The game is slow: each faction ends with about 11 cities, a neutral city takes about 8 turns of battle to fall, and the first battle between two factions comes around turn 38.
+- **Garrisons now** (v0.11.0): Madrid, Novosibirsk and Ulaanbaatar 200; Bogotá 250; São Paulo, Buenos Aires and Nairobi 300; Vancouver, Mexico City, Rome, Stockholm, Moscow, Tokyo and Delhi 350; Cairo, Lagos, Johannesburg, Istanbul, Tehran and Jakarta 400; Sydney 450.
+- **Balance** (200 computer-only games, v0.11.0 with morale battles): Red 55%, Blue 20%, Green 25% of wins. Blue is eliminated in about 1 game in 4, almost always by Red. Each faction ends with about 6–11 of the 30 cities, and the first battle between two factions comes around turn 30.
 
 ## 3. Setting up
 - Before turn 1, each faction places **300 MP** anywhere in its three home provinces. Each tap on a region adds 50 MP. MP not placed go on the ★ capital.
