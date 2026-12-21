@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unit test map</title>
+<meta name="claude:search" content="A battle testing map for a WWII-style autobattler. Place riflemen, machine guns, mortars, anti-tank guns and tanks for two sides on a 60 by 62 square field of 10 metre squares, watch them fight, and edit every unit's stats. Includes repeat runs and a matchup grid that pits every unit against every other at equal cost.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9ebe0,#14160f);--panel:light-dark(#fbfbf6,#1e2117);--ink:light-dark(#1c1f14,#e9ebe0);--mut:light-dark(#5b604d,#a4a995);--line:light-dark(#d3d6c5,#363a2b);--hd:#2b3014;--acc:#e3a72b;--blue:#2f67cf;--red:#c8402f;--blueS:light-dark(#dfe8fa,#1d2a45);--redS:light-dark(#f8e0dc,#47231d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--hd);color:#f2f1e5;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+h1{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em}
+header .sub{color:#c9cbb4;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+button:disabled{opacity:.45;cursor:default}
+header button,header select{background:#3d4420;border-color:#59613a;color:#f2f1e5}
+header button.go{background:var(--acc);color:#1d1a0c;border-color:var(--acc);min-width:96px}
+select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:4px 8px}
+.clock{font:700 22px/1 "Barlow Condensed",sans-serif;min-width:70px;text-align:right}
+.mp{display:flex;gap:10px;font-weight:700}
+.mp .b{color:#9cc0ff}.mp .r{color:#ffab9e}
+main{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media(max-width:1050px){main{grid-template-columns:minmax(0,1fr)}}
+.board{display:flex;flex-direction:column;gap:6px;align-items:center}
+canvas{display:block;border-radius:6px;box-shadow:0 1px 0 rgba(0,0,0,.25);touch-action:manipulation;cursor:crosshair}
+#hint{font-size:14px;color:var(--mut);text-align:center;min-height:21px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;align-self:start}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:transparent;border-bottom:3px solid transparent;min-height:46px}
+.tabs button[aria-selected=true]{border-bottom-color:var(--acc)}
+.pane{padding:12px 14px;display:none}
+.pane.on{display:block}
+h2{font:700 20px/1.1 "Barlow Condensed",sans-serif;margin:14px 0 8px}
+h2:first-child{margin-top:2px}
+p.note{color:var(--mut);font-size:14px;margin:6px 0}
+.units{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px}
+.units button{text-align:left;padding:6px 10px;line-height:1.2}
+.units button small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.units button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#1d1a0c}
+input[type=number]{width:72px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:2px 6px}
+input[type=text]{min-height:38px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:2px 8px}
+.army{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.army>div{border-radius:8px;padding:8px 10px;font-size:14px}
+.army .b{background:var(--blueS)}.army .r{background:var(--redS)}
+.army b{display:block;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut);font-size:13px;vertical-align:bottom;white-space:normal}
+.scroll{overflow-x:auto}
+.stats input[type=number]{width:100%;min-width:44px;min-height:32px;font-size:15px;text-align:right;padding:2px 4px}
+.stats td,.stats th{padding:3px 2px}
+.stats input[type=number]{-moz-appearance:textfield;appearance:textfield;font-size:14px;padding:2px 3px}
+.stats input::-webkit-inner-spin-button,.stats input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.stats td:first-child{white-space:normal;min-width:96px;padding-right:6px}
+.stats td.calc{color:var(--mut)}
+.banner{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:2px 0 6px}
+.banner.b{color:var(--blue)}.banner.r{color:var(--red)}
+.side-h{font-weight:700;margin:10px 0 2px}
+.side-h.b{color:var(--blue)}.side-h.r{color:var(--red)}
+.grid td{text-align:center;cursor:pointer;font-weight:600;padding:6px 2px}
+.grid td small{display:block;font-weight:400;font-size:11px;opacity:.85}
+.grid th{text-align:center}
+textarea{width:100%;min-height:90px;font:13px/1.3 ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;padding:6px}
+.saves li{display:flex;gap:6px;align-items:center;margin:4px 0}
+.saves li span{flex:1}
+.saves{list-style:none;padding:0;margin:4px 0}
+.saves button{min-height:34px;padding:2px 10px}
+.msg{font-size:14px;color:var(--mut);min-height:20px}
+details summary{cursor:pointer;font-weight:600;margin:10px 0 4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Unit test map</h1><div class="sub">60 × 62 squares · 10 m each · straight damage, no armor</div></div>
+  <div class="ctl">
+    <div class="mp"><span class="b" id="mpB">Blue 0 MP</span><span class="r" id="mpR">Red 0 MP</span></div>
+    <span class="clock" id="clock">0.0 s</span>
+    <select id="speed" aria-label="Speed">
+      <option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
+    </select>
+    <button class="go" id="go">Fight</button>
+    <button id="reset" disabled>Back to setup</button>
+  </div>
+</header>
+<main>
+  <section class="board">
+    <canvas id="cv" aria-label="Battle map"></canvas>
+    <div id="hint"></div>
+  </section>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-place" aria-selected="true">Place</button>
+      <button role="tab" id="t-res" aria-selected="false">Results</button>
+      <button role="tab" id="t-stats" aria-selected="false">Stats</button>
+      <button role="tab" id="t-match" aria-selected="false">Matchups</button>
+    </div>
+
+    <div class="pane on" id="p-place">
+      <h2>Pick a unit, then tap a zone</h2>
+      <div class="units" id="unitBtns"></div>
+      <div class="row">
+        <div class="seg"><button id="toolPlace" aria-pressed="true">Place</button><button id="toolDel" aria-pressed="false">Remove</button></div>
+        <span class="note" style="color:var(--mut);font-size:14px">Tap in the top zone for Red, bottom for Blue. Right-click removes.</span>
+      </div>
+      <h2>Quick add</h2>
+      <div class="row">
+        <input type="number" id="qaN" value="4" min="1" max="200" aria-label="Number of cards">
+        <span>cards of the picked unit for</span>
+        <select id="qaSide" aria-label="Side"><option value="0">Blue</option><option value="1">Red</option></select>
+        <select id="qaWhere" aria-label="Where"><option value="front">at the front</option><option value="mid">in the middle</option><option value="back">at the back</option></select>
+        <button id="qaGo">Add</button>
+      </div>
+      <div class="row">
+        <button id="mirB">Copy Blue to Red</button><button id="mirR">Copy Red to Blue</button>
+        <button id="clrB">Clear Blue</button><button id="clrR">Clear Red</button>
+      </div>
+      <div class="army" id="army"></div>
+      <h2>Saved setups</h2>
+      <div class="row"><input type="text" id="saveName" placeholder="Name this setup" aria-label="Setup name"><button id="saveGo">Save</button></div>
+      <ul class="saves" id="saves"></ul>
+    </div>
+
+    <div class="pane" id="p-res">
+      <div class="banner" id="banner">No battle yet</div>
+      <div id="resTables"><p class="note">Place units on both sides and press Fight.</p></div>
+      <h2>Repeat this battle</h2>
+      <div class="row"><input type="number" id="batchN" value="20" min="2" max="500" aria-label="Number of battles"><span>battles</span><button id="batchGo">Run</button></div>
+      <div id="batchOut" class="msg"></div>
+      <p class="note">Each run changes only who fires first (random first-shot timing), so close fights split and lopsided ones don't.</p>
+    </div>
+
+    <div class="pane" id="p-stats">
+      <h2>Unit stats</h2>
+      <p class="note">Edits apply to the next Fight. Ranges, speeds and blasts are in metres (10 m = 1 square). Size is squares taken (1, 4 = 2×2, 9 = 3×3). Grey columns are worked out like your sheet.</p>
+      <div class="scroll stats"><table id="statTbl"></table></div>
+      <h2>Who shoots whom first</h2>
+      <p class="note">Each row is the shooter. Higher = picks that target first (2 means it would shoot one twice as far away before a 1). 0 = never shoots it. Defaults come from your sheet's "Targets it prefers" column.</p>
+      <div class="scroll stats"><table id="prefTbl"></table></div>
+      <h2>Battle rules</h2>
+      <div class="scroll stats"><table id="setTbl"></table></div>
+      <div class="row">
+        <button id="copySheet">Copy for spreadsheet</button>
+        <button id="resetStats">Reset to sheet values</button>
+      </div>
+      <div class="msg" id="statMsg"></div>
+      <details><summary>Paste from spreadsheet</summary>
+        <p class="note">Copy the Units tab from the header row down (A1 to Q8 or wider) and paste it here. Columns are matched by their names.</p>
+        <textarea id="pasteBox" aria-label="Paste rows from your spreadsheet"></textarea>
+        <div class="row"><button id="pasteGo">Use these numbers</button></div>
+      </details>
+      <textarea id="copyBox" aria-label="Copied rows" style="display:none" readonly></textarea>
+    </div>
+
+    <div class="pane" id="p-match">
+      <h2>Every unit against every other</h2>
+      <p class="note">Each side spends the same MP on one unit type, lined up at the front, and fights it out. Each cell is the row unit's win rate (Blue) against the column unit (Red), with the winner's MP left underneath. Tap a cell to load it on the map.</p>
+      <div class="row"><span>MP each</span><input type="number" id="mBud" value="240" min="10" step="10" aria-label="MP each side"><span>Runs</span><input type="number" id="mRuns" value="3" min="1" max="20" aria-label="Runs per pair"><button id="mGo">Run all</button></div>
+      <div class="msg" id="mMsg"></div>
+      <div class="scroll"><table class="grid" id="mTbl"></table></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+{
+// ============ ENGINE START (runs in node too) ============
+const FIELD = {W: 60, ZONE: 28, NML: 6};
+FIELD.H = FIELD.ZONE * 2 + FIELD.NML;            // 62 rows: Red 0-27, no man's land 28-33, Blue 34-61
+const TYPES = ['rif', 'mg', 'mort', 'at', 'car', 'med', 'hvy'];
+const NAMES = {rif: 'Riflemen', mg: 'Machine-gun team', mort: 'Mortar team', at: 'Anti-tank gun', car: 'Armored car', med: 'Medium tank', hvy: 'Heavy tank'};
+const SHORT = {rif: 'Rifles', mg: 'MG', mort: 'Mortar', at: 'AT gun', car: 'Arm. car', med: 'Med tank', hvy: 'Hvy tank'};
+const TAG = {rif: '', mg: '', mort: '', at: 'AT', car: 'AC', med: 'MT', hvy: 'HT'};
+// Greg's sheet, Dec 21 (Warsea Conquest game stats.xlsx, Units tab)
+const SHEET = {
+  rif:  {cost: 10, count: 10, size: 1, hp: 100,  dmg: 50,   range: 75,  interval: 1.5, speed: 6,  setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 0,  lobbed: 0},
+  mg:   {cost: 15, count: 2,  size: 1, hp: 800,  dmg: 50,   range: 100, interval: 0.2, speed: 4,  setup: 2, pack: 1, moveMult: 1, minRange: 0, splash: 5,  lobbed: 0},
+  mort: {cost: 15, count: 2,  size: 1, hp: 200,  dmg: 250,  range: 200, interval: 3,   speed: 4,  setup: 2, pack: 1, moveMult: 1, minRange: 2, splash: 15, lobbed: 1},
+  at:   {cost: 40, count: 2,  size: 4, hp: 1000, dmg: 1000, range: 175, interval: 2.4, speed: 3,  setup: 2, pack: 1, moveMult: 1, minRange: 0, splash: 0,  lobbed: 0},
+  car:  {cost: 20, count: 1,  size: 4, hp: 1500, dmg: 125,  range: 100, interval: 0.5, speed: 16, setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 5,  lobbed: 0},
+  med:  {cost: 40, count: 1,  size: 4, hp: 3000, dmg: 800,  range: 110, interval: 1.6, speed: 12, setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 15, lobbed: 0},
+  hvy:  {cost: 60, count: 1,  size: 9, hp: 5000, dmg: 1000, range: 120, interval: 2,   speed: 8,  setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 20, lobbed: 0},
+};
+// shooter -> target weights, from the sheet's "Targets it prefers" (avoids armor = 0.3)
+const PREF0 = {
+  rif:  {rif: 1,   mg: 0.5, mort: 1.5, at: 1.5, car: 1,   med: 1,   hvy: 1},
+  mg:   {rif: 2,   mg: 0.5, mort: 0.5, at: 0.5, car: 0.3, med: 0.3, hvy: 0.3},
+  mort: {rif: 0.5, mg: 2,   mort: 1,   at: 2,   car: 0.3, med: 0.3, hvy: 0.3},
+  at:   {rif: 1,   mg: 1,   mort: 1,   at: 1,   car: 2,   med: 3,   hvy: 3},
+  car:  {rif: 1,   mg: 3,   mort: 3,   at: 1.5, car: 1,   med: 1,   hvy: 1},
+  med:  {rif: 1,   mg: 1,   mort: 1,   at: 1,   car: 1.5, med: 1,   hvy: 1},
+  hvy:  {rif: 1,   mg: 1,   mort: 1,   at: 1,   car: 1.5, med: 3,   hvy: 2},
+};
+const SET0 = {timeLimit: 300, splashEdge: 50, shellFlight: 1.5, spacing: 0};
+const STAT_COLS = [
+  ['cost', 'Cost (MP)'], ['count', 'Units per card'], ['size', 'Size (squares)'], ['hp', 'Health'], ['dmg', 'Damage'],
+  ['range', 'Range (m)'], ['interval', 'Attack interval (s)'], ['speed', 'Speed (m/s)'], ['setup', 'Set-up (s)'], ['pack', 'Pack-up (s)'],
+  ['moveMult', 'Damage taken moving (×)'], ['minRange', 'Min range (squares)'], ['splash', 'Splash (m)'], ['lobbed', 'Lobbed']];
+const SET_ROWS = [
+  ['timeLimit', 'Time limit (s)', 'Battle ends as a draw after this'],
+  ['splashEdge', 'Splash damage at blast edge (%)', '100% at the centre, fading to this at the edge'],
+  ['shellFlight', 'Lobbed shell flight time (s)', 'Shells land where the target was when fired'],
+  ['spacing', 'Gap between units in a card (squares)', '0 = packed shoulder to shoulder'],
+];
+const clone = o => JSON.parse(JSON.stringify(o));
+const CFG = {stats: clone(SHEET), pref: clone(PREF0), set: clone(SET0)};
+
+const zoneRows = s => s === 0 ? [FIELD.ZONE + FIELD.NML, FIELD.H - 1] : [0, FIELD.ZONE - 1];
+const sideOfRow = r => r >= FIELD.ZONE + FIELD.NML && r < FIELD.H ? 0 : r >= 0 && r < FIELD.ZONE ? 1 : -1;
+
+// how a card's units are laid out: a block of `cols` x `rows` units, each `side` squares wide
+function blockOf(t) {
+  const s = CFG.stats[t];
+  const side = Math.max(1, Math.round(Math.sqrt(Math.max(1, s.size))));
+  const n = Math.max(1, Math.round(s.count));
+  const cols = n >= 4 ? Math.ceil(n / 2) : n, rows = Math.ceil(n / cols);
+  const g = Math.max(0, Math.round(CFG.set.spacing));
+  return {side, n, cols, rows, g, w: cols * side + (cols - 1) * g, h: rows * side + (rows - 1) * g};
+}
+function cardUnits(card) {
+  const b = blockOf(card.t), out = [];
+  for (let i = 0; i < b.n; i++) {
+    // slot 0 sits in the front row on both sides, so mirrored armies match unit for unit
+    const c = i % b.cols, r0 = Math.floor(i / b.cols), r = card.side === 1 ? b.rows - 1 - r0 : r0;
+    out.push({x: card.x + c * (b.side + b.g) + b.side / 2, y: card.y + r * (b.side + b.g) + b.side / 2, slot: i});
+  }
+  return out;
+}
+function fits(list, side, t, x, y, ignoreId) {
+  const b = blockOf(t), [r0, r1] = zoneRows(side);
+  if (x < 0 || y < r0 || x + b.w > FIELD.W || y + b.h > r1 + 1) return false;
+  for (const c of list) {
+    if (c.id === ignoreId) continue;
+    const o = blockOf(c.t);
+    if (x < c.x + o.w && c.x < x + b.w && y < c.y + o.h && c.y < y + b.h) return false;
+  }
+  return true;
+}
+// find a free spot for a card: rows nearest the front first (or back / middle), centre columns first
+function autoSpot(list, side, t, where) {
+  const b = blockOf(t), depthMax = FIELD.ZONE - b.h;
+  const depths = [];
+  for (let d = 0; d <= depthMax; d++) depths.push(d);
+  if (where === 'back') depths.reverse();
+  if (where === 'mid') { const m = depthMax / 2; depths.sort((a, c) => Math.abs(a - m) - Math.abs(c - m) || a - c); }
+  const xs = [];
+  for (let x = 0; x + b.w <= FIELD.W; x++) xs.push(x);
+  const cx = (FIELD.W - b.w) / 2;
+  xs.sort((a, c) => Math.abs(a - cx) - Math.abs(c - cx) || a - c);
+  for (const d of depths) {
+    const y = side === 0 ? zoneRows(0)[0] + d : FIELD.ZONE - b.h - d;
+    for (const x of xs) if (fits(list, side, t, x, y)) return {x, y};
+  }
+  return null;
+}
+function addAuto(list, side, t, n, where, idRef) {
+  let added = 0;
+  for (let i = 0; i < n; i++) {
+    const p = autoSpot(list, side, t, where);
+    if (!p) break;
+    list.push({id: idRef.next++, side, t, x: p.x, y: p.y});
+    added++;
+  }
+  return added;
+}
+
+function rng32(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function unitStats(t) {
+  const s = CFG.stats[t];
+  return {t, cost: s.cost, n: Math.max(1, Math.round(s.count)), worth: s.cost / Math.max(1, Math.round(s.count)),
+    r: Math.max(1, Math.round(Math.sqrt(Math.max(1, s.size)))) / 2, hp: Math.max(1, s.hp), dmg: s.dmg,
+    rng: s.range / 10, cd: Math.max(0.05, s.interval), spd: s.speed / 10, setup: s.setup, pack: s.pack,
+    moveMult: s.moveMult, minR: s.minRange, spl: s.splash / 10, lob: !!s.lobbed, size: Math.max(1, s.size)};
+}
+const DT = 0.05;
+function newTally() { const o = {}; TYPES.forEach(t => o[t] = {cards: 0, units: 0, lost: 0, dealt: 0, waste: 0, kills: 0}); return o; }
+
+function newBattle(cards, seed, fx) {
+  const B = {time: 0, ents: [], shells: [], fx: [], fxOn: !!fx, over: false, result: null, tally: [newTally(), newTally()], pend: [],
+    edge: Math.max(0, Math.min(100, CFG.set.splashEdge)) / 100, flight: Math.max(0, CFG.set.shellFlight), limit: Math.max(5, CFG.set.timeLimit)};
+  const stats = {};
+  TYPES.forEach(t => stats[t] = unitStats(t));
+  let id = 1;
+  for (const cd of cards) {
+    const st = stats[cd.t], b = blockOf(cd.t);
+    const depth = cd.side === 0 ? cd.y - zoneRows(0)[0] : FIELD.ZONE - (cd.y + b.h);
+    B.tally[cd.side][cd.t].cards++;
+    for (const u of cardUnits(cd)) {
+      B.tally[cd.side][cd.t].units++;
+      // first-shot delay comes from the seed and the unit's place counted from its own front line,
+      // so a mirrored army gets exactly the same delays
+      const jr = rng32((seed || 1) * 73856093 ^ cd.x * 19349663 ^ depth * 83492791 ^ u.slot * 2654435761 ^ (TYPES.indexOf(cd.t) + 1) * 97)();
+      B.ents.push({id: id++, side: cd.side, t: cd.t, card: cd.id, slot: u.slot, st, x: u.x, y: u.y, hp: st.hp, alive: true,
+        cd: 0.2 + jr * Math.min(st.cd, 1.5), state: st.setup > 0 ? 'move' : 'ready', timer: 0, tgt: null, chase: null,
+        retarget: (u.slot % 7) * 0.03, face: cd.side === 0 ? -Math.PI / 2 : Math.PI / 2});
+    }
+  }
+  return B;
+}
+
+// ties go the same way for both sides: lower column first, then the unit nearer its own front
+const before = (o, b) => { const dx = Math.round((o.x - b.x) * 1e6); return dx < 0 || dx === 0 && o.slot < b.slot; };
+const gapOf = (a, b) => Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - a.st.r - b.st.r);
+function pickTarget(B, e, foes) {
+  const W = CFG.pref[e.t], st = e.st;
+  let best = null, bs = Infinity, chase = null, cs = Infinity;
+  for (const o of foes) {
+    if (!o.alive) continue;
+    const w = W[o.t];
+    if (!(w > 0)) continue;
+    const g = gapOf(e, o), s = Math.round((g + 1) / w * 1e6) / 1e6;
+    if (g <= st.rng + 1e-9 && g >= st.minR && (s < bs || s === bs && before(o, best))) { bs = s; best = o; }
+    if (s < cs || s === cs && before(o, chase)) { cs = s; chase = o; }
+  }
+  e.tgt = best; e.chase = best ? null : chase;
+}
+function damage(B, o, amt, side, t) { if (amt > 0) B.pend.push(o, amt, side, t); }
+// a blast at (x,y): units whose footprint overlaps the circle get hit, full at the centre down to `edge` at the rim
+function blast(B, x, y, side, st, primary) {
+  for (const o of B.ents) {
+    if (!o.alive || o.side === side) continue;
+    let f = 0;
+    if (o === primary) f = 1;
+    else {
+      const d = Math.hypot(o.x - x, o.y - y), edgeD = Math.max(0, d - o.st.r);
+      if (st.spl > 0) { if (edgeD < st.spl - 1e-9) f = 1 - (1 - B.edge) * (edgeD / st.spl); }
+      else if (d < o.st.r) f = 1;
+    }
+    if (f > 0) damage(B, o, st.dmg * f, side, st.t);
+  }
+}
+
+function step(B) {
+  if (B.over) return;
+  B.time = Math.round((B.time + DT) * 1e6) / 1e6;
+  B.pend.length = 0;
+  for (const sh of B.shells) if (!sh.done && B.time >= sh.land - 1e-9) {
+    sh.done = true;
+    blast(B, sh.x, sh.y, sh.side, sh.st, null);
+    if (B.fxOn) B.fx.push({k: 'boom', x: sh.x, y: sh.y, r: sh.st.spl, t0: B.time});
+  }
+  B.shells = B.shells.filter(s => !s.done);
+  const foes = [B.ents.filter(e => e.alive && e.side === 1), B.ents.filter(e => e.alive && e.side === 0)];
+  const moves = [];
+  for (const e of B.ents) {
+    if (!e.alive) continue;
+    const st = e.st;
+    e.cd -= DT; e.retarget -= DT;
+    if (e.state === 'setup' || e.state === 'pack') {
+      e.timer -= DT;
+      if (e.timer <= 1e-9) e.state = e.state === 'setup' ? 'ready' : 'move';
+      continue;
+    }
+    const lost = (e.tgt && (!e.tgt.alive || gapOf(e, e.tgt) > st.rng + 1e-9)) || (e.chase && !e.chase.alive);
+    if (e.retarget <= 0 || lost || (!e.tgt && !e.chase)) { pickTarget(B, e, foes[e.side]); e.retarget = e.tgt ? 1 : 0.3; }
+    const T = e.tgt;
+    if (T) {
+      if (e.state === 'move') {
+        if (st.setup > 0) { e.state = 'setup'; e.timer = st.setup; continue; }
+        e.state = 'ready';
+      }
+      e.face = Math.atan2(T.y - e.y, T.x - e.x);
+      if (e.cd <= 0) {
+        e.cd += st.cd;
+        if (e.cd < 0) e.cd = 0;
+        if (st.lob) {
+          B.shells.push({x: T.x, y: T.y, sx: e.x, sy: e.y, side: e.side, st, t0: B.time, land: B.time + B.flight});
+          if (B.flight <= 0) { blast(B, T.x, T.y, e.side, st, null); B.shells.pop(); }
+        } else {
+          if (st.spl > 0) blast(B, T.x, T.y, e.side, st, T); else damage(B, T, st.dmg, e.side, e.t);
+          if (B.fxOn) B.fx.push({k: 'shot', x: e.x, y: e.y, tx: T.x, ty: T.y, side: e.side, big: st.dmg >= 500, t0: B.time});
+        }
+      }
+    } else {
+      if (e.state === 'ready' && st.setup > 0) { if (st.pack > 0) { e.state = 'pack'; e.timer = st.pack; continue; } }
+      e.state = 'move';
+      if (e.cd < 0) e.cd = 0;
+      const C = e.chase;
+      if (C) {
+        e.face = Math.atan2(C.y - e.y, C.x - e.x);
+        const m = Math.min(st.spd * DT, Math.max(0, gapOf(e, C) - st.rng + 0.05));
+        if (m > 0) moves.push(e, Math.cos(e.face) * m, Math.sin(e.face) * m);
+      }
+    }
+  }
+  for (let i = 0; i < moves.length; i += 3) { moves[i].x += moves[i + 1]; moves[i].y += moves[i + 2]; }
+  // all damage this tick lands together
+  const P = B.pend;
+  for (let i = 0; i < P.length; i += 4) {
+    const o = P[i], side = P[i + 2], t = P[i + 3], tl = B.tally[side][t];
+    const amt = P[i + 1] * (o.state === 'move' || o.state === 'pack' ? o.st.moveMult : 1);
+    if (o.hp <= 0) { tl.waste += amt; continue; }
+    const used = Math.min(amt, o.hp);
+    o.hp -= amt; tl.dealt += used; tl.waste += amt - used;
+    if (o.hp <= 0) { tl.kills++; B.tally[o.side][o.t].lost++; }
+  }
+  for (const o of B.ents) if (o.alive && o.hp <= 0) { o.alive = false; o.hp = 0; o.died = B.time; }
+  separate(B);
+  if (B.fxOn && B.fx.length > 800) B.fx.splice(0, B.fx.length - 800);
+  let a0 = false, a1 = false;
+  for (const e of B.ents) if (e.alive) { if (e.side === 0) a0 = true; else a1 = true; if (a0 && a1) break; }
+  if ((!a0 || !a1) && !B.shells.length) finish(B, !a0 && !a1 ? 'draw' : a0 ? 0 : 1);
+  else if (B.time >= B.limit - 1e-9) finish(B, 'time');
+}
+// units can't overlap: each overlapping pair is pushed apart; set-up guns and firing units hold ground, big ones push small ones
+const GC = 3, GW = Math.ceil(FIELD.W / GC), GH = Math.ceil(FIELD.H / GC);
+const grid = Array.from({length: GW * GH}, () => []);
+function separate(B) {
+  for (const g of grid) g.length = 0;
+  const live = [];
+  for (const e of B.ents) if (e.alive) {
+    e.px = 0; e.py = 0; live.push(e);
+    const gx = Math.min(GW - 1, Math.max(0, Math.floor(e.x / GC))), gy = Math.min(GH - 1, Math.max(0, Math.floor(e.y / GC)));
+    e.gi = gy * GW + gx; grid[e.gi].push(e);
+  }
+  for (const a of live) {
+    const gx = a.gi % GW, gy = (a.gi - gx) / GW;
+    for (let yy = Math.max(0, gy - 1); yy <= Math.min(GH - 1, gy + 1); yy++)
+      for (let xx = Math.max(0, gx - 1); xx <= Math.min(GW - 1, gx + 1); xx++)
+        for (const b of grid[yy * GW + xx]) {
+          if (b.id <= a.id) continue;
+          const min = a.st.r + b.st.r - 0.02;
+          let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d >= min) continue;
+          if (d < 1e-6) { dx = a.id % 2 ? 0.01 : -0.01; dy = 0.004; d = Math.hypot(dx, dy); }
+          const p = (min - d) / 2;
+          const ma = a.state === 'move' ? 1 : 0.15, mb = b.state === 'move' ? 1 : 0.15;
+          const wa = ma * 2 * b.st.size / (a.st.size + b.st.size), wb = mb * 2 * a.st.size / (a.st.size + b.st.size);
+          a.px -= dx / d * p * wa; a.py -= dy / d * p * wa;
+          b.px += dx / d * p * wb; b.py += dy / d * p * wb;
+        }
+  }
+  for (const e of live) {
+    e.x = Math.max(e.st.r, Math.min(FIELD.W - e.st.r, e.x + e.px));
+    e.y = Math.max(e.st.r, Math.min(FIELD.H - e.st.r, e.y + e.py));
+  }
+}
+function finish(B, winner) {
+  B.over = true;
+  const left = [0, 0], start = [0, 0];
+  for (const e of B.ents) { start[e.side] += e.st.worth; if (e.alive) left[e.side] += e.st.worth; }
+  B.result = {winner, time: B.time, left, start};
+}
+function runToEnd(B) { let n = 0; while (!B.over && n++ < 200000) step(B); return B.result; }
+// one unit type against another, same MP each side, lined up at the front
+function matchupCards(a, b, budget) {
+  const list = [], idRef = {next: 1};
+  addAuto(list, 0, a, Math.floor(budget / CFG.stats[a].cost), 'front', idRef);
+  addAuto(list, 1, b, Math.floor(budget / CFG.stats[b].cost), 'front', idRef);
+  return list;
+}
+if (typeof module !== 'undefined') module.exports = {FIELD, TYPES, SHEET, PREF0, SET0, CFG, newBattle, step, runToEnd, addAuto, matchupCards, blockOf, clone};
+// ============ ENGINE END ============
+
+if (typeof document !== 'undefined') {
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('wcul1.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('wcul1.' + k, JSON.stringify(v)); } catch (e) {} },
+};
+const fmt = (n, d = 0) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('en-US', {maximumFractionDigits: d, minimumFractionDigits: d});
+const num = v => { const n = parseFloat(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+let cards = [], idRef = {next: 1}, sel = 'rif', tool = 'place', tab = 'place';
+let B = null, running = false, speed = 1, dirty = true, hover = null, lastRes = null;
+let matchRes = null;
+
+function save() {
+  LS.set('stats', CFG.stats); LS.set('pref', CFG.pref); LS.set('set', CFG.set); LS.set('cards', cards);
+}
+function mergeInto(dst, src) { if (!src) return; for (const k in dst) if (src[k] && typeof src[k] === 'object') for (const f in dst[k]) { if (typeof src[k][f] === 'number') dst[k][f] = src[k][f]; } }
+function start(data) {
+  data = data || {};
+  mergeInto(CFG.stats, data.stats || LS.get('stats'));
+  mergeInto(CFG.pref, data.pref || LS.get('pref'));
+  const s = data.set || LS.get('set');
+  if (s) for (const k in CFG.set) if (typeof s[k] === 'number') CFG.set[k] = s[k];
+  const c = data.cards || LS.get('cards');
+  if (Array.isArray(c)) { cards = c.filter(x => TYPES.includes(x.t) && (x.side === 0 || x.side === 1)); idRef.next = cards.reduce((m, x) => Math.max(m, x.id), 0) + 1; }
+  buildUI();
+  window.claude?.hot?.snapshot?.(() => ({stats: CFG.stats, pref: CFG.pref, set: CFG.set, cards}));
+}
+
+// ---------- drawing ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let cs = 10, bg = null;
+const COL = [{f: '#2f67cf', s: '#d9e6ff', d: '#173a7a'}, {f: '#c8402f', s: '#ffe0da', d: '#6e1c12'}];
+function sizeCanvas() {
+  const wrap = cv.parentElement.clientWidth;
+  const avail = Math.max(300, window.innerHeight - 150);
+  cs = Math.max(5, Math.min(14, Math.floor(Math.min(wrap / FIELD.W, avail / FIELD.H))));
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = FIELD.W * cs * dpr; cv.height = FIELD.H * cs * dpr;
+  cv.style.width = FIELD.W * cs + 'px'; cv.style.height = FIELD.H * cs + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bg = document.createElement('canvas');
+  bg.width = cv.width; bg.height = cv.height;
+  const g = bg.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = FIELD.W * cs;
+  g.fillStyle = '#7f8f52'; g.fillRect(0, 0, W, FIELD.H * cs);
+  g.fillStyle = 'rgba(200,64,47,.16)'; g.fillRect(0, 0, W, FIELD.ZONE * cs);
+  g.fillStyle = 'rgba(47,103,207,.16)'; g.fillRect(0, (FIELD.ZONE + FIELD.NML) * cs, W, FIELD.ZONE * cs);
+  g.fillStyle = '#7a6b4e'; g.fillRect(0, FIELD.ZONE * cs, W, FIELD.NML * cs);
+  const rr = rng32(7);
+  g.fillStyle = 'rgba(40,30,15,.28)';
+  for (let i = 0; i < 70; i++) { g.beginPath(); g.arc(rr() * W, (FIELD.ZONE + rr() * FIELD.NML) * cs, (0.3 + rr() * 0.9) * cs, 0, 7); g.fill(); }
+  for (let x = 0; x <= FIELD.W; x++) { g.fillStyle = x % 10 ? 'rgba(0,0,0,.07)' : 'rgba(0,0,0,.22)'; g.fillRect(x * cs, 0, 1, FIELD.H * cs); }
+  for (let y = 0; y <= FIELD.H; y++) {
+    const fromBlue = FIELD.H - y;
+    g.fillStyle = (y <= FIELD.ZONE ? y % 10 === 0 : fromBlue % 10 === 0) ? 'rgba(0,0,0,.22)' : 'rgba(0,0,0,.07)';
+    g.fillRect(0, y * cs, W, 1);
+  }
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, FIELD.ZONE * cs - 1, W, 2); g.fillRect(0, (FIELD.ZONE + FIELD.NML) * cs - 1, W, 2);
+  g.font = `600 ${Math.max(11, cs * 1.3)}px Barlow, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  g.fillText('RED DEPLOYMENT · 600 m × 280 m', W / 2, FIELD.ZONE * cs / 2);
+  g.fillText('BLUE DEPLOYMENT · 600 m × 280 m', W / 2, (FIELD.ZONE + FIELD.NML + FIELD.ZONE / 2) * cs);
+  g.fillStyle = 'rgba(255,255,255,.6)';
+  g.fillText("NO MAN'S LAND · 60 m", W / 2, (FIELD.ZONE + FIELD.NML / 2) * cs);
+  // scale bar
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(6, FIELD.H * cs - 10, 10 * cs, 3);
+  g.font = `600 ${Math.max(10, cs)}px Barlow, sans-serif`; g.textAlign = 'left';
+  g.fillText('100 m', 8, FIELD.H * cs - 10 - Math.max(8, cs * 0.7));
+  dirty = true;
+}
+function drawUnit(x, y, t, side, r, face, state, hpFrac, alpha) {
+  const c = COL[side], R = r * cs;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = c.f; ctx.strokeStyle = state === 'setup' || state === 'pack' ? '#f3c24d' : c.s;
+  ctx.lineWidth = Math.max(1, cs * 0.12);
+  if (t === 'rif') { ctx.beginPath(); ctx.arc(x, y, R * 0.72, 0, 7); ctx.fill(); ctx.stroke(); }
+  else if (t === 'mg') { ctx.fillRect(x - R * 0.75, y - R * 0.75, R * 1.5, R * 1.5); ctx.strokeRect(x - R * 0.75, y - R * 0.75, R * 1.5, R * 1.5); }
+  else if (t === 'mort') { ctx.beginPath(); ctx.moveTo(x, y - R * 0.9); ctx.lineTo(x + R * 0.9, y); ctx.lineTo(x, y + R * 0.9); ctx.lineTo(x - R * 0.9, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else {
+    const s = R * (t === 'at' ? 0.8 : 0.9);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - s, y - s, s * 2, s * 2, s * 0.25) : ctx.rect(x - s, y - s, s * 2, s * 2); ctx.fill(); ctx.stroke();
+    if (t !== 'at') { ctx.fillStyle = c.d; ctx.beginPath(); ctx.arc(x, y, s * 0.42, 0, 7); ctx.fill(); }
+  }
+  if (t !== 'rif') { // barrel
+    ctx.strokeStyle = c.d; ctx.lineWidth = Math.max(1.5, R * (t === 'hvy' ? 0.16 : 0.2));
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(face) * R * 1.15, y + Math.sin(face) * R * 1.15); ctx.stroke();
+  }
+  if (TAG[t] && R * 2 >= 18) {
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(R * 0.62)}px Barlow Condensed, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(TAG[t], x, y + (t === 'at' ? 0 : R * 0.55));
+  }
+  if (hpFrac < 0.999 && t !== 'rif') {
+    const w = Math.max(R * 1.6, 8);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2, y - R - 5, w, 3);
+    ctx.fillStyle = hpFrac > 0.5 ? '#7ee06a' : hpFrac > 0.25 ? '#f3c24d' : '#ff6b5a'; ctx.fillRect(x - w / 2, y - R - 5, w * hpFrac, 3);
+  }
+  ctx.globalAlpha = 1;
+}
+function rangeRing(x, y, rng, minR, r, side) {
+  ctx.strokeStyle = side === 0 ? 'rgba(220,235,255,.9)' : 'rgba(255,225,220,.9)';
+  ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x * cs, y * cs, (rng + r) * cs, 0, 7); ctx.stroke();
+  if (minR > 0) { ctx.beginPath(); ctx.arc(x * cs, y * cs, (minR + r) * cs, 0, 7); ctx.stroke(); }
+  ctx.setLineDash([]);
+}
+function draw() {
+  ctx.drawImage(bg, 0, 0, cv.width, cv.height, 0, 0, FIELD.W * cs, FIELD.H * cs);
+  if (!B) {
+    for (const c of cards) {
+      const st = unitStats(c.t);
+      for (const u of cardUnits(c)) drawUnit(u.x * cs, u.y * cs, c.t, c.side, st.r, c.side === 0 ? -Math.PI / 2 : Math.PI / 2, 'ready', 1, 1);
+    }
+    if (hover) {
+      if (hover.card) {
+        const c = hover.card, b = blockOf(c.t), st = unitStats(c.t);
+        ctx.strokeStyle = tool === 'del' ? '#ff5a4a' : '#fff'; ctx.lineWidth = 2;
+        ctx.strokeRect(c.x * cs, c.y * cs, b.w * cs, b.h * cs);
+        if (tool !== 'del') rangeRing(c.x + b.w / 2, c.y + b.h / 2, st.rng, st.minR, Math.min(b.w, b.h) / 2, c.side);
+      } else if (tool === 'place' && hover.side >= 0) {
+        const b = blockOf(sel), st = unitStats(sel), ok = fits(cards, hover.side, sel, hover.x, hover.y);
+        ctx.fillStyle = ok ? 'rgba(255,255,255,.35)' : 'rgba(255,60,40,.4)';
+        ctx.fillRect(hover.x * cs, hover.y * cs, b.w * cs, b.h * cs);
+        if (ok) rangeRing(hover.x + b.w / 2, hover.y + b.h / 2, st.rng, st.minR, Math.min(b.w, b.h) / 2, hover.side);
+      }
+    }
+    return;
+  }
+  // wrecks and fallen
+  for (const e of B.ents) if (!e.alive) {
+    ctx.fillStyle = e.st.r >= 1 ? 'rgba(30,30,25,.55)' : 'rgba(30,30,25,.35)';
+    const R = e.st.r * cs * (e.st.r >= 1 ? 0.8 : 0.45);
+    ctx.fillRect(e.x * cs - R, e.y * cs - R, R * 2, R * 2);
+  }
+  for (const e of B.ents) if (e.alive) drawUnit(e.x * cs, e.y * cs, e.t, e.side, e.st.r, e.face, e.state, e.hp / e.st.hp, 1);
+  const keep = 0.12 * Math.max(1, speed === 'max' ? 8 : speed / 2);
+  for (const f of B.fx) {
+    const age = B.time - f.t0;
+    if (f.k === 'shot' && age <= keep) {
+      ctx.strokeStyle = f.side === 0 ? 'rgba(210,230,255,.8)' : 'rgba(255,220,180,.85)'; ctx.lineWidth = f.big ? 2.5 : 1;
+      ctx.beginPath(); ctx.moveTo(f.x * cs, f.y * cs); ctx.lineTo(f.tx * cs, f.ty * cs); ctx.stroke();
+    } else if (f.k === 'boom' && age <= 0.6) {
+      ctx.fillStyle = `rgba(255,190,80,${0.55 * (1 - age / 0.6)})`;
+      ctx.beginPath(); ctx.arc(f.x * cs, f.y * cs, Math.max(0.4, f.r) * cs, 0, 7); ctx.fill();
+    }
+  }
+  for (const s of B.shells) {
+    const p = Math.min(1, (B.time - s.t0) / Math.max(0.01, s.land - s.t0));
+    const x = s.sx + (s.x - s.sx) * p, y = s.sy + (s.y - s.sy) * p - Math.sin(p * Math.PI) * 4;
+    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(x * cs, y * cs, Math.max(1.5, cs * 0.18), 0, 7); ctx.fill();
+  }
+  if (hover && hover.ent && hover.ent.alive) rangeRing(hover.ent.x, hover.ent.y, hover.ent.st.rng, hover.ent.st.minR, hover.ent.st.r, hover.ent.side);
+}
+
+// ---------- map input ----------
+function cellAt(ev) {
+  const r = cv.getBoundingClientRect();
+  return {fx: (ev.clientX - r.left) / cs, fy: (ev.clientY - r.top) / cs};
+}
+function cardAt(fx, fy) {
+  for (let i = cards.length - 1; i >= 0; i--) {
+    const c = cards[i], b = blockOf(c.t);
+    if (fx >= c.x && fx < c.x + b.w && fy >= c.y && fy < c.y + b.h) return c;
+  }
+  return null;
+}
+function hint(s) { $('hint').textContent = s; }
+function cardDesc(t) { const s = CFG.stats[t]; return `${NAMES[t]}: ${s.count} × ${fmt(s.hp)} health, ${fmt(s.dmg)} damage every ${s.interval} s, range ${s.range} m, ${s.cost} MP`; }
+cv.addEventListener('pointermove', ev => {
+  const {fx, fy} = cellAt(ev);
+  if (B) {
+    let best = null, bd = 1.2;
+    for (const e of B.ents) if (e.alive) { const d = Math.hypot(e.x - fx, e.y - fy) - e.st.r; if (d < bd) { bd = d; best = e; } }
+    hover = best ? {ent: best} : null;
+    if (best) hint(`${best.side ? 'Red' : 'Blue'} ${NAMES[best.t]}: ${fmt(Math.max(0, best.hp))} / ${fmt(best.st.hp)} health, ${best.state === 'move' ? 'moving' : best.state === 'setup' ? 'setting up' : best.state === 'pack' ? 'packing up' : 'firing'}`);
+    dirty = true; return;
+  }
+  const c = cardAt(fx, fy);
+  if (c) { hover = {card: c}; hint(`${c.side ? 'Red' : 'Blue'} ${cardDesc(c.t)}${tool === 'del' ? ' · tap to remove' : ''}`); }
+  else {
+    const b = blockOf(sel);
+    const x = Math.round(fx - b.w / 2), y = Math.round(fy - b.h / 2), side = sideOfRow(Math.floor(fy));
+    hover = {x, y, side};
+    hint(side < 0 ? "No man's land: units can't be placed here" : tool === 'del' ? 'Tap a card to remove it' : `${side ? 'Red' : 'Blue'}: ${cardDesc(sel)}`);
+  }
+  dirty = true;
+});
+cv.addEventListener('pointerleave', () => { hover = null; dirty = true; hint(B ? '' : 'Pick a unit, then tap the red or blue zone.'); });
+cv.addEventListener('contextmenu', ev => {
+  ev.preventDefault();
+  if (B) return;
+  const {fx, fy} = cellAt(ev), c = cardAt(fx, fy);
+  if (c) removeCard(c);
+});
+cv.addEventListener('click', ev => {
+  if (B) return;
+  const {fx, fy} = cellAt(ev), c = cardAt(fx, fy);
+  if (tool === 'del') { if (c) removeCard(c); return; }
+  if (c) return;
+  const b = blockOf(sel), side = sideOfRow(Math.floor(fy));
+  if (side < 0) return;
+  let x = Math.round(fx - b.w / 2), y = Math.round(fy - b.h / 2);
+  const [r0, r1] = zoneRows(side);
+  x = Math.max(0, Math.min(FIELD.W - b.w, x)); y = Math.max(r0, Math.min(r1 + 1 - b.h, y));
+  if (!fits(cards, side, sel, x, y)) { hint('That spot overlaps another card or the zone edge.'); return; }
+  cards.push({id: idRef.next++, side, t: sel, x, y});
+  hover = null; changed();
+});
+function removeCard(c) { cards = cards.filter(x => x !== c); hover = null; changed(); }
+function changed() { save(); renderArmy(); dirty = true; }
+
+// ---------- panels ----------
+function setTab(t) {
+  tab = t;
+  for (const k of ['place', 'res', 'stats', 'match']) { $('t-' + k).setAttribute('aria-selected', k === t); $('p-' + k).classList.toggle('on', k === t); }
+}
+function renderUnitBtns() {
+  $('unitBtns').innerHTML = TYPES.map(t => `<button data-t="${t}" aria-pressed="${t === sel}">${NAMES[t]}<small>${CFG.stats[t].cost} MP · ${CFG.stats[t].count} per card</small></button>`).join('');
+}
+function armyMp(side) { return cards.filter(c => c.side === side).reduce((s, c) => s + CFG.stats[c.t].cost, 0); }
+function renderArmy() {
+  const blk = side => {
+    const cnt = {};
+    cards.filter(c => c.side === side).forEach(c => cnt[c.t] = (cnt[c.t] || 0) + 1);
+    const lines = TYPES.filter(t => cnt[t]).map(t => `${cnt[t]} × ${NAMES[t]}`).join('<br>') || 'Nothing placed';
+    return `<div class="${side ? 'r' : 'b'}"><b>${side ? 'Red' : 'Blue'} · ${armyMp(side)} MP</b>${lines}</div>`;
+  };
+  $('army').innerHTML = blk(0) + blk(1);
+  $('mpB').textContent = `Blue ${armyMp(0)} MP`; $('mpR').textContent = `Red ${armyMp(1)} MP`;
+}
+function renderSaves() {
+  const s = LS.get('saves', []);
+  $('saves').innerHTML = s.length ? s.map((x, i) => `<li><span>${esc(x.name)} <small style="color:var(--mut)">(${x.cards.length} cards)</small></span><button data-load="${i}">Load</button><button data-del="${i}">Delete</button></li>`).join('') : '<li><span class="note" style="color:var(--mut)">None yet. Saved setups stay in this browser.</span></li>';
+}
+function calcCells(t) {
+  const s = CFG.stats[t], dps = s.count * s.dmg / s.interval, hp = s.count * s.hp;
+  return [dps, hp, hp / s.cost, dps / s.cost];
+}
+function renderStats() {
+  // one row per stat, one column per unit, so it fits beside the map
+  const head = '<tr><th></th>' + TYPES.map(t => `<th>${SHORT[t]}</th>`).join('') + '</tr>';
+  $('statTbl').innerHTML = head + STAT_COLS.map(([k, label]) => `<tr><td>${label}</td>` + TYPES.map(t => k === 'lobbed'
+    ? `<td style="text-align:center"><input type="checkbox" id="s-${t}-${k}" data-t="${t}" data-k="${k}" ${CFG.stats[t][k] ? 'checked' : ''} aria-label="${NAMES[t]} lobbed"></td>`
+    : `<td><input type="number" id="s-${t}-${k}" data-t="${t}" data-k="${k}" value="${CFG.stats[t][k]}" step="any" min="0" aria-label="${NAMES[t]} ${label}"></td>`).join('') + '</tr>').join('')
+    + ['Card damage/s', 'Card health', 'Health per MP', 'Damage/s per MP'].map((label, i) => `<tr><td>${label}</td>` + TYPES.map(t => `<td class="calc" id="c-${t}-${i}">${fmt(calcCells(t)[i], i >= 2 ? 1 : 0)}</td>`).join('') + '</tr>').join('');
+  $('prefTbl').innerHTML = '<tr><th>Shooter ↓ / target →</th>' + TYPES.map(t => `<th>${SHORT[t]}</th>`).join('') + '</tr>'
+    + TYPES.map(a => '<tr><td>' + NAMES[a] + '</td>' + TYPES.map(b => `<td><input type="number" id="p-${a}-${b}" data-a="${a}" data-b="${b}" value="${CFG.pref[a][b]}" step="any" min="0" aria-label="${NAMES[a]} prefers ${NAMES[b]}"></td>`).join('') + '</tr>').join('');
+  $('setTbl').innerHTML = SET_ROWS.map(([k, n, d]) => `<tr><td>${n}<br><small style="color:var(--mut)">${d}</small></td><td><input type="number" id="g-${k}" data-g="${k}" value="${CFG.set[k]}" step="any" min="0" aria-label="${n}"></td></tr>`).join('');
+}
+function refreshCalc(t) { calcCells(t).forEach((v, i) => { const el = $(`c-${t}-${i}`); if (el) el.textContent = fmt(v, i >= 2 ? 1 : 0); }); }
+
+function resTable(side) {
+  const T = B.tally[side];
+  const rows = TYPES.filter(t => T[t].cards);
+  if (!rows.length) return `<div class="side-h ${side ? 'r' : 'b'}">${side ? 'Red' : 'Blue'}: nothing placed</div>`;
+  const worth = t => CFG.stats[t].cost / Math.max(1, CFG.stats[t].count);
+  let mpStart = 0, mpLeft = 0;
+  rows.forEach(t => { mpStart += T[t].units * worth(t); mpLeft += (T[t].units - T[t].lost) * worth(t); });
+  return `<div class="side-h ${side ? 'r' : 'b'}">${side ? 'Red' : 'Blue'}: ${fmt(mpLeft)} of ${fmt(mpStart)} MP left</div>
+  <div class="scroll"><table><tr><th>Unit</th><th>Alive</th><th>MP left</th><th>Damage done</th><th>Overkill wasted</th><th>Kills</th></tr>`
+  + rows.map(t => `<tr><td>${NAMES[t]}</td><td>${T[t].units - T[t].lost}/${T[t].units}</td><td>${fmt((T[t].units - T[t].lost) * worth(t))}</td><td>${fmt(T[t].dealt)}</td><td>${fmt(T[t].waste)}</td><td>${T[t].kills}</td></tr>`).join('') + '</table></div>';
+}
+function renderRes() {
+  if (!B) return;
+  const r = B.result, ban = $('banner');
+  if (!r) { ban.textContent = `Fighting · ${fmt(B.time, 1)} s`; ban.className = 'banner'; }
+  else if (r.winner === 0 || r.winner === 1) { ban.textContent = `${r.winner ? 'Red' : 'Blue'} wins in ${fmt(r.time, 1)} s`; ban.className = 'banner ' + (r.winner ? 'r' : 'b'); }
+  else { ban.textContent = r.winner === 'time' ? `Time ran out at ${fmt(r.time)} s: draw` : 'Both sides wiped out: draw'; ban.className = 'banner'; }
+  $('resTables').innerHTML = resTable(0) + resTable(1) + '<p class="note">Damage done counts only health actually removed. Overkill is damage past a unit\'s last health point (a 1,000-damage shot on a 100-health rifleman wastes 900).</p>';
+}
+
+// ---------- fight controls ----------
+function startFight() {
+  if (!cards.some(c => c.side === 0) || !cards.some(c => c.side === 1)) { hint('Place at least one card on each side first.'); return; }
+  B = newBattle(cards, 1, true);
+  running = true; hover = null;
+  $('go').textContent = 'Pause'; $('reset').disabled = false;
+  setTab('res'); renderRes();
+}
+$('go').addEventListener('click', () => {
+  if (!B) return startFight();
+  if (B.over) { B = null; return startFight(); }
+  running = !running;
+  $('go').textContent = running ? 'Pause' : 'Resume';
+});
+$('reset').addEventListener('click', () => {
+  B = null; running = false; $('go').textContent = 'Fight'; $('reset').disabled = true; $('clock').textContent = '0.0 s';
+  dirty = true; setTab('place');
+});
+$('speed').addEventListener('change', e => { speed = e.target.value === 'max' ? 'max' : +e.target.value; });
+
+let last = 0, acc = 0, lastPanel = 0;
+function frame(ts) {
+  const dt = Math.min(0.1, Math.max(0, (ts - last) / 1000)); last = ts;
+  if (running && B && !B.over) {
+    if (speed === 'max') { const t0 = performance.now(); while (!B.over && performance.now() - t0 < 14) step(B); }
+    else { acc += dt * speed; let n = 0; while (acc >= DT && !B.over && n++ < 400) { step(B); acc -= DT; } }
+    dirty = true;
+    if (B.over) { running = false; B.fx.length = 0; $('go').textContent = 'Fight again'; renderRes(); }
+  }
+  if (B && ts - lastPanel > 300) { lastPanel = ts; $('clock').textContent = fmt(B.time, 1) + ' s'; if (running) renderRes(); }
+  if (dirty) { draw(); dirty = running; }
+  requestAnimationFrame(frame);
+}
+
+// ---------- batches & matchups (in slices so the page stays responsive) ----------
+let job = 0;
+function runSlices(total, one, done, progress) {
+  const my = ++job; let i = 0;
+  const tick = () => {
+    if (my !== job) return;
+    const t0 = performance.now();
+    while (i < total && performance.now() - t0 < 30) one(i++);
+    progress(i, total);
+    if (i < total) setTimeout(tick, 0); else done();
+  };
+  tick();
+}
+$('batchGo').addEventListener('click', () => {
+  if (!cards.some(c => c.side === 0) || !cards.some(c => c.side === 1)) { $('batchOut').textContent = 'Place at least one card on each side first.'; return; }
+  const n = Math.max(2, Math.min(500, Math.round(num($('batchN').value) || 20)));
+  const snap = clone(cards), out = {w: [0, 0], d: 0, time: 0, left: [0, 0], start: [0, 0]};
+  runSlices(n, i => {
+    const r = runToEnd(newBattle(snap, 1000 + i * 7919, false));
+    if (r.winner === 0 || r.winner === 1) out.w[r.winner]++; else out.d++;
+    out.time += r.time; out.left[0] += r.left[0]; out.left[1] += r.left[1]; out.start = r.start;
+  }, () => {
+    const pct = v => fmt(100 * v / n) + '%';
+    $('batchOut').innerHTML = `<b style="color:var(--blue)">Blue wins ${pct(out.w[0])}</b> · <b style="color:var(--red)">Red wins ${pct(out.w[1])}</b> · draws ${pct(out.d)}<br>Average ${fmt(out.time / n, 1)} s · MP left: Blue ${fmt(out.left[0] / n)} of ${fmt(out.start[0])}, Red ${fmt(out.left[1] / n)} of ${fmt(out.start[1])}`;
+  }, (i, t) => { $('batchOut').textContent = `Running ${i} of ${t}…`; });
+});
+function renderMatch(prog) {
+  const R = matchRes;
+  let h = '<tr><th>Blue ↓ vs Red →</th>' + TYPES.map(t => `<th>${SHORT[t]}</th>`).join('') + '</tr>';
+  h += TYPES.map(a => `<tr><th style="text-align:left">${SHORT[a]}</th>` + TYPES.map(b => {
+    const c = R && R[a + b];
+    if (!c || !c.n) return '<td data-m="' + a + ',' + b + '">·</td>';
+    if (c.d === c.n) return `<td data-m="${a},${b}" title="${NAMES[a]} vs ${NAMES[b]}">50%<small>draw</small></td>`;
+    const w = (c.w + c.d / 2) / c.n;
+    const bgc = w >= 0.5 ? `rgba(47,103,207,${(w - 0.5) * 1.5 + 0.08})` : `rgba(200,64,47,${(0.5 - w) * 1.5 + 0.08})`;
+    const wl = w >= 0.5 ? c.lb / Math.max(1, c.wb) : c.lr / Math.max(1, c.wr);
+    return `<td data-m="${a},${b}" style="background:${bgc}" title="${NAMES[a]} vs ${NAMES[b]}">${fmt(w * 100)}%<small>${fmt(wl * 100)}% left</small></td>`;
+  }).join('') + '</tr>').join('');
+  $('mTbl').innerHTML = h;
+  if (prog) $('mMsg').textContent = prog;
+}
+$('mGo').addEventListener('click', () => {
+  const bud = Math.max(10, num($('mBud').value) || 240), runs = Math.max(1, Math.min(20, Math.round(num($('mRuns').value) || 3)));
+  const pairs = []; TYPES.forEach(a => TYPES.forEach(b => pairs.push([a, b])));
+  matchRes = {};
+  const total = pairs.length * runs;
+  runSlices(total, i => {
+    const [a, b] = pairs[Math.floor(i / runs)], k = i % runs;
+    const r = runToEnd(newBattle(matchupCards(a, b, bud), 500 + k * 104729, false));
+    const c = matchRes[a + b] || (matchRes[a + b] = {n: 0, w: 0, d: 0, lb: 0, lr: 0, wb: 0, wr: 0});
+    c.n++;
+    if (r.winner === 0) { c.w++; c.lb += r.left[0] / r.start[0]; c.wb++; }
+    else if (r.winner === 1) { c.lr += r.left[1] / r.start[1]; c.wr++; }
+    else c.d++;
+  }, () => renderMatch(`Done: ${bud} MP each side, ${runs} run${runs > 1 ? 's' : ''} per pair.`), (i, t) => { if (i % 7 === 0 || i === t) renderMatch(`Running ${i} of ${t}…`); });
+});
+$('mTbl').addEventListener('click', ev => {
+  const td = ev.target.closest('td[data-m]'); if (!td) return;
+  const [a, b] = td.dataset.m.split(',');
+  B = null; running = false; $('go').textContent = 'Fight'; $('reset').disabled = true;
+  cards = matchupCards(a, b, Math.max(10, num($('mBud').value) || 240));
+  idRef.next = cards.length + 1;
+  changed(); setTab('place');
+  hint(`Loaded ${NAMES[a]} (Blue) vs ${NAMES[b]} (Red). Press Fight.`);
+});
+
+// ---------- stats editing ----------
+function onStatInput(ev) {
+  const el = ev.target;
+  if (el.dataset.t) {
+    const {t, k} = el.dataset;
+    if (k === 'lobbed') CFG.stats[t][k] = el.checked ? 1 : 0;
+    else { const v = num(el.value); if (v === null || v < 0) return; if ((k === 'interval' || k === 'cost' || k === 'count' || k === 'hp' || k === 'size') && v <= 0) return; CFG.stats[t][k] = v; }
+    refreshCalc(t); renderUnitBtns(); renderArmy();
+  } else if (el.dataset.a) { const v = num(el.value); if (v === null || v < 0) return; CFG.pref[el.dataset.a][el.dataset.b] = v; }
+  else if (el.dataset.g) { const v = num(el.value); if (v === null || v < 0) return; CFG.set[el.dataset.g] = v; }
+  save(); dirty = true;
+}
+['statTbl', 'prefTbl', 'setTbl'].forEach(id => { $(id).addEventListener('input', onStatInput); $(id).addEventListener('change', onStatInput); });
+$('resetStats').addEventListener('click', () => {
+  CFG.stats = clone(SHEET); CFG.pref = clone(PREF0); CFG.set = clone(SET0);
+  save(); renderStats(); renderUnitBtns(); renderArmy(); dirty = true;
+  $('statMsg').textContent = 'Back to the numbers from your sheet.';
+});
+const SHEET_ORDER = ['cost', 'count', 'size', 'hp', 'dmg', 'range', 'interval', null, null, null, 'speed', 'setup', 'pack', 'moveMult', 'minRange', 'splash'];
+$('copySheet').addEventListener('click', async () => {
+  const txt = TYPES.map((t, i) => {
+    const r = i + 2, s = CFG.stats[t];
+    return SHEET_ORDER.map((k, j) => k ? ((k === 'minRange' || k === 'splash') && !s[k] ? '' : s[k]) : [`=C${r}*F${r}/H${r}`, `=C${r}*E${r}`, `=J${r}/B${r}`][j - 7]).join('\t');
+  }).join('\n');
+  let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {}
+  const box = $('copyBox');
+  box.value = txt; box.style.display = ok ? 'none' : 'block';
+  if (!ok) { box.focus(); box.select(); }
+  $('statMsg').textContent = ok ? 'Copied. In your Units tab, click cell B2 and paste: it fills Cost through Splash Range for all 7 units, formulas included.' : 'Copy was blocked here: the rows are selected below, press Ctrl+C. Then click B2 in your Units tab and paste.';
+});
+const HEAD_MAP = [[/^cost/i, 'cost'], [/units per card/i, 'count'], [/unit size|^size \(squares/i, 'size'], [/^health(?! per)/i, 'hp'], [/^damage$|^damage \(/i, 'dmg'], [/^range/i, 'range'],
+  [/attack interval|seconds between/i, 'interval'], [/^speed/i, 'speed'], [/set-?up/i, 'setup'], [/pack-?up/i, 'pack'], [/taken moving/i, 'moveMult'], [/min range/i, 'minRange'], [/splash/i, 'splash'], [/^fires/i, 'lobbed']];
+function typeOfName(n) {
+  n = String(n || '').toLowerCase().trim();
+  return n.startsWith('rifle') ? 'rif' : n.startsWith('machine') || n.startsWith('mg') ? 'mg' : n.startsWith('mortar') ? 'mort' : n.startsWith('anti') || n.startsWith('at ') ? 'at'
+    : n.startsWith('armored') || n.startsWith('armoured') ? 'car' : n.startsWith('medium') ? 'med' : n.startsWith('heavy') ? 'hvy' : null;
+}
+$('pasteGo').addEventListener('click', () => {
+  const rows = $('pasteBox').value.split(/\r?\n/).map(l => l.split('\t'));
+  const hi = rows.findIndex(r => r.some(c => /^cost/i.test(c.trim())));
+  let cols = null, n = 0;
+  if (hi >= 0) {
+    cols = rows[hi].map(h => { h = h.trim(); const m = HEAD_MAP.find(([re]) => re.test(h)); return m ? m[1] : null; });
+    for (const r of rows.slice(hi + 1)) {
+      const t = typeOfName(r[0]); if (!t) continue;
+      cols.forEach((k, j) => {
+        if (!k || r[j] === undefined) return;
+        if (k === 'lobbed') { CFG.stats[t].lobbed = /lob/i.test(r[j]) ? 1 : 0; return; }
+        const v = num(r[j]);
+        if (v !== null && v >= 0) CFG.stats[t][k] = v; else if (r[j].trim() === '' && (k === 'minRange' || k === 'splash')) CFG.stats[t][k] = 0;
+      });
+      n++;
+    }
+  } else {
+    // no header: assume the B2:Q8 block in sheet order
+    rows.filter(r => r.length >= 7).slice(0, 7).forEach((r, i) => {
+      const t = TYPES[i];
+      SHEET_ORDER.forEach((k, j) => { if (!k || r[j] === undefined) return; const v = num(r[j]); if (v !== null && v >= 0) CFG.stats[t][k] = v; else if (r[j].trim() === '' && (k === 'minRange' || k === 'splash')) CFG.stats[t][k] = 0; });
+      n++;
+    });
+  }
+  save(); renderStats(); renderUnitBtns(); renderArmy(); dirty = true;
+  $('statMsg').textContent = n ? `Updated ${n} unit${n > 1 ? 's' : ''} from the pasted rows.` : 'No unit rows found. Include the header row, or paste cells B2 to Q8.';
+});
+
+// ---------- place panel ----------
+$('unitBtns').addEventListener('click', ev => { const b = ev.target.closest('button[data-t]'); if (!b) return; sel = b.dataset.t; tool = 'place'; syncTool(); renderUnitBtns(); });
+function syncTool() { $('toolPlace').setAttribute('aria-pressed', tool === 'place'); $('toolDel').setAttribute('aria-pressed', tool === 'del'); }
+$('toolPlace').addEventListener('click', () => { tool = 'place'; syncTool(); });
+$('toolDel').addEventListener('click', () => { tool = 'del'; syncTool(); });
+function needSetup() { if (B) { B = null; running = false; $('go').textContent = 'Fight'; $('reset').disabled = true; } }
+$('qaGo').addEventListener('click', () => {
+  needSetup();
+  const n = Math.max(1, Math.min(200, Math.round(num($('qaN').value) || 1))), side = +$('qaSide').value;
+  const got = addAuto(cards, side, sel, n, $('qaWhere').value, idRef);
+  changed();
+  hint(got < n ? `Only room for ${got} more ${NAMES[sel]} card${got === 1 ? '' : 's'}.` : `Added ${got} ${NAMES[sel]} card${got === 1 ? '' : 's'} for ${side ? 'Red' : 'Blue'}.`);
+});
+function mirror(from) {
+  needSetup();
+  const to = 1 - from;
+  cards = cards.filter(c => c.side !== to);
+  cards.filter(c => c.side === from).forEach(c => { const b = blockOf(c.t); cards.push({id: idRef.next++, side: to, t: c.t, x: c.x, y: FIELD.H - c.y - b.h}); });
+  changed();
+}
+$('mirB').addEventListener('click', () => mirror(0));
+$('mirR').addEventListener('click', () => mirror(1));
+$('clrB').addEventListener('click', () => { needSetup(); cards = cards.filter(c => c.side !== 0); changed(); });
+$('clrR').addEventListener('click', () => { needSetup(); cards = cards.filter(c => c.side !== 1); changed(); });
+$('saveGo').addEventListener('click', () => {
+  const name = $('saveName').value.trim() || `Setup ${new Date().toLocaleString()}`;
+  const s = LS.get('saves', []); s.unshift({name, cards: clone(cards)}); LS.set('saves', s.slice(0, 40));
+  $('saveName').value = ''; renderSaves();
+});
+$('saves').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const s = LS.get('saves', []);
+  if (b.dataset.load !== undefined) { needSetup(); cards = clone(s[+b.dataset.load].cards); idRef.next = cards.reduce((m, x) => Math.max(m, x.id), 0) + 1; changed(); }
+  else if (b.dataset.del !== undefined) { s.splice(+b.dataset.del, 1); LS.set('saves', s); renderSaves(); }
+});
+for (const k of ['place', 'res', 'stats', 'match']) $('t-' + k).addEventListener('click', () => setTab(k));
+
+function buildUI() {
+  renderUnitBtns(); renderStats(); renderArmy(); renderSaves(); renderMatch();
+  sizeCanvas();
+  hint('Pick a unit, then tap the red or blue zone.');
+  requestAnimationFrame(frame);
+}
+const ro = new ResizeObserver(() => { const old = cs; const w = cv.parentElement.clientWidth; if (Math.floor(Math.min(w / FIELD.W, Math.max(300, innerHeight - 150) / FIELD.H)) !== old) sizeCanvas(); });
+ro.observe(cv.parentElement);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+}
+</script>
+</body>
+</html>
