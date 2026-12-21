@@ -376,8 +376,8 @@ function step(B) {
       }
       e.face = Math.atan2(T.y - e.y, T.x - e.x);
       if (e.cd <= 0) {
-        e.cd += st.cd;
-        if (e.cd < 0) e.cd = 0;
+        // one shot per attack interval; time spent waiting (setting up) doesn't bank extra shots
+        e.cd = e.cd > -DT - 1e-9 ? e.cd + st.cd : st.cd;
         if (st.lob) {
           B.shells.push({x: T.x, y: T.y, sx: e.x, sy: e.y, side: e.side, st, t0: B.time, land: B.time + B.flight});
           if (B.flight <= 0) { blast(B, T.x, T.y, e.side, st, null); B.shells.pop(); }
