@@ -139,7 +139,7 @@ details summary{cursor:pointer;font-weight:600;margin:10px 0 4px}
       <h2>Repeat this battle</h2>
       <div class="row"><input type="number" id="batchN" value="20" min="2" max="500" aria-label="Number of battles"><span>battles</span><button id="batchGo">Run</button></div>
       <div id="batchOut" class="msg"></div>
-      <p class="note">Each run changes only who fires first (random first-shot timing), so close fights split and lopsided ones don't.</p>
+      <p class="note">Each run rolls every shot's hit or miss again (and who fires first), so the win rate shows how much luck matters.</p>
     </div>
 
     <div class="pane" id="p-stats">
@@ -157,7 +157,7 @@ details summary{cursor:pointer;font-weight:600;margin:10px 0 4px}
       </div>
       <div class="msg" id="statMsg"></div>
       <details><summary>Paste from spreadsheet</summary>
-        <p class="note">Copy the Units tab from the header row down (A1 to Q8 or wider) and paste it here. Columns are matched by their names.</p>
+        <p class="note">Copy the Units tab from the header row down (A1 to R8 or wider) and paste it here. Columns are matched by their names.</p>
         <textarea id="pasteBox" aria-label="Paste rows from your spreadsheet"></textarea>
         <div class="row"><button id="pasteGo">Use these numbers</button></div>
       </details>
@@ -183,15 +183,15 @@ const TYPES = ['rif', 'mg', 'mort', 'at', 'car', 'med', 'hvy'];
 const NAMES = {rif: 'Riflemen', mg: 'Machine-gun team', mort: 'Mortar team', at: 'Anti-tank gun', car: 'Armored car', med: 'Medium tank', hvy: 'Heavy tank'};
 const SHORT = {rif: 'Rifles', mg: 'MG', mort: 'Mortar', at: 'AT gun', car: 'Arm. car', med: 'Med tank', hvy: 'Hvy tank'};
 const TAG = {rif: '', mg: '', mort: '', at: 'AT', car: 'AC', med: 'MT', hvy: 'HT'};
-// Greg's sheet, Dec 21 (Warsea Conquest game stats.xlsx, Units tab)
+// Greg's sheet, Dec 21 evening (Warsea Conquest game stats.xlsx, Units tab, with Accuracy)
 const SHEET = {
-  rif:  {cost: 10, count: 10, size: 1, hp: 100,  dmg: 50,   range: 75,  interval: 1.5, speed: 6,  setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 0,  lobbed: 0},
-  mg:   {cost: 15, count: 2,  size: 1, hp: 800,  dmg: 50,   range: 100, interval: 0.2, speed: 4,  setup: 2, pack: 1, moveMult: 1, minRange: 0, splash: 5,  lobbed: 0},
-  mort: {cost: 15, count: 2,  size: 1, hp: 200,  dmg: 250,  range: 200, interval: 3,   speed: 4,  setup: 2, pack: 1, moveMult: 1, minRange: 2, splash: 15, lobbed: 1},
-  at:   {cost: 40, count: 2,  size: 4, hp: 1000, dmg: 1000, range: 175, interval: 2.4, speed: 3,  setup: 2, pack: 1, moveMult: 1, minRange: 0, splash: 0,  lobbed: 0},
-  car:  {cost: 20, count: 1,  size: 4, hp: 1500, dmg: 125,  range: 100, interval: 0.5, speed: 16, setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 5,  lobbed: 0},
-  med:  {cost: 40, count: 1,  size: 4, hp: 3000, dmg: 800,  range: 110, interval: 1.6, speed: 12, setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 15, lobbed: 0},
-  hvy:  {cost: 60, count: 1,  size: 9, hp: 5000, dmg: 1000, range: 120, interval: 2,   speed: 8,  setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 20, lobbed: 0},
+  rif:  {cost: 10, count: 10, size: 1, hp: 100,  dmg: 40,   range: 75,  accuracy: 90, interval: 3,   speed: 6,  setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 0,  lobbed: 0},
+  mg:   {cost: 15, count: 2,  size: 1, hp: 400,  dmg: 35,   range: 100, accuracy: 50, interval: 0.2, speed: 4,  setup: 2, pack: 1, moveMult: 1, minRange: 0, splash: 5,  lobbed: 0},
+  mort: {cost: 15, count: 2,  size: 1, hp: 200,  dmg: 80,   range: 200, accuracy: 60, interval: 3,   speed: 4,  setup: 2, pack: 1, moveMult: 1, minRange: 2, splash: 10, lobbed: 1},
+  at:   {cost: 40, count: 2,  size: 4, hp: 1100, dmg: 1000, range: 175, accuracy: 80, interval: 5,   speed: 3,  setup: 2, pack: 1, moveMult: 1, minRange: 0, splash: 0,  lobbed: 0},
+  car:  {cost: 20, count: 1,  size: 4, hp: 1500, dmg: 125,  range: 100, accuracy: 60, interval: 0.4, speed: 16, setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 5,  lobbed: 0},
+  med:  {cost: 40, count: 1,  size: 4, hp: 3000, dmg: 800,  range: 110, accuracy: 75, interval: 5,   speed: 12, setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 15, lobbed: 0},
+  hvy:  {cost: 60, count: 1,  size: 9, hp: 5000, dmg: 1000, range: 120, accuracy: 75, interval: 9,   speed: 8,  setup: 0, pack: 0, moveMult: 1, minRange: 0, splash: 20, lobbed: 0},
 };
 // shooter -> target weights, from the sheet's "Targets it prefers" (avoids armor = 0.3)
 const PREF0 = {
@@ -206,7 +206,7 @@ const PREF0 = {
 const SET0 = {timeLimit: 300, splashEdge: 50, shellFlight: 1.5, spacing: 0};
 const STAT_COLS = [
   ['cost', 'Cost (MP)'], ['count', 'Units per card'], ['size', 'Size (squares)'], ['hp', 'Health'], ['dmg', 'Damage'],
-  ['range', 'Range (m)'], ['interval', 'Attack interval (s)'], ['speed', 'Speed (m/s)'], ['setup', 'Set-up (s)'], ['pack', 'Pack-up (s)'],
+  ['range', 'Range (m)'], ['accuracy', 'Accuracy (%)'], ['interval', 'Attack interval (s)'], ['speed', 'Speed (m/s)'], ['setup', 'Set-up (s)'], ['pack', 'Pack-up (s)'],
   ['moveMult', 'Damage taken moving (×)'], ['minRange', 'Min range (squares)'], ['splash', 'Splash (m)'], ['lobbed', 'Lobbed']];
 const SET_ROWS = [
   ['timeLimit', 'Time limit (s)', 'Battle ends as a draw after this'],
@@ -284,14 +284,16 @@ function unitStats(t) {
   const s = CFG.stats[t];
   return {t, cost: s.cost, n: Math.max(1, Math.round(s.count)), worth: s.cost / Math.max(1, Math.round(s.count)),
     r: Math.max(1, Math.round(Math.sqrt(Math.max(1, s.size)))) / 2, hp: Math.max(1, s.hp), dmg: s.dmg,
-    rng: s.range / 10, cd: Math.max(0.05, s.interval), spd: s.speed / 10, setup: s.setup, pack: s.pack,
+    rng: s.range / 10, acc: Math.max(0, Math.min(100, s.accuracy)) / 100, cd: Math.max(0.05, s.interval), spd: s.speed / 10, setup: s.setup, pack: s.pack,
     moveMult: s.moveMult, minR: s.minRange, spl: s.splash / 10, lob: !!s.lobbed, size: Math.max(1, s.size)};
 }
 const DT = 0.05;
-function newTally() { const o = {}; TYPES.forEach(t => o[t] = {cards: 0, units: 0, lost: 0, dealt: 0, waste: 0, kills: 0}); return o; }
+function newTally() { const o = {}; TYPES.forEach(t => o[t] = {cards: 0, units: 0, lost: 0, dealt: 0, waste: 0, kills: 0, shots: 0, hits: 0}); return o; }
 
 function newBattle(cards, seed, fx) {
-  const B = {time: 0, ents: [], shells: [], fx: [], fxOn: !!fx, over: false, result: null, tally: [newTally(), newTally()], pend: [],
+  // each battle's dice: the seed is scrambled first so nearby seeds don't give overlapping rolls
+  const mix = rng32(seed || 1), r1 = (mix() * 4294967296) >>> 0;
+  const B = {rand: rng32(r1 ^ ((mix() * 4294967296) >>> 0) << 1), time: 0, ents: [], shells: [], fx: [], fxOn: !!fx, over: false, result: null, tally: [newTally(), newTally()], pend: [],
     edge: Math.max(0, Math.min(100, CFG.set.splashEdge)) / 100, flight: Math.max(0, CFG.set.shellFlight), limit: Math.max(5, CFG.set.timeLimit)};
   const stats = {};
   TYPES.forEach(t => stats[t] = unitStats(t));
@@ -378,12 +380,24 @@ function step(B) {
       if (e.cd <= 0) {
         // one shot per attack interval; time spent waiting (setting up) doesn't bank extra shots
         e.cd = e.cd > -DT - 1e-9 ? e.cd + st.cd : st.cd;
+        // accuracy: each shot hits with this chance. A miss never touches the target: a bullet or
+        // solid shot just misses, while a shell or blast round lands just beyond its blast radius
+        // of the target, where it can still catch other units nearby.
+        const tl = B.tally[e.side][e.t], hitIt = B.rand() < st.acc;
+        tl.shots++; if (hitIt) tl.hits++;
+        let ax = T.x, ay = T.y;
+        if (!hitIt) {
+          const a = B.rand() * Math.PI * 2, d = T.st.r + st.spl + 0.3 + B.rand() * Math.max(1, st.spl);
+          ax = T.x + Math.cos(a) * d; ay = T.y + Math.sin(a) * d;
+        }
         if (st.lob) {
-          B.shells.push({x: T.x, y: T.y, sx: e.x, sy: e.y, side: e.side, st, t0: B.time, land: B.time + B.flight});
-          if (B.flight <= 0) { blast(B, T.x, T.y, e.side, st, null); B.shells.pop(); }
+          B.shells.push({x: ax, y: ay, sx: e.x, sy: e.y, side: e.side, st, t0: B.time, land: B.time + B.flight});
+          if (B.flight <= 0) { blast(B, ax, ay, e.side, st, null); B.shells.pop(); }
         } else {
-          if (st.spl > 0) blast(B, T.x, T.y, e.side, st, T); else damage(B, T, st.dmg, e.side, e.t);
-          if (B.fxOn) B.fx.push({k: 'shot', x: e.x, y: e.y, tx: T.x, ty: T.y, side: e.side, big: st.dmg >= 500, t0: B.time});
+          if (hitIt) { if (st.spl > 0) blast(B, T.x, T.y, e.side, st, T); else damage(B, T, st.dmg, e.side, e.t); }
+          else if (st.spl > 0) blast(B, ax, ay, e.side, st, null);
+          if (B.fxOn) B.fx.push({k: 'shot', x: e.x, y: e.y, tx: ax, ty: ay, side: e.side, big: st.dmg >= 500, miss: !hitIt, t0: B.time});
+          if (B.fxOn && !hitIt && st.spl > 0) B.fx.push({k: 'boom', x: ax, y: ay, r: st.spl, t0: B.time});
         }
       }
     } else {
@@ -482,12 +496,12 @@ let B = null, running = false, speed = 1, dirty = true, hover = null, lastRes = 
 let matchRes = null;
 
 function save() {
-  LS.set('stats', CFG.stats); LS.set('pref', CFG.pref); LS.set('set', CFG.set); LS.set('cards', cards);
+  LS.set('stats2', CFG.stats); LS.set('pref', CFG.pref); LS.set('set', CFG.set); LS.set('cards', cards);
 }
 function mergeInto(dst, src) { if (!src) return; for (const k in dst) if (src[k] && typeof src[k] === 'object') for (const f in dst[k]) { if (typeof src[k][f] === 'number') dst[k][f] = src[k][f]; } }
 function start(data) {
   data = data || {};
-  mergeInto(CFG.stats, data.stats || LS.get('stats'));
+  mergeInto(CFG.stats, data.stats || LS.get('stats2'));
   mergeInto(CFG.pref, data.pref || LS.get('pref'));
   const s = data.set || LS.get('set');
   if (s) for (const k in CFG.set) if (typeof s[k] === 'number') CFG.set[k] = s[k];
@@ -608,7 +622,7 @@ function draw() {
   for (const f of B.fx) {
     const age = B.time - f.t0;
     if (f.k === 'shot' && age <= keep) {
-      ctx.strokeStyle = f.side === 0 ? 'rgba(210,230,255,.8)' : 'rgba(255,220,180,.85)'; ctx.lineWidth = f.big ? 2.5 : 1;
+      ctx.strokeStyle = f.side === 0 ? `rgba(210,230,255,${f.miss ? 0.35 : 0.8})` : `rgba(255,220,180,${f.miss ? 0.35 : 0.85})`; ctx.lineWidth = f.big ? 2.5 : 1;
       ctx.beginPath(); ctx.moveTo(f.x * cs, f.y * cs); ctx.lineTo(f.tx * cs, f.ty * cs); ctx.stroke();
     } else if (f.k === 'boom' && age <= 0.6) {
       ctx.fillStyle = `rgba(255,190,80,${0.55 * (1 - age / 0.6)})`;
@@ -704,21 +718,23 @@ function renderSaves() {
   $('saves').innerHTML = s.length ? s.map((x, i) => `<li><span>${esc(x.name)} <small style="color:var(--mut)">(${x.cards.length} cards)</small></span><button data-load="${i}">Load</button><button data-del="${i}">Delete</button></li>`).join('') : '<li><span class="note" style="color:var(--mut)">None yet. Saved setups stay in this browser.</span></li>';
 }
 function calcCells(t) {
-  const s = CFG.stats[t], dps = s.count * s.dmg / s.interval, hp = s.count * s.hp;
-  return [dps, hp, hp / s.cost, dps / s.cost];
+  const s = CFG.stats[t], dps = s.count * s.dmg / s.interval, hp = s.count * s.hp, exp = dps * Math.min(100, s.accuracy) / 100;
+  return [dps, exp, hp, hp / s.cost, exp / s.cost];
 }
+const CALC_ROWS = ['Card damage/s', 'Expected damage/s (× accuracy)', 'Card health', 'Health per MP', 'Expected damage/s per MP'];
+const calcDp = i => i >= 3 ? 1 : 0;
 function renderStats() {
   // one row per stat, one column per unit, so it fits beside the map
   const head = '<tr><th></th>' + TYPES.map(t => `<th>${SHORT[t]}</th>`).join('') + '</tr>';
   $('statTbl').innerHTML = head + STAT_COLS.map(([k, label]) => `<tr><td>${label}</td>` + TYPES.map(t => k === 'lobbed'
     ? `<td style="text-align:center"><input type="checkbox" id="s-${t}-${k}" data-t="${t}" data-k="${k}" ${CFG.stats[t][k] ? 'checked' : ''} aria-label="${NAMES[t]} lobbed"></td>`
     : `<td><input type="number" id="s-${t}-${k}" data-t="${t}" data-k="${k}" value="${CFG.stats[t][k]}" step="any" min="0" aria-label="${NAMES[t]} ${label}"></td>`).join('') + '</tr>').join('')
-    + ['Card damage/s', 'Card health', 'Health per MP', 'Damage/s per MP'].map((label, i) => `<tr><td>${label}</td>` + TYPES.map(t => `<td class="calc" id="c-${t}-${i}">${fmt(calcCells(t)[i], i >= 2 ? 1 : 0)}</td>`).join('') + '</tr>').join('');
+    + CALC_ROWS.map((label, i) => `<tr><td>${label}</td>` + TYPES.map(t => `<td class="calc" id="c-${t}-${i}">${fmt(calcCells(t)[i], calcDp(i))}</td>`).join('') + '</tr>').join('');
   $('prefTbl').innerHTML = '<tr><th>Shooter ↓ / target →</th>' + TYPES.map(t => `<th>${SHORT[t]}</th>`).join('') + '</tr>'
     + TYPES.map(a => '<tr><td>' + NAMES[a] + '</td>' + TYPES.map(b => `<td><input type="number" id="p-${a}-${b}" data-a="${a}" data-b="${b}" value="${CFG.pref[a][b]}" step="any" min="0" aria-label="${NAMES[a]} prefers ${NAMES[b]}"></td>`).join('') + '</tr>').join('');
   $('setTbl').innerHTML = SET_ROWS.map(([k, n, d]) => `<tr><td>${n}<br><small style="color:var(--mut)">${d}</small></td><td><input type="number" id="g-${k}" data-g="${k}" value="${CFG.set[k]}" step="any" min="0" aria-label="${n}"></td></tr>`).join('');
 }
-function refreshCalc(t) { calcCells(t).forEach((v, i) => { const el = $(`c-${t}-${i}`); if (el) el.textContent = fmt(v, i >= 2 ? 1 : 0); }); }
+function refreshCalc(t) { calcCells(t).forEach((v, i) => { const el = $(`c-${t}-${i}`); if (el) el.textContent = fmt(v, calcDp(i)); }); }
 
 function resTable(side) {
   const T = B.tally[side];
@@ -728,8 +744,8 @@ function resTable(side) {
   let mpStart = 0, mpLeft = 0;
   rows.forEach(t => { mpStart += T[t].units * worth(t); mpLeft += (T[t].units - T[t].lost) * worth(t); });
   return `<div class="side-h ${side ? 'r' : 'b'}">${side ? 'Red' : 'Blue'}: ${fmt(mpLeft)} of ${fmt(mpStart)} MP left</div>
-  <div class="scroll"><table><tr><th>Unit</th><th>Alive</th><th>MP left</th><th>Damage done</th><th>Overkill wasted</th><th>Kills</th></tr>`
-  + rows.map(t => `<tr><td>${NAMES[t]}</td><td>${T[t].units - T[t].lost}/${T[t].units}</td><td>${fmt((T[t].units - T[t].lost) * worth(t))}</td><td>${fmt(T[t].dealt)}</td><td>${fmt(T[t].waste)}</td><td>${T[t].kills}</td></tr>`).join('') + '</table></div>';
+  <div class="scroll"><table><tr><th>Unit</th><th>Alive</th><th>MP left</th><th>Hit rate</th><th>Damage done</th><th>Overkill wasted</th><th>Kills</th></tr>`
+  + rows.map(t => `<tr><td>${NAMES[t]}</td><td>${T[t].units - T[t].lost}/${T[t].units}</td><td>${fmt((T[t].units - T[t].lost) * worth(t))}</td><td>${T[t].shots ? fmt(100 * T[t].hits / T[t].shots) + '%' : '–'}</td><td>${fmt(T[t].dealt)}</td><td>${fmt(T[t].waste)}</td><td>${T[t].kills}</td></tr>`).join('') + '</table></div>';
 }
 function renderRes() {
   if (!B) return;
@@ -846,7 +862,7 @@ function onStatInput(ev) {
   if (el.dataset.t) {
     const {t, k} = el.dataset;
     if (k === 'lobbed') CFG.stats[t][k] = el.checked ? 1 : 0;
-    else { const v = num(el.value); if (v === null || v < 0) return; if ((k === 'interval' || k === 'cost' || k === 'count' || k === 'hp' || k === 'size') && v <= 0) return; CFG.stats[t][k] = v; }
+    else { const v = num(el.value); if (v === null || v < 0 || (k === 'accuracy' && v > 100)) return; if ((k === 'interval' || k === 'cost' || k === 'count' || k === 'hp' || k === 'size') && v <= 0) return; CFG.stats[t][k] = v; }
     refreshCalc(t); renderUnitBtns(); renderArmy();
   } else if (el.dataset.a) { const v = num(el.value); if (v === null || v < 0) return; CFG.pref[el.dataset.a][el.dataset.b] = v; }
   else if (el.dataset.g) { const v = num(el.value); if (v === null || v < 0) return; CFG.set[el.dataset.g] = v; }
@@ -858,21 +874,21 @@ $('resetStats').addEventListener('click', () => {
   save(); renderStats(); renderUnitBtns(); renderArmy(); dirty = true;
   $('statMsg').textContent = 'Back to the numbers from your sheet.';
 });
-const SHEET_ORDER = ['cost', 'count', 'size', 'hp', 'dmg', 'range', 'interval', null, null, null, 'speed', 'setup', 'pack', 'moveMult', 'minRange', 'splash'];
+const SHEET_ORDER = ['cost', 'count', 'size', 'hp', 'dmg', 'range', 'accuracy', 'interval', null, null, null, 'speed', 'setup', 'pack', 'moveMult', 'minRange', 'splash'];
 $('copySheet').addEventListener('click', async () => {
   const txt = TYPES.map((t, i) => {
     const r = i + 2, s = CFG.stats[t];
-    return SHEET_ORDER.map((k, j) => k ? ((k === 'minRange' || k === 'splash') && !s[k] ? '' : s[k]) : [`=C${r}*F${r}/H${r}`, `=C${r}*E${r}`, `=J${r}/B${r}`][j - 7]).join('\t');
+    return SHEET_ORDER.map((k, j) => k ? ((k === 'minRange' || k === 'splash') && !s[k] ? '' : s[k]) : [`=C${r}*F${r}/I${r}`, `=C${r}*E${r}`, `=K${r}/B${r}`][j - 8]).join('\t');
   }).join('\n');
   let ok = false;
   try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {}
   const box = $('copyBox');
   box.value = txt; box.style.display = ok ? 'none' : 'block';
   if (!ok) { box.focus(); box.select(); }
-  $('statMsg').textContent = ok ? 'Copied. In your Units tab, click cell B2 and paste: it fills Cost through Splash Range for all 7 units, formulas included.' : 'Copy was blocked here: the rows are selected below, press Ctrl+C. Then click B2 in your Units tab and paste.';
+  $('statMsg').textContent = ok ? 'Copied. In your Units tab, click cell B2 and paste: it fills Cost through Splash Range (B to R) for all 7 units, formulas included.' : 'Copy was blocked here: the rows are selected below, press Ctrl+C. Then click B2 in your Units tab and paste.';
 });
 const HEAD_MAP = [[/^cost/i, 'cost'], [/units per card/i, 'count'], [/unit size|^size \(squares/i, 'size'], [/^health(?! per)/i, 'hp'], [/^damage$|^damage \(/i, 'dmg'], [/^range/i, 'range'],
-  [/attack interval|seconds between/i, 'interval'], [/^speed/i, 'speed'], [/set-?up/i, 'setup'], [/pack-?up/i, 'pack'], [/taken moving/i, 'moveMult'], [/min range/i, 'minRange'], [/splash/i, 'splash'], [/^fires/i, 'lobbed']];
+  [/attack interval|seconds between/i, 'interval'], [/^accuracy/i, 'accuracy'], [/^speed/i, 'speed'], [/set-?up/i, 'setup'], [/pack-?up/i, 'pack'], [/taken moving/i, 'moveMult'], [/min range/i, 'minRange'], [/splash/i, 'splash'], [/^fires/i, 'lobbed']];
 function typeOfName(n) {
   n = String(n || '').toLowerCase().trim();
   return n.startsWith('rifle') ? 'rif' : n.startsWith('machine') || n.startsWith('mg') ? 'mg' : n.startsWith('mortar') ? 'mort' : n.startsWith('anti') || n.startsWith('at ') ? 'at'
@@ -903,7 +919,7 @@ $('pasteGo').addEventListener('click', () => {
     });
   }
   save(); renderStats(); renderUnitBtns(); renderArmy(); dirty = true;
-  $('statMsg').textContent = n ? `Updated ${n} unit${n > 1 ? 's' : ''} from the pasted rows.` : 'No unit rows found. Include the header row, or paste cells B2 to Q8.';
+  $('statMsg').textContent = n ? `Updated ${n} unit${n > 1 ? 's' : ''} from the pasted rows.` : 'No unit rows found. Include the header row, or paste cells B2 to R8.';
 });
 
 // ---------- place panel ----------
