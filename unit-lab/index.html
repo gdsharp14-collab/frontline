@@ -340,7 +340,8 @@ function blast(B, x, y, side, st, primary) {
     if (o === primary) f = 1;
     else {
       const d = Math.hypot(o.x - x, o.y - y), edgeD = Math.max(0, d - o.st.r);
-      if (st.spl > 0) { if (edgeD < st.spl - 1e-9) f = 1 - (1 - B.edge) * (edgeD / st.spl); }
+      // 0.05 squares of slack: units pushed shoulder to shoulder must not count as inside a blast that only reaches their edge
+      if (st.spl > 0) { if (edgeD < st.spl - 0.05) f = 1 - (1 - B.edge) * (edgeD / st.spl); }
       else if (d < o.st.r) f = 1;
     }
     if (f > 0) damage(B, o, st.dmg * f, side, st.t);
